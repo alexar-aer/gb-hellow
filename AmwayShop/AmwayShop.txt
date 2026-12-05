@@ -1,0 +1,902 @@
+//  Project : AmwayShop 
+//  Date    : 29.11.2026 10:15:16,89 
+//  Folder  : C:\Bases\Yandex.Disk\DEVELOPE\Projects\AmwayShop 
+// ============================================================ 
+// 
+// ------------------------------------------------------------ 
+// File: uMain.pas
+/// Implements TMainForm - Delphi 7 / ANSI
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uMain;
+interface
+uses
+    //Common uses:
+    Windows,
+    Messages,
+    SysUtils,
+    Variants,
+    Classes,
+    Graphics,
+    Controls,
+    Forms,
+    Dialogs,
+    StdCtrls,
+    ExtCtrls,
+    Buttons,
+    ExtDlgs,
+
+    //Project uses:
+    uTypes,
+    uConsts,
+    uToolsNum,
+    uToolsStr,
+    uConfig,
+    uGraphics,
+    uCSVdriver,
+    uController,
+    uCalc,
+    uImage,
+    uRichHint;
+
+type
+    TMainForm = class(TForm)
+        pnlUp: TPanel;
+        pnlLeft: TPanel;
+        pnlRight: TPanel;
+        pnlMain: TPanel;
+        pnlCart: TPanel;
+        splLeft: TSplitter;
+        splRight: TSplitter;
+        pbMain: TPaintBox;
+        lbCart: TListBox;
+        lbProducts: TListBox;
+        lblProductInfo: TLabel;
+        lblRate: TLabel;
+        lblSearch: TLabel;
+        lblFee: TLabel;
+        lblDelivery: TLabel;
+        lblLink: TLabel;
+        lblStatus: TLabel;
+        btnSaveCart: TBitBtn;
+        btnClearCart: TBitBtn;
+        edtSearch: TEdit;
+        edtRate: TEdit;
+        edtFee: TEdit;
+        edtDelivery: TEdit;
+        tmrStatus: TTimer;
+        dlgOpenPicture: TOpenPictureDialog;
+        dlgSave: TSaveDialog;
+        procedure FormCreate(Sender: TObject);
+        procedure edtChange(Sender: TObject);
+        procedure FormResize(Sender: TObject);
+        procedure btnClearCartClick(Sender: TObject);
+        procedure pbMainPaint(Sender: TObject);
+        procedure pnlMainResize(Sender: TObject);
+        procedure FormKeyDown(Sender: TObject; var Key: Word; Shift:
+            TShiftState);
+        procedure btnSaveCartClick(Sender: TObject);
+        procedure tmrStatusTimer(Sender: TObject);
+        procedure lbProductsDblClick(Sender: TObject);
+        procedure lbProductsClick(Sender: TObject);
+    private
+        FUpdatingUI: Boolean;
+        FController: TController;
+    public
+    end;
+
+var
+    MainForm             : TMainForm;
+
+implementation
+{$R *.dfm}
+
+procedure TMainForm.edtChange(Sender: TObject);
+begin
+    if FUpdatingUI or not Assigned(FController) then Exit;
+    if Sender = edtSearch then
+        FController.ApplyFilter(edtSearch.Text)
+    else if Sender = edtRate then begin
+        Config.RatePer10000 := SI0(edtRate.Text);
+        FController.RefreshCart;
+    end else if Sender = edtFee then begin
+        Config.FeeComission := SI0(edtFee.Text);
+        FController.RefreshCart;
+    end else if Sender = edtDelivery then begin
+        Config.Delivery := SI0(edtDelivery.Text);
+        FController.RefreshCart;
+    end;
+end;
+
+procedure TMainForm.FormCreate(Sender: TObject);
+begin
+    tmrStatus.Enabled := False;
+    DoubleBuffered := True;
+    FController := TController.Create(Self);  /// before any edit assignment
+    Config.WorkRect := pbMain.ClientRect;
+    Config.Canvas := pbMain.Canvas;
+    FUpdatingUI := True;
+    try
+        edtRate.Text := LZ(Config.RatePer10000);
+        edtFee.Text := LZ(Config.FeeComission);
+        edtDelivery.Text := LZ(Config.Delivery);
+        edtSearch.Text := '';
+    finally
+        FUpdatingUI := False;
+    end;
+    lblStatus.Caption := 'Loading...';
+    lblProductInfo.Caption := '..';
+    FController.LoadProducts(Config.PathBase + Config.FileName);
+    tmrStatus.Interval := C_Timer_Interval;
+    tmrStatus.Enabled := True;
+end;
+
+procedure TMainForm.FormResize(Sender: TObject);
+var
+    w20                  : Integer;
+begin
+    w20 := MainForm.Width div 4;
+    pnlLeft.Width := Max(10, w20);
+    pnlRight.Width := Max(20, w20);
+end;
+
+procedure TMainForm.pnlMainResize(Sender: TObject);
+begin
+    Config.WorkRect := pbMain.ClientRect;
+    Config.Canvas := pbMain.Canvas;
+end;
+
+procedure TMainForm.pbMainPaint(Sender: TObject);
+begin
+    DrawBackground;
+    if FController.CurrentImageFile <> '' then
+        LoadAndScaleImage(FController.CurrentImageFile, pbMain.Canvas,
+            pbMain.ClientRect);
+end;
+
+procedure TMainForm.btnClearCartClick(Sender: TObject);
+begin
+    FController.ClearCart;
+end;
+
+procedure TMainForm.btnSaveCartClick(Sender: TObject);
+begin
+    FController.SaveCartToFile(Config.PathBase + CART_FILE_NAME);
+end;
+
+procedure TMainForm.FormKeyDown(Sender: TObject; var Key: Word; Shift:
+    TShiftState);
+begin
+    if Key = VK_ESCAPE then Close
+    else if (Key = VK_SPACE) and not (ActiveControl is TCustomEdit)
+        then
+        FController.AddToCart(lbProducts.ItemIndex);
+end;
+
+procedure TMainForm.tmrStatusTimer(Sender: TObject);
+begin
+    if FUpdatingUI then Exit;
+    FUpdatingUI := True;
+    try
+        if FController.Initialized then begin
+            FController.Tick;
+            lblStatus.Caption := Config.Info;  /// timer never writes edits
+        end;
+    finally
+        FUpdatingUI := False;
+    end;
+end;
+
+procedure TMainForm.lbProductsClick(Sender: TObject);
+begin
+    FController.RefreshCart;
+end;
+
+procedure TMainForm.lbProductsDblClick(Sender: TObject);
+begin
+    FController.AddToCart(lbProducts.ItemIndex);
+end;
+
+end.
+
+
+// ------------------------------------------------------------ 
+// File: AmwayShop.dpr
+program AmwayShop;
+
+uses
+    /// 1 Commons uses:
+    Forms,
+    
+    /// 17 Project uses:
+    uCalc in '..\Shared\ucalc.pas',
+    uConfig in '..\Shared\uconfig.pas',
+    uConsts in '..\Shared\uconsts.pas',
+    uController in '..\Shared\ucontroller.pas',
+    uCSVdriver in '..\Shared\ucsvdriver.pas',
+    uTypes in '..\Shared\utypes.pas',
+    uToolsNum in '..\Shared\utoolsnum.pas',
+    uToolsStr in '..\Shared\utoolsstr.pas',
+    uToolsSys in '..\Shared\utoolssys.pas',
+    uCSVparse in '..\Shared\ucsvparse.pas',
+    uGraphics in '..\Shared\ugraphics.pas',
+    uCart in '..\Shared\ucart.pas',
+    uImage in '..\Shared\uimage.pas',
+    uViewLink in '..\Shared\uviewlink.pas',
+    uLaTeXToRTF in '..\Shared\ulatextortf.pas',
+    uRichHint in '..\Shared\urichhint.pas',
+    uMain in 'uMain.pas' {MainForm};
+
+{$R *.res}
+
+begin
+    Application.Initialize;
+    Application.CreateForm(TMainForm, MainForm);
+    Application.Run;
+end.
+
+
+// ------------------------------------------------------------ 
+// File: uMain.dfm
+object MainForm: TMainForm
+  Left = 708
+  Top = 149
+  Width = 817
+  Height = 621
+  Caption = 'MainForm'
+  Color = clBtnFace
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -11
+  Font.Name = 'Tahoma'
+  Font.Style = []
+  KeyPreview = True
+  OldCreateOrder = False
+  OnCreate = FormCreate
+  OnKeyDown = FormKeyDown
+  OnResize = FormResize
+  PixelsPerInch = 96
+  TextHeight = 13
+  object splLeft: TSplitter
+    Left = 185
+    Top = 101
+    Width = 11
+    Height = 481
+    Color = clBtnShadow
+    ParentColor = False
+  end
+  object splRight: TSplitter
+    Left = 605
+    Top = 101
+    Width = 11
+    Height = 481
+    Align = alRight
+    Color = clBtnShadow
+    ParentColor = False
+  end
+  object pnlUp: TPanel
+    Left = 0
+    Top = 0
+    Width = 801
+    Height = 101
+    Align = alTop
+    TabOrder = 0
+    object lblProductInfo: TLabel
+      Left = 1
+      Top = 50
+      Width = 799
+      Height = 50
+      Align = alBottom
+      AutoSize = False
+      Caption = 'lblProductInfo'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -21
+      Font.Name = 'Tahoma'
+      Font.Style = [fsBold]
+      ParentFont = False
+      WordWrap = True
+    end
+    object lblRate: TLabel
+      Left = 180
+      Top = 6
+      Width = 108
+      Height = 38
+      Hint = 
+        'https://www.google.com/search?q=%D0%BA%D1%83%D1%80%D1%81+10000+%' +
+        'D1%82%D0%B5%D0%BD%D0%B3%D0%B5+%D0%BA+%D1%80%D1%83%D0%B1%D0%BB%D1' +
+        '%8E&oq=%D0%BA%D1%83%D1%80%D1%81+10000&sourceid=chrome&source=chr' +
+        'ome.ob&ie=UTF-8'
+      Caption = 'Rate by 10000'#1090#1077#1085#1075#1077' :'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Tahoma'
+      Font.Style = [fsBold]
+      ParentFont = False
+      WordWrap = True
+    end
+    object lblSearch: TLabel
+      Left = 10
+      Top = 16
+      Width = 46
+      Height = 19
+      Caption = 'FIND:'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Tahoma'
+      Font.Style = [fsBold]
+      ParentFont = False
+    end
+    object lblFee: TLabel
+      Left = 410
+      Top = 6
+      Width = 73
+      Height = 38
+      Caption = 'Fee by 10000'#1090#1075':'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Tahoma'
+      Font.Style = [fsBold]
+      ParentFont = False
+      WordWrap = True
+    end
+    object lblDelivery: TLabel
+      Left = 610
+      Top = 16
+      Width = 73
+      Height = 19
+      Caption = 'Delivery:'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Tahoma'
+      Font.Style = [fsBold]
+      ParentFont = False
+    end
+    object edtSearch: TEdit
+      Left = 60
+      Top = 10
+      Width = 101
+      Height = 33
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -21
+      Font.Name = 'Tahoma'
+      Font.Style = []
+      ParentFont = False
+      TabOrder = 0
+      Text = '0001'
+      OnChange = edtChange
+    end
+    object edtRate: TEdit
+      Left = 290
+      Top = 10
+      Width = 101
+      Height = 33
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -21
+      Font.Name = 'Tahoma'
+      Font.Style = []
+      ParentFont = False
+      TabOrder = 1
+      Text = '0001'
+      OnChange = edtChange
+    end
+    object edtFee: TEdit
+      Left = 490
+      Top = 10
+      Width = 101
+      Height = 33
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -21
+      Font.Name = 'Tahoma'
+      Font.Style = []
+      ParentFont = False
+      TabOrder = 2
+      Text = '0001'
+      OnChange = edtChange
+    end
+    object edtDelivery: TEdit
+      Left = 690
+      Top = 10
+      Width = 101
+      Height = 33
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -21
+      Font.Name = 'Tahoma'
+      Font.Style = []
+      ParentFont = False
+      TabOrder = 3
+      Text = '0001'
+      OnChange = edtChange
+    end
+  end
+  object pnlLeft: TPanel
+    Left = 0
+    Top = 101
+    Width = 185
+    Height = 481
+    Align = alLeft
+    Caption = 'pnlLeft'
+    TabOrder = 1
+    object lbProducts: TListBox
+      Left = 1
+      Top = 1
+      Width = 183
+      Height = 479
+      Align = alClient
+      ItemHeight = 13
+      TabOrder = 0
+      OnClick = lbProductsClick
+      OnDblClick = lbProductsDblClick
+    end
+  end
+  object pnlRight: TPanel
+    Left = 616
+    Top = 101
+    Width = 185
+    Height = 481
+    Align = alRight
+    Caption = 'pnlRight'
+    TabOrder = 2
+    object pnlCart: TPanel
+      Left = 1
+      Top = 1
+      Width = 183
+      Height = 110
+      Align = alTop
+      Caption = 'pnlCartTools'
+      TabOrder = 0
+      DesignSize = (
+        183
+        110)
+      object lblLink: TLabel
+        Left = 0
+        Top = 46
+        Width = 181
+        Height = 19
+        Cursor = crHandPoint
+        Alignment = taRightJustify
+        Anchors = [akLeft, akTop, akRight]
+        AutoSize = False
+        Caption = 'https://kz.amway.com/p/'
+        Color = clBlue
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clBlue
+        Font.Height = -16
+        Font.Name = 'Tahoma'
+        Font.Style = [fsBold]
+        ParentColor = False
+        ParentFont = False
+      end
+      object lblStatus: TLabel
+        Left = 1
+        Top = 59
+        Width = 181
+        Height = 50
+        Align = alBottom
+        Anchors = [akLeft, akTop, akRight, akBottom]
+        AutoSize = False
+        Caption = 'Sum:'
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -21
+        Font.Name = 'Tahoma'
+        Font.Style = [fsBold]
+        ParentFont = False
+        WordWrap = True
+      end
+      object btnSaveCart: TBitBtn
+        Left = 0
+        Top = 10
+        Width = 95
+        Height = 31
+        Anchors = [akLeft, akTop, akRight, akBottom]
+        Caption = 'btnSaveCart'
+        TabOrder = 0
+        OnClick = btnSaveCartClick
+      end
+      object btnClearCart: TBitBtn
+        Left = 100
+        Top = 10
+        Width = 71
+        Height = 31
+        Anchors = [akTop, akRight, akBottom]
+        Caption = 'btnClearCart'
+        TabOrder = 1
+        OnClick = btnClearCartClick
+      end
+    end
+    object lbCart: TListBox
+      Left = 1
+      Top = 111
+      Width = 183
+      Height = 369
+      Align = alClient
+      ItemHeight = 13
+      TabOrder = 1
+    end
+  end
+  object pnlMain: TPanel
+    Left = 196
+    Top = 101
+    Width = 409
+    Height = 481
+    Align = alClient
+    Caption = 'pnlMain'
+    TabOrder = 3
+    OnResize = pnlMainResize
+    object pbMain: TPaintBox
+      Left = 1
+      Top = 1
+      Width = 407
+      Height = 479
+      Align = alClient
+      OnPaint = pbMainPaint
+    end
+  end
+  object tmrStatus: TTimer
+    OnTimer = tmrStatusTimer
+    Left = 216
+    Top = 121
+  end
+  object dlgSave: TSaveDialog
+    Left = 252
+    Top = 125
+  end
+  object dlgOpenPicture: TOpenPictureDialog
+    Left = 392
+    Top = 296
+  end
+end
+
+// ------------------------------------------------------------ 
+// File: AmwayShop.dof
+[FileVersion]
+Version=7.0
+[Compiler]
+A=8
+B=0
+C=1
+D=1
+E=0
+F=0
+G=1
+H=1
+I=1
+J=1
+K=0
+L=1
+M=0
+N=1
+O=1
+P=1
+Q=1
+R=1
+S=0
+T=1
+U=0
+V=1
+W=0
+X=1
+Y=1
+Z=1
+ShowHints=1
+ShowWarnings=1
+UnitAliases=WinTypes=Windows;WinProcs=Windows;DbiTypes=BDE;DbiProcs=BDE;DbiErrs=BDE;
+NamespacePrefix=
+SymbolDeprecated=1
+SymbolLibrary=1
+SymbolPlatform=1
+UnitLibrary=1
+UnitPlatform=1
+UnitDeprecated=1
+HResultCompat=1
+HidingMember=1
+HiddenVirtual=1
+Garbage=1
+BoundsError=1
+ZeroNilCompat=1
+StringConstTruncated=1
+ForLoopVarVarPar=1
+TypedConstVarPar=1
+AsgToTypedConst=1
+CaseLabelRange=1
+ForVariable=1
+ConstructingAbstract=1
+ComparisonFalse=1
+ComparisonTrue=1
+ComparingSignedUnsigned=1
+CombiningSignedUnsigned=1
+UnsupportedConstruct=1
+FileOpen=1
+FileOpenUnitSrc=1
+BadGlobalSymbol=1
+DuplicateConstructorDestructor=1
+InvalidDirective=1
+PackageNoLink=1
+PackageThreadVar=1
+ImplicitImport=1
+HPPEMITIgnored=1
+NoRetVal=1
+UseBeforeDef=1
+ForLoopVarUndef=1
+UnitNameMismatch=1
+NoCFGFileFound=1
+MessageDirective=1
+ImplicitVariants=1
+UnicodeToLocale=1
+LocaleToUnicode=1
+ImagebaseMultiple=1
+SuspiciousTypecast=1
+PrivatePropAccessor=1
+UnsafeType=0
+UnsafeCode=0
+UnsafeCast=0
+[Linker]
+MapFile=0
+OutputObjs=0
+ConsoleApp=1
+DebugInfo=0
+RemoteSymbols=0
+MinStackSize=16384
+MaxStackSize=1048576
+ImageBase=4194304
+ExeDescription=
+[Directories]
+OutputDir=
+UnitOutputDir=
+PackageDLLOutputDir=
+PackageDCPOutputDir=
+SearchPath=C:\Users\User\YandexDisk\DEVELOPE\Projects\Shared;C:\Users\User\YandexDisk\DEVELOPE\Projects\Shared\Jpeg\obj;C:\Users\User\YandexDisk\DEVELOPE\Projects\Shared\pngimage2
+Packages=rtl;vcl;vclx;vclactnband;vclshlctrls;vclie;xmlrtl;inet;inetdbbde;inetdbxpress;webdsnap;dbrtl;vcldb;dsnap;soaprtl;websnap;adortl;bdertl;vcldbx;dbexpress;dsnapcon;dbxcds;ibxpress;teeui;teedb;tee;dss;indy;VclSmp;qrpt;teeqr;Rave50CLX;Rave50VCL;IntrawebDB_50_70;Intraweb_50_70
+Conditionals=
+DebugSourceDirs=
+UsePackages=0
+[Parameters]
+RunParams=
+HostApplication=
+Launcher=
+UseLauncher=0
+DebugCWD=
+[Version Info]
+IncludeVerInfo=1
+AutoIncBuild=1
+MajorVer=2026
+MinorVer=11
+Release=23
+Build=36
+Debug=1
+PreRelease=0
+Special=0
+Private=0
+DLL=0
+Locale=1049
+CodePage=1251
+[Version Info Keys]
+CompanyName=
+FileDescription=
+FileVersion=2026.11.23.36
+InternalName=
+LegalCopyright=
+LegalTrademarks=
+OriginalFilename=
+ProductName=
+ProductVersion=1.0.0.0
+LastCompiledTime=2026-11-23_13-42-30
+[Excluded Packages]
+c:\program files (x86)\borland\delphi7\Bin\VclNewlyExt70.bpl=Newly Delphi Features Extented Components(Vista Dialogs, etc.)
+c:\\program files\\borland\\delphi7\\Bin\\idl2paswizardpkg.bpl=Borland IDL2PAS wizard package
+c:\\program files\\borland\\delphi7\\Bin\\dclite70.bpl=Borland Integrated Translation Environment
+c:\\program files\\borland\\delphi7\\Bin\\DBWEBXPRT.BPL=Borland Web Wizard Package
+c:\\program files\\borland\\delphi7\\Bin\\dclclxdb70.bpl=Borland CLX Database Components
+C:\Program Files (x86)\Borland\Delphi7\Bin\dclclxstd70.bpl=Borland CLX Standard Components
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\OpenWireDsnD7.bpl=OpenWire Project (Design Time)
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\SignalLabBasicPkgD7.bpl=Mitov - SignalLab Basic Package
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\SignalLabBasicDsnD7.bpl=Mitov - SignalLab Basic Design Package
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\SignalLabAdditionalPkgD7.bpl=Mitov - SignalLab Additional Package
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\SignalLabAdditionalDsnD7.bpl=Mitov - SignalLab Additional Design Package
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\UserLabBasicPkgD7.bpl=Mitov - UserLab Basic Package
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\UserLabBasicDsnD7.bpl=Mitov - UserLab Basic Design Package
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\InstrumentLabPkgD7.bpl=Mitov - InstrumentLab Package
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\InstrumentLabDsnD7.bpl=Mitov - InstrumentLab Design Package
+C:\\Program Files\\Borland\\Components\\nrComm Lib\\Delphi7\\nrcommd7.bpl=DeepSoftware nrComm Lib v9.44 VCL (C) Roman Novgorodov
+C:\\Program Files\\Borland\\Components\\Abakus\\D7\\AbkStdD7.bpl=Abakus VCL
+C:\\Program Files\\Borland\\Components\\Abakus\\D7\\AbkLibD7.bpl=Abakus VCL
+C:\\Program Files\\Borland\\Components\\Abakus\\D7\\AbkDBStdD7.bpl=Abakus VCL DB-Enabled components
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\A3nalogGauge_d7.bpl=(untitled)
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\AdvChartD7.bpl=TMS Advanced Charts
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\AnalogMeter_d7.bpl=(untitled)
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\aolbuttond7.bpl=(untitled)
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\iocomp70.bpl=Iocomp Delphi 7 VCL Package
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\pngimaged7.bpl=(untitled)
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\pribor_d7.bpl=(untitled)
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\Forms_d7.bpl=(untitled)
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\startmark_d7.bpl=(untitled)
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\text3d_d7.bpl=(untitled)
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\vcwd7.bpl=TMS Instrumentation Workshop
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\tmsd7.bpl=TMS Component Pack
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\tmsexd7.bpl=TMS Component Pack Extra
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\tmsxlsd7.bpl=TMS TAdvStringGrid Excel support
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\xnet_d7.bpl=(untitled)
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\tmsded7.bpl=TMS Component Pack design time support
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\DCEF_D7.bpl=(untitled)
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\XPComPack.bpl=Пакет компонентов в стиле Windows XP
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\BCPort2012_d7.bpl=BComPort Library
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\Hardware.bpl=LPT port component
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\Timer_IVC.bpl=(untitled)
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\acntd7.bpl=AlphaControls
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\AlphaDB7.bpl=AlphaControls DB-aware pack
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\BE4Dsg.bpl=Billenium Effects 4.1
+C:\\PROGRA~1\\Borland\\Delphi7\\Projects\\Bpl\\JclBaseExpert70.bpl=JCL Package containing common units for JCL Experts
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\dclrxbd70.bpl=RX Library BDE Database Components
+C:\Program Files (x86)\Borland\Delphi7\Projects\Bpl\dclrx70.bpl=RX Library Controls and Tools
+C:\Program Files (x86)\Borland\Delphi7\Projects\Bpl\dclrxdb70.bpl=RX Library Database Components
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvJansDesign70.bpl=JVCL Jans Components
+C:\Program Files (x86)\Borland\Delphi7\Projects\Bpl\JvCoreDesign70.bpl=JVCL Core Components
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvManagedThreadsDesign70.bpl=JVCL Managed Threads
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvMMDesign70.bpl=JVCL Multimedia and Image Components
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvNetDesign70.bpl=JVCL Network Components
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvCmpDesign70.bpl=JVCL Non-Visual Components
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvPageCompsDesign70.bpl=JVCL Page Style Components
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvPrintPreviewDesign70.bpl=JVCL Print Preview Components
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvPluginSystemDesign70.bpl=JVCL Plugin Components
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvRuntimeDesignDesign70.bpl=JVCL Runtime Design Components
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvStdCtrlsDesign70.bpl=JVCL Standard Controls
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvSystemDesign70.bpl=JVCL System Components
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvTimeFrameworkDesign70.bpl=JVCL Time Framework
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvControlsDesign70.bpl=JVCL Visual Controls
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvWizardsDesign70.bpl=JVCL Wizard
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvXPCtrlsDesign70.bpl=JVCL XP Controls
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvBDEDesign70.bpl=JVCL BDE Components
+C:\Program Files (x86)\Borland\Delphi7\Projects\Bpl\JvDBDesign70.bpl=JVCL Database Components
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvBandsDesign70.bpl=JVCL Band Objects
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvCustomDesign70.bpl=JVCL Custom Controls
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvDlgsDesign70.bpl=JVCL Dialog Components
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvDockingDesign70.bpl=JVCL Docking Components
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvDotNetCtrlsDesign70.bpl=JVCL DotNet Controls
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvCryptDesign70.bpl=JVCL Encryption and Compression
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvGlobusDesign70.bpl=JVCL Globus Components
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvHMIDesign70.bpl=JVCL HMI Controls
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvPascalInterpreterDesign70.bpl=JVCL Interpreter Components
+C:\\PROGRA~1\\Borland\\Delphi7\\Projects\\Bpl\\JclDebugExpert70.bpl=JCL Debug IDE extension
+C:\\PROGRA~1\\Borland\\Delphi7\\Projects\\Bpl\\JclSIMDViewExpert70.bpl=JCL Debug Window of XMM registers
+C:\\PROGRA~1\\Borland\\Delphi7\\Projects\\Bpl\\JclFavoriteFoldersExpert70.bpl=JCL Open and Save IDE dialogs with favorite folders
+C:\\PROGRA~1\\Borland\\Delphi7\\Projects\\Bpl\\JclRepositoryExpert70.bpl=JCL Package containing repository wizards
+C:\\PROGRA~1\\Borland\\Delphi7\\Projects\\Bpl\\JclProjectAnalysisExpert70.bpl=JCL Project Analyzer
+C:\\PROGRA~1\\Borland\\Delphi7\\Projects\\Bpl\\JclUsesExpert70.bpl=JCL Uses Wizard
+C:\\PROGRA~1\\Borland\\Delphi7\\Projects\\Bpl\\JclStackTraceViewerExpert70.bpl=JCL Stack Trace Viewer
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\JvAppFrmDesign70.bpl=JVCL Application and Form Components
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\sgr5.bpl=Sgraph 2D plot components by S.P.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxCoreD7.bpl=ExpressCoreLibrary by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxLibraryD7.bpl=Express Cross Platform Library by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxServerModeD7.bpl=ExpressDataController Server Mode by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxADOServerModeD7.bpl=ADO Data Source for ExpressDataController Server Mode by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxDBXServerModeD7.bpl=dbExpress Data Source for ExpressDataController Server Mode by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxmdsD7.bpl=ExpressMemData by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxEditorsD7.bpl=ExpressEditors Library by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxEditorFieldLinkD7.bpl=ExpressEditors FieldLink by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxPageControlD7.bpl=ExpressPageControl by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxDockingD7.bpl=ExpressDocking Library by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxLayoutControlD7.bpl=ExpressLayout Control by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxNavBarD7.bpl=ExpressNavBar by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxWizardControlD7.bpl=ExpressWizardControl by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxGridD7.bpl=ExpressQuantumGrid by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxGridWizardD7.bpl=ExpressQuantumGrid Wizard by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxPivotGridD7.bpl=ExpressPivotGrid by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxPivotGridChartD7.bpl=ExpressPivotGrid connection to ExpressQuantumGrid Chart View by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxPivotGridOLAPD7.bpl=ExpressPivotGrid OLAP by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxTreeListD7.bpl=ExpressQuantumTreeList by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxBarD7.bpl=ExpressBars by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxBarEditItemD7.bpl=ExpressBars cxEditor item by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxRibbonD7.bpl=ExpressBars Ribbon controls by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxRibbonCustomizationFormD7.bpl=ExpressBars Ribbon Customization Form by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxTabbedMDID7.bpl=ExpressBars Tabbed MDI by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxBarExtItemsD7.bpl=ExpressBars extended items by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxBarExtDBItemsD7.bpl=ExpressBars extended DB items by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxBarDBNavD7.bpl=ExpressBars DBNavigator by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxSchedulerD7.bpl=ExpressScheduler by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxSchedulerGridD7.bpl=ExpressScheduler connection to ExpressQuantumGrid by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxSchedulerTreeBrowserD7.bpl=ExpressScheduler tree browser by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxSchedulerRibbonStyleEventEditorD7.bpl=ExpressScheduler Ribbon Event Window by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxVerticalGridD7.bpl=ExpressVerticalGrid by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxdbtrD7.bpl=ExpressDBTree by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxtrmdD7.bpl=ExpressTreePrintedDataSet by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxSkinsCoreD7.bpl=ExpressSkins Library by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxSkinsDesignHelperD7.bpl=ExpressSkins Library Uses Clause Auto Fill Helper by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxSkinscxEditorsHelperD7.bpl=ExpressSkins Library Uses Clause Auto Fill Helper for ExpressEditors by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxPScxPCProdD7.bpl=ExpressPrinting System ContainerProducer for ExpressPageControl by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPSCoreD7.bpl=ExpressPrinting System by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPSLnksD7.bpl=ExpressPrinting System ReportLinks (Standard) by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPScxCommonD7.bpl=ExpressPrinting System Cross Platform Library by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPScxExtCommonD7.bpl=ExpressPrinting System Extended Cross Platform Library by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPSTeeChartD7.bpl=ExpressPrinting System ReportLink for TeeChart by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPSDBTeeChartD7.bpl=ExpressPrinting System ReportLink for DBTeeChart by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPSPrVwAdvD7.bpl=ExpressPrinting System Advanced Preview Window by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPSPrVwRibbonD7.bpl=ExpressPrinting System Ribbon Preview Window by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxSpellCheckerD7.bpl=ExpressSpellChecker 2 by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxFlowChartD7.bpl=ExpressFlowChart by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxOrgCD7.bpl=ExpressOrgChart by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxDBOrD7.bpl=ExpressDBOrgChart by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxTileControlD7.bpl=ExpressTileControl by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxIconLibraryD7.bpl=Express Cross Platform Library Icon Library by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxPageControldxBarPopupMenuD7.bpl=ExpressPageControl dxBar Popup Menu by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dclcxTreeListdxBarPopupMenuD7.bpl=ExpressQuantumTreeList dxBar Built-In Menu by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinscxPCPainterD7.bpl=ExpressSkins Library Painter for PageControl by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinscxSchedulerPainterD7.bpl=ExpressSkins Library Painter for Scheduler by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinsdxBarPainterD7.bpl=ExpressSkins Library Painter for Bars by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinsdxDLPainterD7.bpl=ExpressSkins Library Painter for Docking Library by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinsdxNavBarPainterD7.bpl=ExpressSkins Library Painter for NavBar by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinsdxRibbonPainterD7.bpl=ExpressSkins Library Painter for Ribbon by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxSkinscxPCPainterD7.bpl=ExpressSkins Library Uses Clause Auto Fill Helper for PageControl Painter by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxSkinscxSchedulerPainterD7.bpl=ExpressSkins Library Uses Clause Auto Fill Helper for Scheduler Painter by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxSkinsdxBarsPaintersD7.bpl=ExpressSkins Library Uses Clause Auto Fill Helper for Bars Painters by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxSkinsdxNavBarPainterD7.bpl=ExpressSkins Library Uses Clause Auto Fill Helper for NavBar Painter by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxSkinsdxRibbonPaintersD7.bpl=ExpressSkins Library Uses Clause Auto Fill Helper for Ribbon Painters by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinBlackD7.bpl=ExpressSkins - Black Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinBlueprintD7.bpl=ExpressSkins - Blueprint Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinBlueD7.bpl=ExpressSkins - Blue Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinCaramelD7.bpl=ExpressSkins - Caramel Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinCoffeeD7.bpl=ExpressSkins - Coffee Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinDarkRoomD7.bpl=ExpressSkins - Darkroom Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinDarkSideD7.bpl=ExpressSkins - DarkSide Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinDevExpressDarkStyleD7.bpl=ExpressSkins - DevExpressDarkStyle Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinDevExpressStyleD7.bpl=ExpressSkins - DevExpressStyle Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinFoggyD7.bpl=ExpressSkins - Foggy Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinGlassOceansD7.bpl=ExpressSkins - GlassOceans Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinHighContrastD7.bpl=ExpressSkins - HighContrast Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkiniMaginaryD7.bpl=ExpressSkins - iMaginary Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinLilianD7.bpl=ExpressSkins - Lilian Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinLiquidSkyD7.bpl=ExpressSkins - LiquidSky Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinLondonLiquidSkyD7.bpl=ExpressSkins - LondonLiquidSky Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinMcSkinD7.bpl=ExpressSkins - McSkin Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinMetropolisDarkD7.bpl=ExpressSkins - MetropolisDark Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinMetropolisD7.bpl=ExpressSkins - Metropolis Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinMoneyTwinsD7.bpl=ExpressSkins - MoneyTwins Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinOffice2007BlackD7.bpl=ExpressSkins - Office2007Black Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinOffice2007BlueD7.bpl=ExpressSkins - Office2007Blue Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinOffice2007GreenD7.bpl=ExpressSkins - Office2007Green Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinOffice2007PinkD7.bpl=ExpressSkins - Office2007Pink Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinOffice2007SilverD7.bpl=ExpressSkins - Office2007Silver Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinOffice2010BlackD7.bpl=ExpressSkins - Office2010Black Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinOffice2010BlueD7.bpl=ExpressSkins - Office2010Blue Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinOffice2010SilverD7.bpl=ExpressSkins - Office2010Silver Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinOffice2013DarkGrayD7.bpl=ExpressSkins - Office2013DarkGray Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinOffice2013LightGrayD7.bpl=ExpressSkins - Office2013LightGray Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinOffice2013WhiteD7.bpl=ExpressSkins - Office2013White Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinPumpkinD7.bpl=ExpressSkins - Pumpkin Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinSevenClassicD7.bpl=ExpressSkins - SevenClassic Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinSevenD7.bpl=ExpressSkins - Seven Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinSharpPlusD7.bpl=ExpressSkins - SharpPlus Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinSharpD7.bpl=ExpressSkins - Sharp Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinSilverD7.bpl=ExpressSkins - Silver Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinSpringTimeD7.bpl=ExpressSkins - Springtime Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinStardustD7.bpl=ExpressSkins - Stardust Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinSummer2008D7.bpl=ExpressSkins - Summer2008 Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinTheAsphaltWorldD7.bpl=ExpressSkins - TheAsphaltWorld Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinValentineD7.bpl=ExpressSkins - Valentine Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinVS2010D7.bpl=ExpressSkins - VS2010 Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinWhiteprintD7.bpl=ExpressSkins - Whiteprint Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dxSkinXmas2008BlueD7.bpl=ExpressSkins - Xmas2008Blue Skin by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPSdxLCLnkD7.bpl=ExpressPrinting System ReportLink for ExpressLayoutControl by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPScxGridLnkD7.bpl=ExpressPrinting System ReportLink for ExpressQuantumGrid by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPScxPivotGridLnkD7.bpl=ExpressPrinting System ReportLink for ExpressPivotGrid by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPScxSchedulerLnkD7.bpl=ExpressPrinting System ReportLink for ExpressScheduler by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPScxTLLnkD7.bpl=ExpressPrinting System ReportLink for ExpressQuantumTreeList by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPScxVGridLnkD7.bpl=ExpressPrinting System ReportLink for ExpressVerticalGrid by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPSdxOCLnkD7.bpl=ExpressPrinting System ReportLinks for ExpressOrgChart by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPSdxDBOCLnkD7.bpl=ExpressPrinting System ReportLinks for ExpressDBOrgChart by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPSdxDBTVLnkD7.bpl=ExpressPrinting System ReportLink for ExpressDBTree by Developer Express Inc.
+C:\\Program Files\\Borland\\Delphi7\\Projects\\Bpl\\dcldxPSdxFCLnkD7.bpl=ExpressPrinting System ReportLinks for ExpressFlowChart by Developer Express Inc.
+c:\\program files\\borland\\delphi7\\Projects\\Bpl\\gigasoft.bpl=ProEssentials v7 VCLs
+C:\\Program Files\\Borland\\Components\\ExpressForumLibrary\\Lib\\dcldxForumLibD7.bpl=Developer Express Forum Library
+
+
+// ============================================================ 
+//  Total files: 4                                   
+// ============================================================ 

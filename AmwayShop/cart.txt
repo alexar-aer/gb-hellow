@@ -1,0 +1,9 @@
+ лиент order —б, 05.12.2026 15:05:05
+Rate*10000=2000  @05,00тг  Fee%=10
+Article;Qty;RetailKZ;RetailRUB;PV;Name+Weight;SumRetailKZ;SumRetailRUB;SumPV;BuyKZ;SumBuyKZ;WholesaleKZ;SumWholesaleKZ;SumWholesalePVKZ;WholesalePVRUB
+0001;1;5900;1298;05,02;L.O.C.Щ ћногофункциональное чист€щее средство LOC 1000мл;5900;1298;05,02;5015;5015;3916,38;3916,38;3054776;672050
+
+TOTAL;1;;;;;5900;1298;05,02;;5015;;3916,38
+Weight g=1000
+Delivery RUB=250
+Total RUB=1548
