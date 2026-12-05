@@ -27,7 +27,7 @@ type
     public
         constructor Create(AClients: TClients);
         destructor Destroy; override;
-        function Execute(out AClientNumber: Integer): Boolean;
+        function Execute(out AClientNumber: Int64): Boolean;
     end;
 
 implementation
@@ -81,7 +81,7 @@ begin
         C_CLIENT_DIGITS));
 end;
 
-function TClientDialog.Execute(out AClientNumber: Integer): Boolean;
+function TClientDialog.Execute(out AClientNumber: Int64): Boolean;
 begin
     AClientNumber := 0;
     if FCombo.Items.Count > 0 then FCombo.ItemIndex := 0;

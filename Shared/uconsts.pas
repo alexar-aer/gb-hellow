@@ -9,13 +9,15 @@ uses
 
 const
     DEBUG                : Boolean = False;
+	IS_CONTROLLER        : Boolean = True;
     C_WhiteSpace         = [#0..' '];
     C_DecimalSeparators  = [',', '.'];
     C_StringMaxLen       = 20;
     C_ZERO               = 0;
     C_DEFAULT            = -1;
-
-    STRING_SEPARATOR     = #13#10;
+    CLRF                 = #13#10;
+	
+    STRING_SEPARATOR     = CRLF;
     CSV_SEPARATOR        = ';';
     CSV_FILE_NAME        = 'goods.csv';
     CART_FILE_NAME       = 'cart.txt';
@@ -25,10 +27,10 @@ const
     CSV_BARCODE_SUFFIX   = 'RU';
     C_FOLDER_IMAGES      = 'Images';
     C_FOLDER_COMMENTS    = 'Comments';
-    C_RATE_10000TENGE    = 1791;        //29.11.2026 = 1791,28
+    C_RATE_10000TENGE    = 2000; //05.12.2026 = 1825,41
     C_FEE_COMISSION      = 10;
     C_DELIVERY           = 250; // RUR Delivery of 1000g from Almaty to SPb
-    C_RATE_WHOLESALE_PV  = 780;         //Rate by PV
+    C_RATE_WHOLESALE_PV  = 780;  //Rate by PV
     CSV_MAX_FIELDS_COUNT = 100;
     CSV_CHECK_INTERVAL   = 30;
     C_Timer_Interval     = 100;

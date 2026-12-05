@@ -19,23 +19,31 @@ type
     TConfig = class
     private
         FCanvas: TCanvas;
-        FDelivery, FFeeComission, FRatePer10000: Integer;
+		FLastClientNumber: Int64;
+		FDelivery, FFeeComission, FRatePer10000: Int64;
         FFileName, FInfo, FSearchFilter, FStatus: string;
         FWorkRect: TRect;
         FPathBase, FPathComments, FPathImages: string;
         FUseImages, FUseComments: Boolean;
         FCartTotal: TCartTotal;
+		FLastInfoTick: Int64;
+		
     public
         constructor Create;
-        property FileName: string read FFileName write FFileName;
+        
+		procedure SetInfo(S: String = ''; AController: Boolean = False);
+		procedure SetLastInfoTick(NewLastTick: Int64; AController: Boolean = False); 
+		
+		property FileName: string read FFileName write FFileName;
         property WorkRect: TRect read FWorkRect write FWorkRect;
         property Canvas: TCanvas read FCanvas write FCanvas;
-        property RatePer10000: Integer read FRatePer10000 write
+        property RatePer10000: Int64 read FRatePer10000 write
             FRatePer10000;
-        property FeeComission: Integer read FFeeComission write
+        property FeeComission: Int64 read FFeeComission write
             FFeeComission;
-        property Delivery: Integer read FDelivery write FDelivery;
-        property Info: string read FInfo write FInfo;
+        property Delivery: Int64 read FDelivery write FDelivery;
+		property LastInfoTick: Int64 read FLastInfoTick;
+        property Info: string read FInfo write SetInfo;
         property Status: string read FStatus write FStatus;
         property SearchFilter: string read FSearchFilter write
             FSearchFilter;
@@ -49,6 +57,7 @@ type
         property UseImages: Boolean read FUseImages write FUseImages;
         property CartTotal: TCartTotal read FCartTotal write
             FCartTotal;
+		property LastClientNumber: Int64 read FLastClientNumber write FLastClientNumber;	
     end;
 
 var
@@ -62,7 +71,8 @@ begin
     FFileName := CSV_FILE_NAME;
     FWorkRect := Rect(0, 0, 0, 0);
     FCanvas := nil;
-    FRatePer10000 := C_RATE_10000TENGE;
+    FLastClientNumber := 7022786528;
+	FRatePer10000 := C_RATE_10000TENGE;
     FFeeComission := C_FEE_COMISSION;
     FDelivery := C_DELIVERY;
     FInfo := '..';
@@ -81,6 +91,17 @@ begin
         if FUseComments then ShowMessage(FPathComments);
     end;                                //if Debug
 end;                                    //Constructor
+
+procedure TConfig.SetInfo(AInfo: String = ''; AController: Boolean = False);
+begin
+   if not AController then FLastInfoTick := GetTickCount + 1000;
+   FInfo := AInfo;
+end;// proc
+
+procedure TConfig.SetLastInfoTick(NewLastTick: Int64; AController: Boolean = False); 
+begin
+   if AController then FLastInfoTick := NewLastTick;
+end;//proc
 
 initialization
     Config := TConfig.Create;

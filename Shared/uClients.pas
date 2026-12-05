@@ -15,9 +15,9 @@ uses
     uCalc,
     uConfig;
 
-function CartFileName(const AClientNumber, APV100: Integer): string;
+function CartFileName(const AClientNumber, APV100: Int64): string;
 function ParseCartName(const ALine: string; out ACode, AStamp: string;
-    out APV100: Integer): Boolean;
+    out APV100: Int64): Boolean;
 
 type
     TClients = class
@@ -25,18 +25,18 @@ type
         FCodes, FYear, FMonth: TStringList;
         FJournal, FYY, FYYMM: string;
         procedure AddPV(AList: TStringList; const ACode: string;
-            APV100: Integer);
+            APV100: Int64);
         function GetPV(AList: TStringList; const ACode: string):
-            Integer;
+            Int64;
         procedure ParseLine(const ALine: string);
     public
         constructor Create(const AJournalFile: string);
         destructor Destroy; override;
         procedure Reload;
         procedure Append(const ACartFile: string;
-            ARetailKZ, ABuyKZ, ARate100, ARub, APV100: Integer);
-        function YearPV100(const ACode: string): Integer;
-        function MonthPV100(const ACode: string): Integer;
+            ARetailKZ, ABuyKZ, ARate100, ARub, APV100: Int64);
+        function YearPV100(const ACode: string): Int64;
+        function MonthPV100(const ACode: string): Int64;
         function InfoText(const ACode: string): string;
         function AfterSaveText(const ACode: string): string;
         property Codes: TStringList read FCodes;
@@ -44,7 +44,7 @@ type
 
 implementation
 
-function CartFileName(const AClientNumber, APV100: Integer): string;
+function CartFileName(const AClientNumber, APV100: Int64): string;
 begin
     Result := C_CART_PREFIX + LZ(AClientNumber, C_CLIENT_DIGITS) + '_'
         +
@@ -53,7 +53,7 @@ begin
 end;
 
 function ParseCartName(const ALine: string; out ACode, AStamp: string;
-    out APV100: Integer): Boolean;
+    out APV100: Int64): Boolean;
 var
     p, q                 : Integer;
     s                    : string;
@@ -96,7 +96,7 @@ begin
 end;
 
 procedure TClients.AddPV(AList: TStringList; const ACode: string;
-    APV100: Integer);
+    APV100: Int64);
 var
     i                    : Integer;
 begin
@@ -107,7 +107,7 @@ begin
 end;
 
 function TClients.GetPV(AList: TStringList; const ACode: string):
-    Integer;
+    Int64;
 var
     i                    : Integer;
 begin
@@ -119,7 +119,7 @@ end;
 procedure TClients.ParseLine(const ALine: string);
 var
     code, stamp          : string;
-    pv                   : Integer;
+    pv                   : Int64;
 begin
     if not ParseCartName(ALine, code, stamp, pv) then Exit;
     FCodes.Add(code);
@@ -148,7 +148,7 @@ begin
 end;
 
 procedure TClients.Append(const ACartFile: string;
-    ARetailKZ, ABuyKZ, ARate100, ARub, APV100: Integer);
+    ARetailKZ, ABuyKZ, ARate100, ARub, APV100: Int64);
 var
     sl                   : TStringList;
     line                 : string;
@@ -170,12 +170,12 @@ begin
     ParseLine(line);
 end;
 
-function TClients.YearPV100(const ACode: string): Integer;
+function TClients.YearPV100(const ACode: string): Int64;
 begin
     Result := GetPV(FYear, ACode);
 end;
 
-function TClients.MonthPV100(const ACode: string): Integer;
+function TClients.MonthPV100(const ACode: string): Int64;
 begin
     Result := GetPV(FMonth, ACode);
 end;

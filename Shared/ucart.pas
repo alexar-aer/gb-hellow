@@ -25,7 +25,7 @@ type
         procedure Clear;
         procedure SaveToFile(const AFileName: string;
             const AProducts: TProductDynArray; ARate, ADelivery:
-            Integer; out ATotals: TCartTotal);
+            Int64; out ATotals: TCartTotal);
         property Items: TCartDynArray read FItems;
     end;
 
@@ -53,11 +53,13 @@ begin
 end;
 
 procedure TCart.SaveToFile(const AFileName: string;
-    const AProducts: TProductDynArray; ARate, ADelivery: Integer;
+    const AProducts: TProductDynArray; ARate, ADelivery: Int64;
     out ATotals: TCartTotal);
 var
     sl                   : TStringList;
-    i, idx, qty, sumKZ, pv100, wsKZ, wsPV, totalRub: Integer;
+    i, idx               : Integer;
+	qty, sumKZ, pv100, 
+	wsKZ, wsPV, totalRub : Int64;
     Pr                   : TProduct;
     S                    : string;
 begin

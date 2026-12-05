@@ -232,6 +232,7 @@ object MainForm: TMainForm
         Font.Height = -16
         Font.Name = 'Tahoma'
         Font.Style = [fsBold]
+		OnClick = lblLinkClick
         ParentColor = False
         ParentFont = False
       end
@@ -349,6 +350,7 @@ object MainForm: TMainForm
       Height = 479
       Align = alClient
       OnPaint = pbMainPaint
+	  OnDblClick = pbMainDblClick
     end
   end
   object tmrStatus: TTimer

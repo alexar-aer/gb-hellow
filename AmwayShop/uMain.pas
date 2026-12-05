@@ -1,197 +1,276 @@
 /// Implements TMainForm - Delphi 7 / ANSI
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+//                                                                    //
+//      ProjectShop v. 2026.12.05   AmwayShop                         //
+//                                                                    //
+//      Copyright (C) 2026 Home Computres Inc.                        //
+//                                                                    //
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 unit uMain;
-interface
-uses
-    //Common uses:
-    Windows,
-    Messages,
-    SysUtils,
-    Variants,
-    Classes,
-    Graphics,
-    Controls,
-    Forms,
-    Dialogs,
-    StdCtrls,
-    ExtCtrls,
-    Buttons,
-    ExtDlgs,
 
-    //Project uses:
-    uTypes,
-    uConsts,
-    uToolsNum,
-    uToolsStr,
-    uConfig,
-    uGraphics,
-    uCSVdriver,
-    uController,
-    uCalc,
-    uImage,
-    uIni,
-    uRichHint;
+interface
+
+uses
+  /// 13 Common uses:
+  Windows, 
+  Messages, 
+  SysUtils, 
+  Variants, 
+  Classes, 
+  Graphics, 
+  Controls, 
+  Forms,
+  Dialogs, 
+  StdCtrls, 
+  ExtCtrls, 
+  Buttons, 
+  ExtDlgs,
+  
+  /// 13 Project uses:
+  uTypes, 
+  uConsts, 
+  uToolsNum, 
+  uToolsStr, 
+  uConfig, 
+  uCalc, 
+  uCSVdriver,
+  uController, 
+  uImage, 
+  uRichHint, 
+  uIni, 
+  uClients, 
+  uClientDlg;
 
 type
-    TMainForm = class(TForm)
-        pnlUp: TPanel;
-        pnlLeft: TPanel;
-        pnlRight: TPanel;
-        pnlMain: TPanel;
-        pnlCart: TPanel;
-        splLeft: TSplitter;
-        splRight: TSplitter;
-        pbMain: TPaintBox;
-        lbCart: TListBox;
-        lbProducts: TListBox;
-        lblProductInfo: TLabel;
-        lblRate: TLabel;
-        lblSearch: TLabel;
-        lblFee: TLabel;
-        lblDelivery: TLabel;
-        lblLink: TLabel;
-        lblStatus: TLabel;
-        btnSaveCart: TBitBtn;
-        btnClearCart: TBitBtn;
-        edtSearch: TEdit;
-        edtRate: TEdit;
-        edtFee: TEdit;
-        edtDelivery: TEdit;
-        tmrStatus: TTimer;
-        dlgOpenPicture: TOpenPictureDialog;
-        dlgSave: TSaveDialog;
-        procedure FormCreate(Sender: TObject);
-        procedure edtChange(Sender: TObject);
-        procedure FormResize(Sender: TObject);
-        procedure btnClearCartClick(Sender: TObject);
-        procedure pbMainPaint(Sender: TObject);
-        procedure pnlMainResize(Sender: TObject);
-        procedure FormKeyDown(Sender: TObject; var Key: Word; Shift:
-            TShiftState);
-        procedure btnSaveCartClick(Sender: TObject);
-        procedure tmrStatusTimer(Sender: TObject);
-        procedure lbProductsDblClick(Sender: TObject);
-        procedure lbProductsClick(Sender: TObject);
-    private
-        FUpdatingUI: Boolean;
-        FController: TController;
-    public
-    end;
+  TMainForm = class(TForm)///24 comps 13 methods
+    pnlUp: TPanel;
+    pnlLeft: TPanel;
+    pnlRight: TPanel;
+    pnlMain: TPanel;
+    pnlCart: TPanel;
+    splLeft: TSplitter;
+    splRight: TSplitter;
+    pbMain: TPaintBox;
+    lbProducts: TListBox;
+    lbCart: TListBox;
+    lblProductInfo: TLabel;
+    lblLink: TLabel;
+    lblStatus: TLabel;
+    lblRate: TLabel;
+    lblSearch: TLabel;
+    edtSearch: TEdit;
+    edtRate: TEdit;
+    edtFee: TEdit;
+    edtDelivery: TEdit;
+    btnSaveCart: TBitBtn;
+    btnClearCart: TBitBtn;
+    tmrStatus: TTimer;
+    dlgSave: TSaveDialog;
+    dlgOpenPicture: TOpenPictureDialog;
+    procedure FormCreate(Sender: TObject);
+    procedure FormDestroy(Sender: TObject);
+    procedure pnlMainResize(Sender: TObject);
+    procedure pbMainPaint(Sender: TObject);
+    procedure pbMainDblClick(Sender: TObject);
+    procedure lblLinkClick(Sender: TObject);
+    procedure tmrStatusTimer(Sender: TObject);
+    procedure lbProductsClick(Sender: TObject);
+    procedure lbProductsDblClick(Sender: TObject);
+    procedure edtChange(Sender: TObject);
+    procedure edtSearchChange(Sender: TObject);
+    procedure btnSaveCartClick(Sender: TObject);
+    procedure btnClearCartClick(Sender: TObject);
+  private//2 fields 1 proc
+    FController: TController;
+    FUpdatingUI: Boolean;
+    procedure OpenSelectedURL;
+  public// 1 prop
+    property Controller: TController read FController;
+  end;
 
-var
-    MainForm             : TMainForm;
+var/// 1 globals
+  MainForm: TMainForm;
 
-implementation
+implementation// 1 internal func
+
 {$R *.dfm}
 
-procedure TMainForm.edtChange(Sender: TObject);
+/// Config.FileName может быть относительным (goods.csv) или абсолютным
+function BaseGoods: string;
 begin
-    if FUpdatingUI or not Assigned(FController) then Exit;
-    if Sender = edtSearch then
-        FController.ApplyFilter(edtSearch.Text)
-    else if Sender = edtRate then begin
-        Config.RatePer10000 := SI0(edtRate.Text);
-        FController.RefreshCart;
-        SaveIni;
-    end else if Sender = edtFee then begin
-        Config.FeeComission := SI0(edtFee.Text);
-        FController.RefreshCart;
-        SaveIni;
-    end else if Sender = edtDelivery then begin
-        Config.Delivery := SI0(edtDelivery.Text);
-        FController.RefreshCart;
-        SaveIni;
-    end;
+  if (Pos(':', Config.FileName) > 0) or (Copy(Config.FileName, 1, 2) = '\\') then
+    Result := Config.FileName
+  else
+    Result := Config.PathBase + Config.FileName;
 end;
+
+// ==== ==== ==== ==== Lifecycle ==== ==== ==== ==== ==== ==== ==== ====
 
 procedure TMainForm.FormCreate(Sender: TObject);
 begin
-    tmrStatus.Enabled := False;
-    DoubleBuffered := True;
+  FUpdatingUI := False;
+  DoubleBuffered := True;
+  pnlMain.DoubleBuffered := True;
+  pbMain.ControlStyle := pbMain.ControlStyle + [csOpaque];
 
-    FController := TController.Create(Self);  /// before any edit assignment
-    Config.WorkRect := pbMain.ClientRect;
-    Config.Canvas := pbMain.Canvas;
-    FUpdatingUI := True;
-    try
-        edtRate.Text := RUR(Config.RatePer10000)
-            + '/' + LZ100(InverseRate100(Config.RatePer10000)) + C_TG;
-        edtFee.Text := LZ(Config.FeeComission) + '%';
-        edtDelivery.Text := RUR(Config.Delivery);
-        edtSearch.Text := '';
-    finally
-        FUpdatingUI := False;
-    end;
-    lblStatus.Caption := 'Loading...';
-    lblProductInfo.Caption := '..';
-    LoadIni;
-    FController.LoadProducts(Config.PathBase + Config.FileName);
-    tmrStatus.Interval := C_Timer_Interval;
-    tmrStatus.Enabled := True;
+  LoadIni;                   // goods.ini -> Config ДО загрузки прайса
+  FController := TController.Create(Self);
+  Config.Canvas := pbMain.Canvas;
+  Config.WorkRect := pbMain.ClientRect;
+
+  FUpdatingUI := True;
+  try
+    edtRate.Text := LZ(Config.RatePer10000, 1);
+    edtFee.Text := LZ(Config.FeeComission, 1) + '%';
+    edtDelivery.Text := RUR(Config.Delivery);
+    edtSearch.Text := '';
+    lblRate.Caption := AtRate(Config.RatePer10000);
+  finally
+    FUpdatingUI := False;
+  end;
+
+  FController.LoadProducts(BaseGoods);
+
+  tmrStatus.Interval := C_Timer_Interval;
+  tmrStatus.Enabled := True;
 end;
 
-procedure TMainForm.FormResize(Sender: TObject);
-var
-    w20                  : Integer;
+procedure TMainForm.FormDestroy(Sender: TObject);
 begin
-    w20 := MainForm.Width div 4;
-    pnlLeft.Width := Max(10, w20);
-    pnlRight.Width := Max(20, w20);
+  tmrStatus.Enabled := False;
+  SaveIni;                   // курс/комиссия/доставка переживут рестарт
+  if Assigned(FController) then FreeAndNil(FController);
 end;
+
+// ==== ==== ==== ==== Drawing ==== ==== ==== ==== ==== ==== ==== ==== ==
 
 procedure TMainForm.pnlMainResize(Sender: TObject);
 begin
-    Config.WorkRect := pbMain.ClientRect;
-    Config.Canvas := pbMain.Canvas;
+  Config.Canvas := pbMain.Canvas;
+  Config.WorkRect := pbMain.ClientRect;
+  pbMain.Invalidate;
 end;
 
 procedure TMainForm.pbMainPaint(Sender: TObject);
 begin
-    DrawCachedImage(pbMain.Canvas, pbMain.ClientRect);
+  //фон = левый верхний пиксель картинки + StretchDraw из кеша
+  DrawCachedImage(pbMain.Canvas, pbMain.ClientRect);
 end;
 
-procedure TMainForm.btnClearCartClick(Sender: TObject);
+// ==== ==== ==== ==== Browser ==== ==== ==== ==== ==== ==== ==== ==== ==
+
+procedure TMainForm.OpenSelectedURL;
+var
+  Pr: TProduct;
 begin
-    FController.ClearCart;
+  if Assigned(FController) then begin
+	  Pr := FController.ProductByListIndex(lbProducts.ItemIndex);
+	  if Pr.Article = '' then Exit;
+	  if Pr.URL <> '' then 
+		  FController.OpenURL(Pr.URL)
+	  else ShowMessage('No URL for ' + Pr.Article);
+  end;// if Assigned
 end;
 
-procedure TMainForm.btnSaveCartClick(Sender: TObject);
+procedure TMainForm.lblLinkClick(Sender: TObject);
 begin
-    FController.SaveCartToFile(Config.PathBase + CART_FILE_NAME);
+  OpenSelectedURL;
 end;
 
-procedure TMainForm.FormKeyDown(Sender: TObject; var Key: Word; Shift:
-    TShiftState);
+procedure TMainForm.pbMainDblClick(Sender: TObject);
 begin
-    if Key = VK_ESCAPE then Close
-    else if (Key = VK_SPACE) and not (ActiveControl is TCustomEdit)
-        then
-        FController.AddToCart(lbProducts.ItemIndex);
+  OpenSelectedURL;
 end;
+
+// ==== ==== ==== ==== Timer ==== ==== ==== ==== ==== ==== ==== ==== ====
 
 procedure TMainForm.tmrStatusTimer(Sender: TObject);
 begin
-    if FUpdatingUI then Exit;
-    FUpdatingUI := True;
-    try
-        if FController.Initialized then begin
-            FController.Tick;
-            lblStatus.Caption := Config.Info;
-        end;
-    finally
-        FUpdatingUI := False;
-    end;
+  if Assigned(FController) and FController.Initialized then FController.Tick;
+  if FUpdatingUI then Exit;
+  FUpdatingUI := True;
+  try
+    if lblStatus.Caption <> Config.Info then lblStatus.Caption := Config.Info;
+  finally
+    FUpdatingUI := False;
+  end;
 end;
+
+// ==== ==== ==== ==== Lists ==== ==== ==== ==== ==== ==== ==== ==== ====
 
 procedure TMainForm.lbProductsClick(Sender: TObject);
 begin
-    FController.RefreshCart;
+  if Assigned(FController) then FController.RefreshCart;
 end;
 
 procedure TMainForm.lbProductsDblClick(Sender: TObject);
 begin
-    FController.AddToCart(lbProducts.ItemIndex);
+  if Assigned(FController) then FController.AddToCart(lbProducts.ItemIndex);
+end;
+
+// ==== ==== ==== ==== Edits ==== ==== ==== ==== ==== ==== ==== ==== ====
+
+procedure TMainForm.edtChange(Sender: TObject);
+begin
+  if FUpdatingUI then Exit;
+  FUpdatingUI := True;
+  try
+    Config.RatePer10000 := SI0(edtRate.Text, C_RATE_10000TENGE);
+    Config.FeeComission := SI0(edtFee.Text, C_FEE_COMISSION);
+    Config.Delivery := SI0(edtDelivery.Text, C_DELIVERY);
+    lblRate.Caption := AtRate(Config.RatePer10000);
+    
+    if Assigned(FController) then FController.RefreshCart;
+  finally
+    FUpdatingUI := False;
+  end;
+end;
+
+procedure TMainForm.edtSearchChange(Sender: TObject);
+begin
+  if FUpdatingUI then Exit;
+  FUpdatingUI := True;
+  try
+    if Assigned(FController) then FController.ApplyFilter(edtSearch.Text);
+  finally
+    FUpdatingUI := False;
+  end;
+end;
+
+// ==== ==== ==== ==== Cart buttons ==== ==== ==== ==== ==== ==== ==== ==
+
+procedure TMainForm.btnSaveCartClick(Sender: TObject);
+var
+  code: Int64;  
+  dlg: TClientDialog;
+  fn: string;
+begin
+  if not Assigned(FController) then Exit;
+  if FController.CartCount = 0 then begin
+    ShowMessage('Cart is empty');
+    Exit;
+  end;
+  code := 0;
+  dlg := TClientDialog.Create(FController.Clients);
+  try
+    if not dlg.Execute(code) then Exit;
+  finally
+    dlg.Free;
+  end;
+  if code <= 0 then begin
+    ShowMessage('Client number required');
+    Exit;
+  end;
+  fn := FController.SaveCart(code);
+  if fn <> '' then
+    ShowMessage('Saved: ' + ExtractFileName(fn) + CRLF + Config.Info)
+  else
+    ShowMessage('Save failed');
+end;
+
+procedure TMainForm.btnClearCartClick(Sender: TObject);
+begin
+  if Assigned(FController) then FController.ClearCart;
 end;
 
 end.
-

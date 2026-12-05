@@ -1,5 +1,11 @@
 ```
+# Backups
+*.rar
+*.zip
+*.7z
+
 # Delphi build artifacts
+*.exe
 *.dcu
 *.dcp
 *.dpl
