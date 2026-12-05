@@ -1,0 +1,100 @@
+/// Common constants (shared D7/FPC, ASCII-only literals)
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uConsts;
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+interface
+uses
+    Classes,
+    SysUtils;
+
+const
+    DEBUG                : Boolean = False;
+    C_WhiteSpace         = [#0..' '];
+    C_DecimalSeparators  = [',', '.'];
+    C_StringMaxLen       = 20;
+    C_ZERO               = 0;
+    C_DEFAULT            = -1;
+
+    STRING_SEPARATOR     = #13#10;
+    CSV_SEPARATOR        = ';';
+    CSV_FILE_NAME        = 'goods.csv';
+    CART_FILE_NAME       = 'cart.txt';
+    CART_ImageExt        = '.jpg';
+    CART_ImageMask       = '*.jpg';
+    CSV_URL_PREFIX       = 'https://kz.amway.com/p/';
+    CSV_BARCODE_SUFFIX   = 'RU';
+    C_FOLDER_IMAGES      = 'Images';
+    C_FOLDER_COMMENTS    = 'Comments';
+    C_RATE_10000TENGE    = 1791;        //29.11.2026 = 1791,28
+    C_FEE_COMISSION      = 10;
+    C_DELIVERY           = 250; // RUR Delivery of 1000g from Almaty to SPb
+    C_RATE_WHOLESALE_PV  = 780;         //Rate by PV
+    CSV_MAX_FIELDS_COUNT = 100;
+    CSV_CHECK_INTERVAL   = 30;
+    C_Timer_Interval     = 100;
+
+    COL_GROUP            = 0;
+    COL_ARTICLE          = 1;
+    COL_NAME             = 2;
+    COL_WEIGHT           = 3;
+    COL_RETAIL           = 4;   /// до регистрации
+    COL_BUY              = 5;   /// после регистрации
+    COL_WHOLESALE        = 6;   /// величина оборота, N100
+    COL_PV               = 7;   /// баллы, N100
+    COL_BARCODE          = 8;
+    COL_URL              = 9;
+    COL_COMMENT          = 10;
+    CSV_FIELDS_COUNT     = 11;
+    COL_DEFAULT_MAP      = '0;1;2;3;4;5;6;7;8;9;10';
+
+    /// ключи доп. значений в комментарии
+    C_X_PACK             = 'Pack';
+    C_X_RATE             = 'Rate';
+    C_X_RUB_RETAIL       = 'RUBr';
+    C_X_RUB_BUY          = 'RUBb';
+    C_X_RUB_WHOLESALE    = 'RUBw';
+
+    C_APP_VERSION        = '2026.12.05';
+    C_SECRETS_FILE       = '..\_SECRETS\secrets.ini';
+    /// Currency / header literals: byte-escapes per target codepage
+{$IFDEF FPC}
+    C_RUR                = #$D1#$80#$D1#$83#$D0#$B1; /// 'руб' UTF-8
+    C_TG                 = #$D1#$82#$D0#$B3; /// 'тг'  UTF-8
+    C_EUR                = #$D0#$B5#$D0#$B2#$D1#$80#$D0#$BE;  /// 'евро' UTF-8
+    C_CSV_HEADER         =
+        #$D0#$90#$D1#$80#$D1#$82#$D0#$B8#$D0#$BA#$D1#$83#$D0#$BB#$D1#$8C;
+    C_DELIV              = #$D0#$B4#$D0#$BE#$D1#$81#$D1#$82;  /// 'дост' UTF-8
+{$ELSE}
+    C_RUR                = #240#243#225; /// 'руб' ANSI-1251
+    C_TG                 = #242#227;    /// 'тг'  ANSI-1251
+    C_EUR                = #229#226#240#238; /// 'евро' ANSI-1251
+    C_CSV_HEADER         = #192#240#242#232#234#243#235;  /// 'Артикул' ANSI-1251
+    C_DELIV              = #228#238#241#242; /// 'дост' ANSI-1251
+{$ENDIF}
+
+    C_JOURNAL_FILE       = 'CartJournal.txt';
+    C_CART_PREFIX        = 'Cart_';
+    C_CLIENT_DIGITS      = 10;
+    C_RENEW_ARTICLE      = '254013';
+    C_RENEW_KZ           = 2800;
+
+{$IFDEF FPC}
+    C_CLIENT             =
+        #$D0#$9A#$D0#$BB#$D0#$B8#$D0#$B5#$D0#$BD#$D1#$82; /// Клиент
+    C_RENEW              = #$D0#$9D#$D0#$B5#$D0#$BE#$D0#$B1#$D1#$85#$D0#$BE#$D0#$B4#$D0#$B8#$D0#$BC#$D0#$BE#$20
+        + #$D0#$BF#$D1#$80#$D0#$BE#$D0#$B4#$D0#$BB#$D0#$B5#$D0#$BD#$D0#$B8#$D0#$B5;  /// Необходимо продление
+    C_FOR                = #$D0#$B7#$D0#$B0; /// за
+    C_YEAR               = #$D0#$B3#$D0#$BE#$D0#$B4; /// год
+    C_MONTH              = #$D0#$BC#$D0#$B5#$D1#$81#$D1#$8F#$D1#$86;  /// месяц
+{$ELSE}
+    C_CLIENT             = #202#235#232#229#237#242;
+    C_RENEW              =
+        #205#229#238#225#245#238#228#232#236#238#32#239#240#238#228#235#229#237#232#229;
+    C_FOR                = #231#224;
+    C_YEAR               = #227#238#228;
+    C_MONTH              = #236#229#241#255#246;
+{$ENDIF}
+implementation
+
+end.
+

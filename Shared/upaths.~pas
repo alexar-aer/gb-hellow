@@ -1,0 +1,64 @@
+/// Absolute path helpers (shared D7/FPC)
+unit uPaths;
+{$IFDEF FPC}{$mode objfpc}{$H+}{$ENDIF}
+
+interface
+
+uses SysUtils, StrUtils, Types, uSrcTools;
+
+function AbsPath(const APath, ABase: string): string;
+function AbsDir(const APath, ABase: string): string;
+
+implementation
+
+
+function AbsPath(const APath, ABase: string): string;
+var
+  parts, keep: TStringDynArray;
+  i, n: integer;
+  s, drive: string;
+  tail: boolean;
+begin
+  Result := '';
+  if APath = '' then Exit;
+  s := StringReplace(APath, '/', DirectorySeparator, [rfReplaceAll]);
+  /// относительный -> достраиваем от базы ДО любой нормализации
+  if not ((Copy(s, 1, 2) = '\\') or ((Length(s) >= 2) and (s[2] = ':'))) then
+    s := IncludeTrailingPathDelimiter(ABase) + s;
+  s := ExpandFileName(s);
+  if Copy(s, 1, 2) = '\\' then Exit(s);
+  tail := s[Length(s)] = DirectorySeparator;
+  drive := '';
+  if (Length(s) >= 2) and (s[2] = ':') then
+  begin
+    drive := Copy(s, 1, 2);
+    s := Copy(s, 3, Length(s));
+  end;
+  keep := nil;
+  n := 0;
+  parts := nil;
+  SplitStr(s, DirectorySeparator, parts);
+  for i := 0 to High(parts) do
+  begin
+    if (parts[i] = '') or (parts[i] = '.') then Continue;
+    if parts[i] = '..' then
+    begin
+      if n > 0 then Dec(n);
+      Continue;
+    end;
+    SetLength(keep, n + 1);
+    keep[n] := parts[i];
+    Inc(n);
+  end;
+  Result := drive;
+  for i := 0 to n - 1 do Result := Result + DirectorySeparator + keep[i];
+  if Result = '' then Result := DirectorySeparator;
+  if tail then Result := IncludeTrailingPathDelimiter(Result);
+end;
+
+function AbsDir(const APath, ABase: string): string;
+begin
+  Result := IncludeTrailingPathDelimiter(AbsPath(APath, ABase));
+end;
+
+end.

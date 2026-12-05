@@ -1,0 +1,94 @@
+//==============================================================================
+//  Project : Shared                                                           |
+//  Full folder structure (all files)                                          |
+//  Date    : ??, 02.12.2026 07:12:09                                          |
+//------------------------------------------------------------------------------
+// FileName  #Changed YYYYmmDD-HHMMSS @Created YYYYmmDD-HHMMSS  FileSize  Info |
+//------------------------------------------------------------------------------
+C:\DEV\Projects\Shared\
++-- _RegularExpressions.pas         #20260721-181653 @20261129-181943     22,66  байт lines=802 code=677 procs=25 consts=2 types=14 globals=0 uses=5
++-- _RegularExpressionsAPI.pas      #20260721-181656 @20261129-181943     25,45  байт lines=675 code=458 procs=65 consts=92 types=7 globals=5 uses=3
++-- _RegularExpressionsConsts.pas   #20260721-181703 @20261129-181943       939 Ѕайт  lines=24 code=12 procs=0 consts=0 types=0 globals=0 uses=0
++-- _RegularExpressionsCore.pas     #20260721-181632 @20261129-181943     30,95  байт lines=1030 code=853 procs=43 consts=2 types=24 globals=0 uses=6
++-- _Variants.pas                   #20260721-181601 @20261129-181943    213,71  байт lines=6597 code=5204 procs=314 consts=41 types=44 globals=13 uses=7
++-- BucketGridUnit.pas              #20260913-044603 @20261129-181943     15,59  байт lines=517 code=431 procs=25 consts=0 types=9 globals=0 uses=6
++-- checkfileconsts.pas             #20260318-224429 @20261129-181943      2,84  байт lines=92 code=49 procs=2 consts=13 types=2 globals=0 uses=1
++-- checkfileunit.pas               #20260318-224426 @20261129-181943      8,09  байт lines=287 code=216 procs=14 consts=5 types=7 globals=1 uses=3
++-- ClipboardManager.pas            #20260614-111101 @20261129-181943      9,87  байт lines=303 code=239 procs=14 consts=0 types=8 globals=0 uses=8
++-- ClipboardUnit.pas               #20260502-020537 @20261129-181943        62 Ѕайт  lines=8 code=4 procs=0 consts=0 types=0 globals=0 uses=0
++-- cliunit.pas                     #20260913-044606 @20261129-181943      1,92  байт lines=61 code=15 procs=1 consts=0 types=0 globals=0 uses=3
++-- ColorUnit.pas                   #20260412-234816 @20261129-181943      1,54  байт lines=62 code=50 procs=5 consts=0 types=5 globals=0 uses=3
++-- Commons.pas                     #20260111-235918 @20261129-181943      1,00  байт lines=49 code=37 procs=4 consts=0 types=0 globals=0 uses=2
++-- CommonTypes.pas                 #20260704-225553 @20261129-181943      5,02  байт lines=166 code=105 procs=1 consts=28 types=19 globals=0 uses=4
++-- CommonUtils.pas                 #20260629-165431 @20261129-181943     16,28  байт lines=587 code=431 procs=33 consts=0 types=0 globals=0 uses=5
++-- Config.pas                      #20260404-134713 @20261129-181943      6,38  байт lines=225 code=186 procs=13 consts=0 types=16 globals=0 uses=8
++-- configunit.pas                  #20260913-044603 @20261129-181943      7,76  байт lines=277 code=227 procs=23 consts=0 types=16 globals=0 uses=10
++-- drawerunit.pas                  #20260913-044601 @20261129-181943     13,24  байт lines=393 code=320 procs=23 consts=0 types=8 globals=1 uses=9
++-- Drawings.pas                    #20260404-134656 @20261129-181943      9,44  байт lines=279 code=231 procs=12 consts=0 types=6 globals=0 uses=6
++-- ErrorsUnit.pas                  #20260604-220811 @20261129-181943      1,50  байт lines=59 code=40 procs=4 consts=0 types=4 globals=0 uses=6
++-- GraphicsUtils.pas               #20260319-204306 @20261129-181943        75 Ѕайт  lines=9 code=5 procs=0 consts=0 types=0 globals=0 uses=2
++-- InterfacesUnit.pas              #20260913-044603 @20261129-181943     13,09  байт lines=323 code=204 procs=99 consts=15 types=2 globals=3 uses=4
++-- LazSourceProject.exe            #20261202-012752 @20261202-071055      1,17 ћЅ    
++-- loggerunit Ч копи€.pas          #20260402-155642 @20261129-181943     33,48  байт lines=960 code=743 procs=41 consts=6 types=17 globals=1 uses=6
++-- LoggerUnit.pas                  #20260913-044605 @20261129-181943     37,47  байт lines=1096 code=841 procs=50 consts=6 types=19 globals=1 uses=6
++-- MacroEngine (2).pas             #20260129-141025 @20261129-181943     27,03  байт lines=725 code=605 procs=22 consts=0 types=9 globals=0 uses=5
++-- MacroEngine.pas                 #20260205-002412 @20261129-181943     18,04  байт lines=502 code=443 procs=17 consts=0 types=9 globals=0 uses=8
++-- MainRectUnit.pas                #20260417-052405 @20261129-181943      5,46  байт lines=215 code=179 procs=17 consts=0 types=3 globals=0 uses=2
++-- mainunit.pas                    #20260318-224441 @20261129-181943      8,24  байт lines=289 code=241 procs=20 consts=0 types=18 globals=1 uses=14
++-- MassiveUnit.pas                 #20260913-044607 @20261129-181943     18,84  байт lines=686 code=587 procs=55 consts=2 types=5 globals=0 uses=5
++-- MouseSnapUnit.pas               #20260520-012943 @20261129-181943      5,42  байт lines=193 code=156 procs=13 consts=0 types=7 globals=0 uses=6
++-- MyColorUnit.pas                 #20260417-003749 @20261129-181943      2,88  байт lines=106 code=84 procs=7 consts=2 types=6 globals=1 uses=4
++-- NodeUnit.pas                    #20260913-044605 @20261129-181943     13,02  байт lines=474 code=408 procs=28 consts=0 types=7 globals=0 uses=10
++-- pointunit.pas                   #20260913-044606 @20261129-181943      5,11  байт lines=184 code=136 procs=16 consts=0 types=5 globals=0 uses=6
++-- pointunit2.pas                  #20260410-154427 @20261129-181943      5,04  байт lines=180 code=120 procs=15 consts=0 types=5 globals=0 uses=7
++-- quadtreeunit.pas                #20260410-223248 @20261129-181943      7,52  байт lines=234 code=198 procs=10 consts=0 types=9 globals=0 uses=6
++-- RainbowDrawerUnit.pas           #20260624-070131 @20261129-181943     11,55  байт lines=338 code=272 procs=13 consts=2 types=10 globals=0 uses=8
++-- securecheckfileconsts.pas       #20260318-224414 @20261129-181943      3,27  байт lines=101 code=72 procs=2 consts=18 types=5 globals=0 uses=1
++-- securecheckfileunit.pas         #20260318-224422 @20261129-181943     16,59  байт lines=642 code=539 procs=25 consts=6 types=16 globals=1 uses=3
++-- Shared_20261129-1817.rar        #20261129-113034 @20261129-181820    332,69  байт 
++-- StringConstants.pas             #20260604-220811 @20261129-181943       708 Ѕайт  lines=32 code=16 procs=0 consts=14 types=0 globals=0 uses=0
++-- SystemFoldersUnit.pas           #20260624-070129 @20261129-181943      8,84  байт lines=223 code=175 procs=4 consts=0 types=0 globals=0 uses=3
++-- SystemPathsUnit.pas             #20260913-044555 @20261129-181943      5,45  байт lines=195 code=121 procs=10 consts=6 types=3 globals=0 uses=3
++-- SysUtilsLite.pas                #20260706-211006 @20261129-181943     17,68  байт lines=621 code=521 procs=25 consts=18 types=6 globals=0 uses=3
++-- testcheckfileunit.pas           #20260318-224433 @20261129-181943      5,03  байт lines=193 code=167 procs=15 consts=0 types=7 globals=0 uses=4
++-- testconfigunit.pas              #20260318-224510 @20261129-181943      1,86  байт lines=81 code=62 procs=6 consts=0 types=6 globals=0 uses=4
++-- testdrawerunit.pas              #20260318-224506 @20261129-181943      1,41  байт lines=68 code=50 procs=5 consts=0 types=6 globals=0 uses=3
++-- testframework.pas               #20260318-224502 @20261129-181943      3,65  байт lines=170 code=135 procs=13 consts=1 types=6 globals=0 uses=2
++-- testnodeunit.pas                #20260318-224436 @20261129-181943      3,61  байт lines=153 code=128 procs=13 consts=0 types=6 globals=0 uses=3
++-- testsecurecheckfileunit.pas     #20260318-224418 @20261129-181943      5,47  байт lines=203 code=176 procs=16 consts=0 types=7 globals=0 uses=4
++-- TypesUnit.pas                   #20260913-044601 @20261129-181943      6,81  байт lines=203 code=117 procs=2 consts=32 types=17 globals=0 uses=2
++-- ucalc.pas                       #20261129-183600 @20261129-181943      3,33  байт lines=94 code=79 procs=5 consts=0 types=0 globals=0 uses=6
++-- ucart.pas                       #20261129-094842 @20261129-181943      2,85  байт lines=98 code=85 procs=3 consts=0 types=5 globals=0 uses=8
++-- uconfig.pas                     #20261129-225922 @20261129-181943      2,73  байт lines=86 code=74 procs=1 consts=0 types=6 globals=1 uses=7
++-- uconsts.pas                     #20261129-230550 @20261129-181943      2,34  байт lines=67 code=53 procs=0 consts=47 types=0 globals=0 uses=2
++-- ucontroller.pas                 #20261129-183710 @20261129-181943      5,89  байт lines=231 code=201 procs=16 consts=0 types=10 globals=0 uses=16
++-- uCrypto.pas                     #20260318-173526 @20261129-181943      1,81  байт lines=91 code=67 procs=3 consts=2 types=3 globals=0 uses=2
++-- ucsvdriver.pas                  #20261129-183156 @20261129-181943      4,65  байт lines=154 code=140 procs=4 consts=0 types=8 globals=0 uses=10
++-- ucsvparse.pas                   #20261129-100704 @20261129-181943      5,02  байт lines=162 code=141 procs=8 consts=0 types=0 globals=0 uses=7
++-- uDiagramEditor.pas              #20260902-230604 @20261129-181943      8,49  байт lines=337 code=297 procs=18 consts=0 types=10 globals=0 uses=9
++-- uGraphD2D.pas                   #20260913-044601 @20261129-181943     10,59  байт lines=326 code=252 procs=13 consts=2 types=4 globals=1 uses=9
++-- ugraphics.pas                   #20261129-225748 @20261129-181943       567 Ѕайт  lines=32 code=22 procs=1 consts=0 types=0 globals=0 uses=6
++-- uimage.pas                      #20261129-095018 @20261129-181943      1,82  байт lines=71 code=56 procs=2 consts=0 types=0 globals=0 uses=8
++-- ulatextortf.pas                 #20261129-095124 @20261129-181943      3,10  байт lines=109 code=97 procs=4 consts=0 types=0 globals=0 uses=1
++-- uLicense.pas                    #20260318-223311 @20261129-181943      2,13  байт lines=103 code=81 procs=7 consts=0 types=7 globals=0 uses=3
++-- uLogger.pas                     #20260318-173029 @20261129-181943      4,05  байт lines=184 code=154 procs=10 consts=0 types=10 globals=1 uses=3
++-- uMonitorPanel.pas               #20260902-230444 @20261129-181943      6,72  байт lines=290 code=267 procs=14 consts=0 types=8 globals=0 uses=9
++-- UnDraw.pas                      #20260706-211008 @20261129-181943      1,06  байт lines=62 code=35 procs=1 consts=7 types=0 globals=5 uses=3
++-- urichhint.pas                   #20261129-095450 @20261129-181943      4,88  байт lines=187 code=154 procs=6 consts=4 types=3 globals=0 uses=9
++-- uTests.pas                      #20260318-223311 @20261129-181943      2,26  байт lines=113 code=88 procs=7 consts=0 types=3 globals=0 uses=6
++-- Utils (2).pas                   #20260706-211008 @20261129-181943       209 Ѕайт  lines=12 code=4 procs=0 consts=0 types=0 globals=0 uses=0
++-- Utils.pas                       #20260913-044601 @20261129-181943     21,21  байт lines=688 code=555 procs=35 consts=0 types=0 globals=1 uses=6
++-- UtilsAux.pas                    #20260604-220820 @20261129-181943      4,82  байт lines=154 code=129 procs=8 consts=0 types=0 globals=0 uses=5
++-- utools.pas                      #20261123-134139 @20261129-181943      4,60  байт lines=181 code=152 procs=15 consts=0 types=0 globals=0 uses=5
++-- utoolsnum.pas                   #20261129-072508 @20261129-181943      2,43  байт lines=79 code=63 procs=6 consts=0 types=0 globals=0 uses=2
++-- utoolsstr.pas                   #20261129-223400 @20261129-181943      5,72  байт lines=211 code=185 procs=15 consts=1 types=0 globals=0 uses=6
++-- utoolssys.pas                   #20261129-095256 @20261129-181943      1,83  байт lines=77 code=52 procs=5 consts=0 types=0 globals=0 uses=3
++-- uTrends.pas                     #20260902-230151 @20261129-181943      4,86  байт lines=222 code=186 procs=11 consts=0 types=4 globals=0 uses=8
++-- utypes.pas                      #20261130-124410 @20261129-181943      2,23  байт lines=78 code=62 procs=2 consts=0 types=4 globals=0 uses=3
++-- uviewlink.pas                   #20261129-105342 @20261129-181943      5,54  байт lines=177 code=159 procs=6 consts=0 types=4 globals=0 uses=14
++-- wintypes.pas                    #20260706-211009 @20261129-181943        76 Ѕайт  lines=9 code=4 procs=0 consts=0 types=0 globals=0 uses=0
++-- YAMLCore.pas                    #20260617-210134 @20261129-181943     16,19  байт lines=576 code=502 procs=33 consts=0 types=4 globals=0 uses=7
++-- YAMLParsers.pas                 #20260617-210132 @20261129-181943     11,44  байт lines=376 code=341 procs=21 consts=0 types=4 globals=0 uses=6
+\-- YAMLTypes.pas                   #20260617-210132 @20261129-181943      3,06  байт lines=83 code=62 procs=28 consts=0 types=4 globals=0 uses=4
+//==============================================================================
+// TOTAL Shared: files=82 lines=27612 code=22085 procs=1488 consts=374 types=506 globals=37 uses=422 comment=3400 blank=3014

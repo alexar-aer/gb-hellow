@@ -1,0 +1,111 @@
+/// Implements price calculations (integer only)
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+//      ProjectShop v. 2026.11.09                                       //
+//      Copyright (C) 2026 Home Computres Inc.                          //
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uCalc;
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+interface
+uses
+    Classes,
+    SysUtils,
+    uConsts,
+    uToolsNum,
+    uToolsStr,
+    uTypes;
+
+function ConvertToRub(PriceKZ, RatePer10000: Int64): Integer;
+function CartTotalRub(const AProducts: TProductDynArray;
+    const ACart: TCartDynArray; RatePer10000, DeliveryRub: Integer;
+    out CartTotal: TCartTotal): Integer;
+function WholesaleRateByPV(const AProductValue100, ARateWholesalePV:
+    Integer;
+    const APercent: Integer = 100): Integer;
+function DeliveryFee(const AWeightGrams: Integer;
+    const ADeliveryPerKg: Integer): Integer;
+function ProductTotalRUR(const AProduct: TProduct; const
+    ARatePer10000, ADeliveryPerKg: Integer): Integer;
+function InverseRate100(const ARatePer10000: Integer): Integer;
+function WholesalePVKZ(const AWholesale100, AQty: Integer): Integer;
+
+implementation
+
+function ConvertToRub(PriceKZ, RatePer10000: Int64): Integer;
+var sum: Int64;
+begin
+
+    if RatePer10000 <= 0 then sum := 0
+    else Sum := Int64(PriceKZ * RatePer10000) div 10000;
+    Result := Integer(sum and 2000000000);
+end;
+
+function CartTotalRub(const AProducts: TProductDynArray;
+    const ACart: TCartDynArray; RatePer10000, DeliveryRub: Integer;
+    out CartTotal: TCartTotal): Integer;
+var
+    i, Idx, Qty          : Integer;
+    Prod                 : TProduct;
+    Seen                 : array of Boolean;
+begin
+    FillChar(CartTotal, SizeOf(CartTotal), 0);
+    SetLength(Seen, Length(AProducts));
+    FillDynArray(Seen, False);
+    for i := 0 to High(ACart) do begin
+        Idx := ACart[i].ProductIndex;
+        if not InIndex(Idx, AProducts) then Continue;
+        Seen[Idx] := True;
+        Prod := AProducts[Idx];
+        Qty := ACart[i].Qty;
+        Inc(CartTotal.Quantity, Qty);
+        Inc(CartTotal.PackValue100, Prod.PackValue100 * Qty);
+        Inc(CartTotal.Weight, SI0(Prod.Weight, 1) * Qty);
+        Inc(CartTotal.PriceBuy, Prod.PriceBuy * Qty);
+        Inc(CartTotal.PriceRetail, Prod.PriceRetail * Qty);
+        Inc(CartTotal.PriceWholesale100, Prod.PriceWholesale100 *
+            Qty);
+
+    end;
+    CartTotal.Delivery := DeliveryFee(CartTotal.Weight, DeliveryRub);
+    Qty := 0;
+    for i := 0 to High(Seen) do if Seen[i] then Inc(Qty);
+    CartTotal.Names := Qty;
+    Result := ConvertToRub(CartTotal.PriceRetail, RatePer10000) +
+        Integer(CartTotal.Delivery);
+end;
+
+function WholesaleRateByPV(const AProductValue100, ARateWholesalePV:
+    Integer;
+    const APercent: Integer = 100): Integer;
+begin
+    Result := AProductValue100 * ARateWholesalePV * APercent div 100;
+end;                                    //func
+
+function DeliveryFee(const AWeightGrams: Integer;
+    const ADeliveryPerKg: Integer): Integer;
+begin
+    if (AWeightGrams < 0) or (ADeliveryPerKg < 0) then
+        Result := 0
+    else
+        Result := AWeightGrams * ADeliveryPerKg div 1000;
+end;                                    // func
+
+function ProductTotalRUR(const AProduct: TProduct; const
+    ARatePer10000, ADeliveryPerKg: Integer): Integer;
+begin
+    Result := ConvertToRub(AProduct.PriceRetail, ARatePer10000)
+        + DeliveryFee(SI0(AProduct.Weight), ADeliveryPerKg);
+end;
+
+function InverseRate100(const ARatePer10000: Integer): Integer;
+begin
+    if ARatePer10000 <= 0 then Result := 0
+    else Result := 1000000 div ARatePer10000;  /// 2000 -> 500 = 5,00 тг за руб
+end;
+
+function WholesalePVKZ(const AWholesale100, AQty: Integer): Integer;
+begin
+    Result := Int64(AWholesale100) * AQty * C_RATE_WHOLESALE_PV div
+        100;
+end;
+end.
+
