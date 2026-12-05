@@ -1,4 +1,7 @@
 # .gitignore ALL
+*.png
+*.jpg
+*.jpeg
 *.csv
 *.bak
 *.~*
