@@ -1,0 +1,209 @@
+//******************************************************************************
+//-------------------------- Project: ShopperProject  --------------------------
+//  Main    : ShopperProject.dpr                                               |
+//  Date    : ??, 05.12.2026 15:36:40                                          |
+//  Root    : C:\DEV\Projects\Shopper\                                         |
+//  Files   : 03                                                               |
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+
+// ------------------------------------------------------------------------------
+// File: ShopperProject.dpr  [ASCII]  ShopperProject.dpr                       |
+// Stats: lines=14 code=0 procs=0 consts=0 types=0 globals=0 uses=8            |
+program ShopperProject;
+
+uses
+  Forms,
+  uShopperForm in 'uShopperForm.pas' {ShopperForm};
+
+{$R *.res}
+
+begin
+  Application.Initialize;
+  Application.CreateForm(TShopperForm, ShopperForm);
+  Application.Run;
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: uShopperForm.pas  [ASCII]  uShopperForm.pas                           |
+// Stats: lines=50 code=4 procs=1 consts=0 types=1 globals=2 uses=10           |
+unit uShopperForm;
+
+interface
+
+uses
+    Windows,
+    Messages,
+    SysUtils,
+    Variants,
+    Classes,
+    Graphics,
+    Controls,
+    Forms,
+    Dialogs,
+    ExtCtrls;
+
+type
+    TShopperForm = class(TForm)
+        pnlUp: TPanel;
+        pnlBottom: TPanel;
+        pnlCenter: TPanel;
+        pnlLeft: TPanel;
+        pnlRight: TPanel;
+        splLeft: TSplitter;
+        splRight: TSplitter;
+        splTop: TSplitter;
+        splBottom: TSplitter;
+        pnlMain: TPanel;
+        pbMain: TPaintBox;
+        procedure FormKeyPress(Sender: TObject; var Key: Char);
+    private
+        { Private declarations }
+    public
+        { Public declarations }
+    end;
+
+var
+    ShopperForm                : TShopperForm;
+
+implementation
+
+{$R *.dfm}
+
+procedure TShopperForm.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+    if Key = #27 then Close;
+end;
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: uShopperForm.dfm  [ASCII]  uShopperForm.dfm                           |
+// Stats: lines=124 code=0 procs=0 consts=0 types=0 globals=0 uses=0           |
+object ShopperForm: TShopperForm
+  Left = 418
+  Top = 233
+  Width = 980
+  Height = 562
+  Caption = 'ShopperForm'
+  Color = clBtnFace
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -11
+  Font.Name = 'Tahoma'
+  Font.Style = []
+  KeyPreview = True
+  OldCreateOrder = False
+  OnKeyPress = FormKeyPress
+  PixelsPerInch = 96
+  TextHeight = 13
+  object splTop: TSplitter
+    Left = 0
+    Top = 40
+    Width = 964
+    Height = 10
+    Cursor = crVSplit
+    Align = alTop
+    Color = clScrollBar
+    ParentColor = False
+  end
+  object splBottom: TSplitter
+    Left = 0
+    Top = 473
+    Width = 964
+    Height = 10
+    Cursor = crVSplit
+    Align = alBottom
+    Color = clScrollBar
+    ParentColor = False
+  end
+  object pnlUp: TPanel
+    Left = 0
+    Top = 0
+    Width = 964
+    Height = 40
+    Align = alTop
+    Caption = 'pnlUp'
+    Constraints.MinHeight = 40
+    TabOrder = 0
+  end
+  object pnlBottom: TPanel
+    Left = 0
+    Top = 483
+    Width = 964
+    Height = 40
+    Align = alBottom
+    Caption = 'pnlBottom'
+    Constraints.MinHeight = 40
+    TabOrder = 1
+  end
+  object pnlCenter: TPanel
+    Left = 0
+    Top = 50
+    Width = 964
+    Height = 423
+    Align = alClient
+    TabOrder = 2
+    object splLeft: TSplitter
+      Left = 181
+      Top = 1
+      Width = 10
+      Height = 421
+      Color = clScrollBar
+      ParentColor = False
+    end
+    object splRight: TSplitter
+      Left = 773
+      Top = 1
+      Width = 10
+      Height = 421
+      Align = alRight
+      Color = clScrollBar
+      ParentColor = False
+    end
+    object pnlLeft: TPanel
+      Left = 1
+      Top = 1
+      Width = 180
+      Height = 421
+      Align = alLeft
+      Caption = 'pnlLeft'
+      Constraints.MinHeight = 40
+      Constraints.MinWidth = 180
+      TabOrder = 0
+    end
+    object pnlRight: TPanel
+      Left = 783
+      Top = 1
+      Width = 180
+      Height = 421
+      Align = alRight
+      Caption = 'pnlRight'
+      Constraints.MinHeight = 40
+      Constraints.MinWidth = 180
+      TabOrder = 1
+    end
+    object pnlMain: TPanel
+      Left = 191
+      Top = 1
+      Width = 582
+      Height = 421
+      Align = alClient
+      Caption = 'pnlMain'
+      Constraints.MinHeight = 40
+      Constraints.MinWidth = 40
+      TabOrder = 2
+      object pbMain: TPaintBox
+        Left = 1
+        Top = 1
+        Width = 580
+        Height = 419
+        Align = alClient
+        Constraints.MinHeight = 40
+      end
+    end
+  end
+end
+
+// TOTAL ShopperProject: files=3 lines=64 code=4 procs=1 consts=0 types=1 globals=2 uses=18 comment=5 blank=13

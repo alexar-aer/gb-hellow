@@ -1,0 +1,12 @@
+{
+  "user": "guest-demo",
+  "title": "Демо-покупатель",
+  "status": "draft",
+  "updated": "2026-12-05T12:40:00",
+  "customer": {"name": "Демо-покупатель", "phone": "", "comment": "Черновик корзины"},
+  "items": [
+    {"id": "art-serum", "name": "Artistry Vitamin C+HA", "price": 4990, "qty": 1, "image": "art-serum.jpg"},
+    {"id": "xs-energy", "name": "XS Energy Drink", "price": 290, "qty": 6, "image": "xs-energy.jpg"}
+  ],
+  "total": 6730
+}

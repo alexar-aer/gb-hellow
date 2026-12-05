@@ -1,0 +1,23 @@
+//==============================================================================
+//  Project : ShopperProject                                                   |
+//  Full folder structure (all files)                                          |
+//  Date    : ??, 05.12.2026 15:36:40                                          |
+//------------------------------------------------------------------------------
+// FileName  #Changed YYYYmmDD-HHMMSS @Created YYYYmmDD-HHMMSS  FileSize  Info |
+//------------------------------------------------------------------------------
+//==============================================================================
+C:\DEV\Projects\Shopper\
++-- LazSourceProject.exe            #20261204-172258 @20261205-153639      1,28 МБ    
++-- ShopperProject.~dpr             #20261205-152146 @20261205-152144       210 Байт  
++-- ShopperProject.cfg              #20261205-153554 @20261205-152144      1,12 Кбайт -$A8
++-- ShopperProject.dof              #20261205-153554 @20261205-152144     26,72 Кбайт [FileVersion]
++-- ShopperProject.dpr              #20261205-153544 @20261205-152144       228 Байт  lines=14 code=0 procs=0 consts=0 types=0 globals=0 uses=8
++-- ShopperProject.exe              #20261205-153554 @20261205-152145    407,50 Кбайт 
++-- ShopperProject.res              #20261205-153552 @20261205-152144      1,56 Кбайт 
++-- uShopperForm.~dfm               #20261205-153106 @20261205-152136      2,49 Кбайт 
++-- uShopperForm.~pas               #20261205-153058 @20261205-152136       886 Байт  
++-- uShopperForm.dcu                #20261205-153553 @20261205-152145      4,24 Кбайт 
++-- uShopperForm.dfm                #20261205-153544 @20261205-152136      2,51 Кбайт lines=124 code=0 procs=0 consts=0 types=0 globals=0 uses=0
+\-- uShopperForm.pas                #20261205-153544 @20261205-152136       910 Байт  lines=50 code=4 procs=1 consts=0 types=1 globals=2 uses=10
+//==============================================================================
+// TOTAL ShopperProject: files=3 lines=64 code=4 procs=1 consts=0 types=1 globals=2 uses=18 comment=5 blank=13
