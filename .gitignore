@@ -1,4 +1,9 @@
 ```
+# Backups, CSV and reports
+*.npz
+*.csv
+*.rar
+report.rep
 # Delphi build artifacts
 *.dcu
 *.dcp
