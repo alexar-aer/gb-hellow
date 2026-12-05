@@ -1,0 +1,24 @@
+/// Constants for source collector
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uConsts;
+{$mode objfpc}{$H+}
+interface
+
+const
+      CRLF = #13#10;
+  C_SourceSuffix = 'Source.txt';
+  C_StructSuffix = 'FolderStructure.txt';
+  C_MaxFiles = 4000;
+  C_TreeMid = '+-- ';
+  C_TreeLast = '\-- ';
+  C_TreeVert = '|   ';
+  C_TreeSpace = '    ';
+  C_PadWidth = 35;
+  C_FirstLineMax = 60;
+  /// текстоые (не кодовые) расширения файлов
+      C_TextExts = '.txt.md.csv.json.xml.html.htm.css.js.ini.cfg.dof.dsk.log.' +
+        'cmd.bat.sh.yml.yaml.sql.dfm.lfm.ion.gitignore.pas.pp.dpr.lpr.inc.dpk.' +
+        'lpi.lps.';
+implementation
+
+end.

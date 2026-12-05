@@ -1,0 +1,249 @@
+/// Pascal lexer + code statistics (shared)
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uPasStats;
+{$mode objfpc}{$H+}
+interface
+
+uses
+  Classes, SysUtils,
+  uTypes, uTools;
+
+const
+  CProcKw: array[0..3] of string =
+    ('procedure', 'function', 'constructor', 'destructor');
+
+procedure StripComments(const S: string; out Clean: string;
+  out CommentLines, BlankLines: integer);
+function CalcStats(const AText: string): TFileStats;
+
+implementation
+
+procedure StripComments(const S: string; out Clean: string;
+  out CommentLines, BlankLines: integer);
+var
+  i, st: integer;
+  ch, nx: char;
+  oLine, cLine: string;
+  hadComment: boolean;
+
+  procedure EndLine;
+  begin
+    if Trim(oLine) = '' then Inc(BlankLines);
+    if hadComment then Inc(CommentLines);
+    oLine := '';
+    cLine := '';
+    hadComment := False;
+  end;
+
+begin
+  CommentLines := 0;
+  BlankLines := 0;
+  SetLength(Clean, Length(S));
+  st := 0;
+  oLine := '';
+  cLine := '';
+  hadComment := False;
+  for i := 1 to Length(S) do
+  begin
+    ch := S[i];
+    if i < Length(S) then nx := S[i + 1]
+    else
+      nx := #0;
+    case st of
+      0: begin
+        if ch = '''' then
+        begin
+          st := 4;
+          Clean[i] := ' ';
+        end
+        else if (ch = '/') and (nx = '/') then
+        begin
+          st := 1;
+          Clean[i] := ' ';
+        end
+        else if ch = '{' then
+        begin
+          st := 2;
+          Clean[i] := ' ';
+        end
+        else if (ch = '(') and (nx = '*') then
+        begin
+          st := 3;
+          Clean[i] := ' ';
+        end
+        else
+          Clean[i] := ch;
+      end;
+      1: begin
+        if ch in [#10, #13] then
+        begin
+          st := 0;
+          Clean[i] := ch;
+        end
+        else
+        begin
+          Clean[i] := ' ';
+          hadComment := True;
+        end;
+      end;
+      2: begin
+        if ch = '}' then st := 0;
+        if ch in [#10, #13] then Clean[i] := ch
+        else
+        begin
+          Clean[i] := ' ';
+          hadComment := True;
+        end;
+      end;
+      3: begin
+        if (ch = '*') and (nx = ')') then st := 0;
+        if ch in [#10, #13] then Clean[i] := ch
+        else
+        begin
+          Clean[i] := ' ';
+          hadComment := True;
+        end;
+      end;
+      4: begin
+        if ch = '''' then st := 0;
+        Clean[i] := ' ';
+      end;
+    end;
+    if st in [1, 2, 3] then hadComment := True;
+    oLine := oLine + ch;
+    cLine := cLine + Clean[i];
+    if ch = #10 then EndLine;
+  end;
+  if oLine <> '' then EndLine;
+end;
+
+function DeclName(const L: string;EqOnly: boolean = False): string;
+var
+  i: integer;
+begin
+  i := 1;
+  Result := ReadIdent(L, i);
+  while (i <= Length(L)) and (L[i] = ' ') do Inc(i);
+  if (i <= Length(L)) and not (L[i] in [':', '=']) then Result := '';
+  if EqOnly and (L[i] <> '=') then Result := '';
+end;
+
+function CalcStats(const AText: string): TFileStats;
+var
+  clean: string;
+  sl: TStringList;
+  names: TStringList;
+  i, p, k, q, sec: integer;
+  L, low, buf,kw, id: string;
+  inIface: boolean;
+  parts: TStringArray;
+
+  procedure CountUses(const S: string);
+  var
+    j, q: integer;
+    pp: TStringArray;
+    item: string;
+  begin
+    q := Pos(';', S);
+    if q > 0 then SplitStr(Copy(S, 1, q - 1), ',', pp)
+    else
+      SplitStr(S, ',', pp);
+    for j := 0 to High(pp) do
+    begin
+      item := Trim(pp[j]);
+      if item = '' then Continue;
+      k := 1;
+      id := ReadIdent(item, k);
+      if id <> '' then Inc(Result.Useses);
+    end;
+  end;
+
+begin
+  FillChar(Result, SizeOf(Result), 0);
+  StripComments(AText, clean, Result.Comments, Result.Blank);
+  sl := TStringList.Create;
+  names := TStringList.Create;
+  try
+    names.Sorted := True;
+    names.Duplicates := dupIgnore;
+    sl.Text := clean;
+    Result.Lines := sl.Count;
+    sec := 0;
+    inIface := True;
+    buf := '';
+    for i := 0 to sl.Count - 1 do
+    begin
+      L := Trim(sl[i]);
+      if L = '' then Continue;
+      Inc(Result.Code);
+      low := LowerCase(L);
+      if FindWord(low, 'interface', 1) = 1 then inIface := True;
+      if FindWord(low, 'implementation', 1) = 1 then inIface := False;
+      if FindWord(low, 'const', 1) = 1 then sec := 1
+      else if FindWord(low, 'type', 1) = 1 then sec := 2
+      else if FindWord(low, 'var', 1) = 1 then sec := 3
+      else if FindWord(low, 'uses', 1) = 1 then
+      begin
+        sec := 4;
+        buf := L;
+        if Pos(';', buf) > 0 then
+        begin
+          CountUses(buf);
+          sec := 0;
+        end;
+        Continue;
+      end
+      else if (FindWord(low, 'procedure', 1) = 1) or
+        (FindWord(low, 'function', 1) = 1) or
+        (FindWord(low, 'constructor', 1) = 1) or
+        (FindWord(low, 'destructor', 1) = 1) or (FindWord(low, 'begin', 1) = 1) or
+        (FindWord(low, 'end', 1) = 1) or
+        (FindWord(low, 'initialization', 1) = 1) or
+        (FindWord(low, 'finalization', 1) = 1) then sec := 0;
+      case sec of
+        1: if DeclName(L) <> '' then Inc(Result.Consts);
+        2: if DeclName(L) <> '' then Inc(Result.Types);
+        3: if inIface then
+          begin
+            p := Pos(':', L);
+            if p > 0 then
+            begin
+              SplitStr(Copy(L, 1, p - 1), ',', parts);
+              for k := 0 to High(parts) do
+                if Trim(parts[k]) <> '' then Inc(Result.Globals);
+            end;
+          end;
+        4: begin
+          buf := buf + ' ' + L;
+          if Pos(';', L) > 0 then
+          begin
+            CountUses(buf);
+            sec := 0;
+          end;
+        end;
+      end;
+    end;
+    /// уникальные имена рутин
+    low := LowerCase(clean);
+    for k := 0 to 3 do begin
+      kw := CProcKw[k];
+      p := FindWord(low, kw, 1);
+      while p > 0 do begin
+        p := p + Length(kw);
+        id := ReadIdent(clean, p);
+        if id <> '' then begin
+          q := LastDelimiter('.', id);
+          if q> 0 then id := Copy(id, q+1, Length(id));
+          names.Add(LowerCase(id));
+        end;
+        p := FindWord(low, kw, p);
+      end;
+    end;
+    Result.Procs := names.Count;
+  finally
+    names.Free;
+    sl.Free;
+  end;
+end;
+
+end.

@@ -1,0 +1,342 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CONFIG>
+  <ProjectSession>
+    <PathDelim Value="\"/>
+    <Version Value="12"/>
+    <BuildModes Active="Default"/>
+    <Units>
+      <Unit>
+        <Filename Value="LazSourceProject.lpr"/>
+        <IsPartOfProject Value="True"/>
+        <TopLine Value="12"/>
+        <CursorPos Y="8"/>
+        <FoldState Value=" T3f2{HL"/>
+        <UsageCount Value="177"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\usrctypes.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uSrcTypes"/>
+        <EditorIndex Value="7"/>
+        <TopLine Value="10"/>
+        <CursorPos X="11" Y="27"/>
+        <UsageCount Value="177"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\usrcconsts.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uSrcConsts"/>
+        <EditorIndex Value="13"/>
+        <CursorPos X="13" Y="9"/>
+        <UsageCount Value="177"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="utools.pas"/>
+        <UnitName Value="uTools"/>
+        <EditorIndex Value="-1"/>
+        <CursorPos X="12" Y="167"/>
+        <FoldState Value=" T3T0441721 PjgkL0q"/>
+        <UsageCount Value="165"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\uencoding.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uEncoding"/>
+        <EditorIndex Value="6"/>
+        <TopLine Value="3"/>
+        <CursorPos Y="14"/>
+        <UsageCount Value="177"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\usrcstats.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uSrcStats"/>
+        <EditorIndex Value="5"/>
+        <CursorPos X="5" Y="232"/>
+        <UsageCount Value="177"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\usrcscan.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uSrcScan"/>
+        <EditorIndex Value="3"/>
+        <CursorPos X="30" Y="11"/>
+        <FoldState Value=" T3S08014111212 Plfo40P"/>
+        <UsageCount Value="177"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\usrcreport.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uSrcReport"/>
+        <IsVisibleTab Value="True"/>
+        <EditorIndex Value="8"/>
+        <CursorPos X="30" Y="9"/>
+        <FoldState Value=" T3I03121 PgiJ0q"/>
+        <UsageCount Value="177"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\ufiletree.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uFileTree"/>
+        <EditorIndex Value="14"/>
+        <TopLine Value="197"/>
+        <CursorPos X="11" Y="217"/>
+        <UsageCount Value="177"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\uwait.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uWait"/>
+        <EditorIndex Value="10"/>
+        <TopLine Value="19"/>
+        <CursorPos X="39" Y="36"/>
+        <FoldState Value=" TIiL16h"/>
+        <UsageCount Value="177"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\uconsole.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uConsole"/>
+        <EditorIndex Value="15"/>
+        <TopLine Value="18"/>
+        <CursorPos X="44" Y="30"/>
+        <UsageCount Value="177"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\uprogress.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uProgress"/>
+        <EditorIndex Value="12"/>
+        <CursorPos X="3" Y="9"/>
+        <UsageCount Value="176"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\ufilescan.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uFileScan"/>
+        <EditorIndex Value="9"/>
+        <TopLine Value="165"/>
+        <CursorPos X="38" Y="176"/>
+        <UsageCount Value="168"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\upaths.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uPaths"/>
+        <EditorIndex Value="2"/>
+        <CursorPos X="30" Y="7"/>
+        <FoldState Value=" T3iF032"/>
+        <UsageCount Value="105"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\utoolssys.pas"/>
+        <UnitName Value="uToolsSys"/>
+        <EditorIndex Value="-1"/>
+        <TopLine Value="55"/>
+        <CursorPos Y="75"/>
+        <UsageCount Value="2"/>
+      </Unit>
+      <Unit>
+        <Filename Value="uprojectsource.pas"/>
+        <UnitName Value="uProjectSource"/>
+        <EditorIndex Value="-1"/>
+        <UsageCount Value="2"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\..\lazarus\components\synedit\synedit.inc"/>
+        <EditorIndex Value="-1"/>
+        <UsageCount Value="2"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\udict.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uDict"/>
+        <EditorIndex Value="4"/>
+        <TopLine Value="10"/>
+        <CursorPos X="6" Y="57"/>
+        <UsageCount Value="102"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\upaslex.pas"/>
+        <UnitName Value="uPasLex"/>
+        <EditorIndex Value="-1"/>
+        <TopLine Value="63"/>
+        <CursorPos X="7" Y="82"/>
+        <UsageCount Value="45"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\..\lazarus\components\synedit\synhighlighterpas.pp"/>
+        <UnitName Value="SynHighlighterPas"/>
+        <EditorIndex Value="1"/>
+        <TopLine Value="5854"/>
+        <CursorPos Y="5865"/>
+        <UsageCount Value="31"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\uSrcTools.pas"/>
+        <EditorIndex Value="11"/>
+        <UsageCount Value="15"/>
+        <Loaded Value="True"/>
+      </Unit>
+    </Units>
+    <JumpHistory HistoryIndex="29">
+      <Position>
+        <Filename Value="..\Shared\uwait.pas"/>
+        <Caret Line="36" Column="39" TopLine="26"/>
+      </Position>
+      <Position>
+        <Filename Value="LazSourceProject.lpr"/>
+        <Caret Line="4" Column="49"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\usrcstats.pas"/>
+        <Caret Line="78" TopLine="17"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\ufilescan.pas"/>
+        <Caret Line="171" Column="38" TopLine="161"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\ufilescan.pas"/>
+        <Caret Line="6"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\uwait.pas"/>
+        <Caret Line="36" Column="49" TopLine="26"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\ufiletree.pas"/>
+        <Caret Line="6"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\usrcscan.pas"/>
+        <Caret Line="365" Column="18" TopLine="335"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\ufiletree.pas"/>
+        <Caret Line="104" Column="13" TopLine="92"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\usrcscan.pas"/>
+        <Caret Line="5" Column="17"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\usrcscan.pas"/>
+        <Caret Line="362" TopLine="143"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\ufilescan.pas"/>
+        <Caret Line="7"/>
+      </Position>
+      <Position>
+        <Filename Value="LazSourceProject.lpr"/>
+        <Caret Line="8" Column="5" TopLine="12"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\usrcstats.pas"/>
+        <Caret Line="92" Column="42" TopLine="57"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\usrcstats.pas"/>
+        <Caret Line="11" Column="10"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\usrcstats.pas"/>
+        <Caret Line="74" Column="19" TopLine="58"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\usrcstats.pas"/>
+        <Caret Line="65" Column="18" TopLine="50"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\usrcstats.pas"/>
+        <Caret Line="80" Column="7"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\usrcscan.pas"/>
+        <Caret Line="204" Column="33" TopLine="156"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\ufiletree.pas"/>
+        <Caret Line="195" Column="3" TopLine="162"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\usrcscan.pas"/>
+        <Caret Line="197" Column="27" TopLine="192"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\ufiletree.pas"/>
+        <Caret Line="194" Column="2" TopLine="162"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\usrcscan.pas"/>
+        <Caret Line="23" Column="14" TopLine="12"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\usrcscan.pas"/>
+        <Caret Line="208" Column="9" TopLine="119"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\usrctypes.pas"/>
+        <Caret Line="27" Column="11" TopLine="10"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\uSrcTools.pas"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\upaths.pas"/>
+        <Caret Line="40" Column="3" TopLine="30"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\ufilescan.pas"/>
+        <Caret Line="176" Column="38" TopLine="165"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\upaths.pas"/>
+        <Caret Line="7" Column="30"/>
+      </Position>
+      <Position>
+        <Filename Value="..\Shared\usrcscan.pas"/>
+        <Caret Line="11" Column="30"/>
+      </Position>
+    </JumpHistory>
+    <RunParams>
+      <FormatVersion Value="2"/>
+      <Modes ActiveMode="default">
+        <Mode Name="default">
+          <local>
+            <CommandLineParams Value="C:\DEV\Projects\AmwayShop -t"/>
+          </local>
+        </Mode>
+      </Modes>
+    </RunParams>
+    <HistoryLists>
+      <List Name="WorkingDirectory" Type="File" Count="1"/>
+      <List Name="LaunchingApplication" Type="File" Count="1">
+        <Item1 Value="C:\Windows\system32\cmd.exe /C ${TargetCmdLine}"/>
+      </List>
+      <List Name="CommandLineParameters" Count="6">
+        <Item1 Value="C:\DEV\Projects\AmwayShop -t"/>
+        <Item3 Value="C:\DEV\Projects\AmwayShop\ -t"/>
+        <Item4 Value="C:\DEV\Projects\Shared -t"/>
+        <Item5 Value="-d"/>
+        <Item6 Value="-d -t"/>
+      </List>
+    </HistoryLists>
+  </ProjectSession>
+</CONFIG>

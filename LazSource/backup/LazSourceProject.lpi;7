@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CONFIG>
+  <ProjectOptions>
+    <Version Value="12"/>
+    <PathDelim Value="\"/>
+    <General>
+      <Flags>
+        <MainUnitHasCreateFormStatements Value="False"/>
+        <MainUnitHasTitleStatement Value="False"/>
+        <MainUnitHasScaledStatement Value="False"/>
+      </Flags>
+      <SessionStorage Value="InProjectDir"/>
+      <Title Value="SourceCode extractor"/>
+      <UseAppBundle Value="False"/>
+      <ResourceType Value="res"/>
+    </General>
+    <BuildModes>
+      <Item Name="Default" Default="True"/>
+    </BuildModes>
+    <PublishOptions>
+      <Version Value="2"/>
+      <UseFileFilters Value="True"/>
+    </PublishOptions>
+    <RunParams>
+      <FormatVersion Value="2"/>
+    </RunParams>
+    <RequiredPackages>
+      <Item>
+        <PackageName Value="SynEdit"/>
+      </Item>
+    </RequiredPackages>
+    <Units>
+      <Unit>
+        <Filename Value="LazSourceProject.lpr"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\usrctypes.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uSrcTypes"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\usrcconsts.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uSrcConsts"/>
+      </Unit>
+      <Unit>
+        <Filename Value="utools.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uTools"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\uencoding.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uEncoding"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\usrcstats.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uSrcStats"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\usrcscan.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uSrcScan"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\usrcreport.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uSrcReport"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\ufiletree.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uFileTree"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\uwait.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uWait"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\uconsole.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uConsole"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\uprogress.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uProgress"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\ufilescan.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uFileScan"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\upaths.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uPaths"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\Shared\udict.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uDict"/>
+      </Unit>
+    </Units>
+  </ProjectOptions>
+  <CompilerOptions>
+    <Version Value="11"/>
+    <PathDelim Value="\"/>
+    <Target>
+      <Filename Value="LazSourceProject"/>
+    </Target>
+    <SearchPaths>
+      <IncludeFiles Value="$(ProjOutDir)"/>
+      <OtherUnitFiles Value="..\Shared"/>
+      <UnitOutputDirectory Value="lib\$(TargetCPU)-$(TargetOS)"/>
+    </SearchPaths>
+    <Parsing>
+      <SyntaxOptions>
+        <IncludeAssertionCode Value="True"/>
+      </SyntaxOptions>
+    </Parsing>
+    <CodeGeneration>
+      <Checks>
+        <IOChecks Value="True"/>
+        <RangeChecks Value="True"/>
+        <OverflowChecks Value="True"/>
+        <StackChecks Value="True"/>
+      </Checks>
+      <VerifyObjMethodCallValidity Value="True"/>
+    </CodeGeneration>
+    <Linking>
+      <Debugging>
+        <DebugInfoType Value="dsDwarf3"/>
+        <UseHeaptrc Value="True"/>
+      </Debugging>
+    </Linking>
+  </CompilerOptions>
+  <Debugging>
+    <Exceptions>
+      <Item>
+        <Name Value="EAbort"/>
+      </Item>
+      <Item>
+        <Name Value="ECodetoolError"/>
+      </Item>
+      <Item>
+        <Name Value="EFOpenError"/>
+      </Item>
+    </Exceptions>
+  </Debugging>
+</CONFIG>

@@ -1,0 +1,109 @@
+/// Reports: <Project>Source.txt + <Project>FolderStructure.txt (ANSI)
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uReport;
+{$mode objfpc}{$H+}
+interface
+
+uses
+  Classes, SysUtils,
+  uTypes, uConsts, uTools, uEncoder, uFileTree, uProgress;
+
+procedure WriteSource(const P: TProject);
+procedure WriteStructure(const P: TProject; ToConsole: boolean = False);
+
+implementation
+
+function A(const S: string): string;
+begin
+  Result := AnsiOut(S);
+end;
+
+procedure SaveAnsi(const Path, S: string);
+var
+  fs: TFileStream;
+begin
+  fs := TFileStream.Create(Path, fmCreate);
+  try
+    if Length(S) > 0 then fs.WriteBuffer(S[1], Length(S));
+  finally
+    fs.Free;
+  end;
+end;
+
+procedure WriteSource(const P: TProject);
+var
+  fs: TFileStream;
+  i: integer;
+  F: TSourceFile;
+
+  procedure W(const S: string);
+  begin
+    if Length(S) > 0 then fs.WriteBuffer(S[1], Length(S));
+  end;
+
+begin
+  fs := TFileStream.Create(P.RootDir + P.Name + C_SourceSuffix, fmCreate);
+  try
+    W(A('//{' + Spaces(76, '*') + '}') + CRLF);
+    W(A('//' + PadC(' Project: ' + P.Name + SPC, '-', 78)) + CRLF);
+    W(A(PadR(IfThen(P.MainFile <> '', '//  Main    : ' +
+      ExtractFileName(P.MainFile), '//  Main    : (folder mode, code files only)'),
+      79) + '|') + CRLF);
+    W(A(PadR('//  Date    : ' + DateTimeToStr(Now), 79) + '|') + CRLF);
+    W(A('//  Root    : ') + P.RootDir + CRLF);
+    W(A('//  Files   : ') + IntToStr(Length(P.Files)) + CRLF);
+    W(A('//'+Spaces(19,' ====')) + CRLF + CRLF);
+    for i := 0 to High(P.Files) do
+    begin
+      F := P.Files[i];
+      Progress('write', ExtractFileName(F.AbsPath), HumanSize(Length(F.Text)));
+      W(A('// ' + Spaces(78, '-')) + CRLF);
+      W(A(PadR('// File: ' + ExtractFileName(F.AbsPath) + '  [' +
+        EncName(F.Enc) + ']  ' + F.RelPath, 79) + '|') + CRLF);
+      W(A(PadR('// Stats: ' + StatsLine(F), 79) + '|') + CRLF);
+      if F.Losses > 0 then
+        W(A(PadR('// Converted: ' + EncName(F.Enc) +
+          ' -> ANSI-1251, lost=' + LZ(F.Losses), 79) + '|') + CRLF);
+      W(F.Text);
+      if (Length(F.Text) = 0) or (F.Text[Length(F.Text)] <> #10) then
+        W(CRLF);
+      W(CRLF);
+    end;
+    W(A('// ') + TotalLine(P) + CRLF);
+  finally
+    fs.Free;
+  end;
+end;
+
+procedure WriteStructure(const P: TProject; ToConsole: boolean);
+var
+  Lines: TStringList;
+  S: string;
+  i: integer;
+begin
+  Lines := TStringList.Create;
+  try
+    BuildTree(P.RootDir, P, Lines);
+    S := A('//' + Spaces(90, '=')) + CRLF;
+    S := S + A('//  Project : ') + P.Name + CRLF;
+    S := S + A('//  Full folder structure (all files)') + CRLF;
+    S := S + A('//  Date    : ') + DateTimeToStr(Now) + CRLF;
+    S := S + A('//' + Spaces(90, '-')) + CRLF;
+    S := S + A(
+      '//  FileName  #Date Changed DateCreated: YYYYmmDD-HHMMSS YYYYmmDD-HHMM    FileSize   Comment')
+      + CRLF;
+    S := S + A('//' + Spaces(90, '-')) + CRLF;
+    for i := 0 to Lines.Count - 1 do
+      S := S + Lines[i] + CRLF;
+    S := S + Spaces(90, '=');
+    SaveAnsi(P.RootDir + P.Name + C_StructSuffix, S);
+    if ToConsole then
+    begin
+      Writeln(S);
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+end.

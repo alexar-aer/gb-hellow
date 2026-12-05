@@ -1,0 +1,273 @@
+/// Full filesystem tree + file info + totals (shared)
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uFileTree;
+{$mode objfpc}{$H+}
+interface
+
+uses
+  Classes, SysUtils,
+  {$IFDEF WINDOWS}
+    Windows,
+  {$ENDIF}
+  uTypes, uConsts, uTools, uEncoder;
+
+function FileTimes(const Path: string; out MTime, CTime: TDateTime): boolean;
+function FileSizeByName(const Path: string): int64;
+function HumanSize(const ASize: int64): string;
+function IsTextName(const Name: string): boolean;
+function FirstTextLine(const Path: string): string;
+function StatsLine(const F: TSourceFile): string;
+function TotalLine(const P: TProject): string;
+procedure BuildTree(const Root: string; const P: TProject; Lines: TStringList);
+
+var
+  ShowProgress: boolean = False;
+
+implementation
+
+const
+  C_Suf: array[0..4] of string = ('Байт ', 'Кбайт', 'МБ   ', 'ГБ   ', 'ТБ   ');
+
+function FileTimes(const Path: string; out MTime, CTime: TDateTime): boolean;
+{$IFDEF WINDOWS}
+var
+    h                    : THandle;
+    ftC, ftA, ftW, ftL   : TFileTime;
+    st                   : TSystemTime;
+begin
+    Result := False;
+    MTime := 0; CTime := 0;
+    h := CreateFile(PChar(Path), GENERIC_READ,
+        FILE_SHARE_READ or FILE_SHARE_WRITE, nil, OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS, 0);
+    if h = INVALID_HANDLE_VALUE then Exit;
+    try
+        if not GetFileTime(h, @ftC, @ftA, @ftW) then Exit;
+        FileTimeToLocalFileTime(ftW, ftL);
+        FileTimeToSystemTime(ftL, st);
+        MTime := EncodeDate(st.wYear, st.wMonth, st.wDay)
+        +EncodeTime(st.wHour, st.wMinute, st.wSecond, 0);
+        FileTimeToLocalFileTime(ftC, ftL);
+        FileTimeToSystemTime(ftL, st);
+        CTime := EncodeDate(st.wYear, st.wMonth, st.wDay)
+            +EncodeTime(st.wHour, st.wMinute, st.wSecond, 0);
+        Result := True;
+    finally
+        CloseHandle(h);
+    end;
+end;
+  {$ELSE}
+begin
+  MTime := FileDateToDateTime(FileAge(Path));
+  CTime := MTime;
+  Result := True;
+end;
+{$ENDIF}
+
+function FileSizeByName(const Path: string): int64;
+var
+  fs: TFileStream;
+begin
+  Result := 0;
+  if not FileExists(Path) then Exit;
+  fs := TFileStream.Create(Path, fmOpenRead or fmShareDenyWrite);
+  try
+    Result := fs.Size;
+  finally
+    fs.Free;
+  end;
+end;
+
+function HumanSize(const ASize: int64): string;
+var
+  v: double;
+  idx: integer;
+begin
+  v := ASize;
+  idx := 0;
+  while (v >= 1024) and (idx < 4) do
+  begin
+    v := v / 1024;
+    Inc(idx);
+  end;
+  if idx = 0 then
+    Result := IntToStr(ASize) + ' ' + AnsiOut(C_Suf[0])
+  else
+    Result := Format('%.2f', [v]) + ' ' + AnsiOut(C_Suf[idx]);
+end;
+
+function IsTextName(const Name: string): boolean;
+begin
+  Result := (Pos(LowerCase(ExtractFileExt(Name)) + '.', C_TextExts) > 0);
+end;
+
+function FirstTextLine(const Path: string): string;
+var
+  fs: TFileStream;
+  buf: TByteArray;
+  n, i, loss: integer;
+  s, line: string;
+  enc: TEncKind;
+begin
+  Result := '';
+  if not FileExists(Path) then Exit;
+  fs := TFileStream.Create(Path, fmOpenRead or fmShareDenyWrite);
+  try
+    SetLength(buf, 4096);
+    n := fs.Read(buf[0], 4096);
+    SetLength(buf, n);
+  finally
+    fs.Free;
+  end;
+  if n = 0 then Exit;
+  for i := 0 to n - 1 do if Buf[i] = 0 then Exit;//skip binary files
+  enc := DetectEncoding(buf);
+  s := ToCP1251(buf, enc, loss);
+  i := 1;
+  while (i <= Length(s)) and (s[i] in [#10, #13]) do Inc(i);
+  line := '';
+  while (i <= Length(s)) and not (s[i] in [#10, #13]) do
+  begin
+    line := line + s[i];
+    Inc(i);
+  end;
+  line := Trim(line);
+  if Length(line) > C_FirstLineMax then
+    line := Copy(line, 1, C_FirstLineMax) + '...';
+  Result := line;
+end;
+
+function StatsLine(const F: TSourceFile): string;
+begin
+  Result := Format('lines=%d code=%d procs=%d consts=%d types=%d globals=%d uses=%d',
+    [F.Stats.Lines, F.Stats.Code, F.Stats.Procs, F.Stats.Consts,
+    F.Stats.Types, F.Stats.Globals, F.Stats.Useses]);
+end;
+
+function TotalLine(const P: TProject): string;
+var
+  T: TFileStats;
+  i: integer;
+begin
+  FillChar(T, SizeOf(T), 0);
+  for i := 0 to High(P.Files) do
+  begin
+    Inc(T.Lines, P.Files[i].Stats.Lines);
+    Inc(T.Code, P.Files[i].Stats.Code);
+    Inc(T.Procs, P.Files[i].Stats.Procs);
+    Inc(T.Consts, P.Files[i].Stats.Consts);
+    Inc(T.Types, P.Files[i].Stats.Types);
+    Inc(T.Globals, P.Files[i].Stats.Globals);
+    Inc(T.Useses, P.Files[i].Stats.Useses);
+    Inc(T.Comments, P.Files[i].Stats.Comments);
+    Inc(T.Blank, P.Files[i].Stats.Blank);
+  end;
+  Dec(T.Lines, T.Comments);
+  Result := Format(
+    'TOTAL %s: files=%d lines=%d code=%d procs=%d consts=%d types=%d globals=%d uses=%d comment=%d blank=%d',
+    [P.Name, Length(P.Files), T.Lines, T.Code, T.Procs, T.Consts,
+    T.Types, T.Globals, T.Useses, T.Comments, T.Blank]);
+end;
+
+procedure BuildTree(const Root: string; const P: TProject; Lines: TStringList);
+var
+  R: string;
+
+  function StatsFor(const Abs: string): string;
+  var
+    i: integer;
+  begin
+    Result := '';
+    for i := 0 to High(P.Files) do
+      if SameText(P.Files[i].AbsPath, Abs) then
+        Exit(StatsLine(P.Files[i]));
+  end;
+
+  function UnderRoot(const Abs: string): boolean;
+  begin
+    Result := SameText(Copy(Abs, 1, Length(R)), R);
+  end;
+
+  procedure Walk(const Dir, Prefix: string);
+  var
+    sr: TSearchRec;
+    dirs, files: TStringList;
+    i, cnt: integer;
+    nm, abs, sym, pre, info: string;
+    isDir: boolean;
+    mtime, ctime: TDateTime;
+    sz: int64;
+  begin
+    dirs := TStringList.Create;
+    files := TStringList.Create;
+    try
+      dirs.Sorted := True;
+      files.Sorted := True;
+      if FindFirst(Dir + '*', faAnyFile, sr) = 0 then
+        repeat
+          if (sr.Name = '.') or (sr.Name = '..') then Continue;
+          if (sr.Attr and faDirectory) <> 0 then
+            dirs.Add(sr.Name)
+          else
+            files.Add(sr.Name);
+        until FindNext(sr) <> 0;
+      SysUtils.FindClose(sr);
+      cnt := dirs.Count + files.Count;
+      for i := 0 to cnt - 1 do
+      begin
+        isDir := i < dirs.Count;
+        if isDir then nm := dirs[i]
+        else
+          nm := files[i - dirs.Count];
+        abs := Dir + nm;
+        if i = cnt - 1 then sym := C_TreeLast
+        else
+          sym := C_TreeMid;
+        if isDir then
+        begin
+          Lines.Add(Prefix + sym + nm + '\');
+          if i = cnt - 1 then pre := Prefix + C_TreeSpace
+          else
+            pre := Prefix + C_TreeVert;
+          Walk(abs + DirectorySeparator, pre);
+        end
+        else
+        begin
+          FileTimes(abs, mtime, ctime);
+          sz := FileSizeByName(abs);
+          info := StatsFor(abs);
+          if IsTextName(nm) then
+          begin
+            if (info = '') then info := FirstTextLine(abs);
+            if ShowProgress then
+              WriteLn('>'+ PadR(nm, C_PadWidth)
+                +' '+ PadL(HumanSize(sz), 12)+' '+ info);
+          end;
+          Lines.Add(Prefix + sym + PadR(nm, C_PadWidth) + ' # ' +
+            FormatDateTime('yyyymmdd-hhnnss', mtime) + ' ' +
+            FormatDateTime('yyyymmdd-hhnn', ctime) + ' ' +
+            PadL(HumanSize(sz), 12) + '  ' + info);
+        end;
+      end;
+    finally
+      files.Free;
+      dirs.Free;
+    end;
+  end;
+
+var
+  i: integer;
+begin
+  R := NormDir(Root);
+  Lines.Add(R);
+  Walk(R, '');
+  /// файлы проекта вне корня (..\Shared и т.п.)
+  for i := 0 to High(P.Files) do
+    if not UnderRoot(P.Files[i].AbsPath) then
+      Lines.Add('    ' + PadR(P.Files[i].RelPath, C_PadWidth) +
+        ' # ' + StatsLine(P.Files[i]));
+  Lines.Add('//' + Spaces(90, '='));
+  Lines.Add('// ' + TotalLine(P));
+end;
+
+end.

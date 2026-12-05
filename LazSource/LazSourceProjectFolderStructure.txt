@@ -1,0 +1,175 @@
+//==============================================================================
+//  Project : LazSourceProject                                                 |
+//  Full folder structure (all files)                                          |
+//  Date    : ??, 04.12.2026 11:58:24                                          |
+//------------------------------------------------------------------------------
+// FileName  #Changed YYYYmmDD-HHMMSS @Created YYYYmmDD-HHMMSS  FileSize  Info |
+//------------------------------------------------------------------------------
+C:\DEV\Projects\LazSource\
++-- backup\
+|   +-- LazSourceProject.lpi;1      #20261204-115739 @20261130-131056      4,38  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lpi;2      #20261204-115704 @20261130-131056      4,38  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lpi;3      #20261204-012649 @20261130-131056      4,38  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lpi;4      #20261204-012410 @20261130-131056      4,38  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lpi;5      #20261204-012358 @20261130-131056      4,38  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lpi;6      #20261204-012218 @20261130-131056      4,38  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lpi;7      #20261204-012201 @20261130-131056      4,38  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lpi;8      #20261204-011546 @20261130-131056      4,38  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lpi;9      #20261204-011020 @20261130-131056      4,38  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lpr;1      #20261204-011020 @20261130-131056      4,33  байт program LazSourceProject;
+|   +-- LazSourceProject.lpr;2      #20261204-002703 @20261130-131056      4,35  байт program LazSourceProject;
+|   +-- LazSourceProject.lpr;3      #20261204-001752 @20261130-131056      4,39  байт program LazSourceProject;
+|   +-- LazSourceProject.lpr;4      #20261203-204922 @20261130-131056      4,35  байт program LazSourceProject;
+|   +-- LazSourceProject.lpr;5      #20261203-204814 @20261130-131056      4,34  байт program LazSourceProject;
+|   +-- LazSourceProject.lpr;6      #20261203-202027 @20261130-131056      4,31  байт program LazSourceProject;
+|   +-- LazSourceProject.lpr;7      #20261203-133209 @20261130-131056      4,31  байт program LazSourceProject;
+|   +-- LazSourceProject.lpr;8      #20261203-105425 @20261130-131056      3,93  байт program LazSourceProject;
+|   +-- LazSourceProject.lpr;9      #20261203-001715 @20261130-131056      3,93  байт program LazSourceProject;
+|   +-- LazSourceProject.lps;1      #20261204-115739 @20261130-131056     11,19  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lps;2      #20261204-115704 @20261130-131056     11,19  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lps;3      #20261204-012649 @20261130-131056     11,17  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lps;4      #20261204-012410 @20261130-131056     11,21  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lps;5      #20261204-012358 @20261130-131056     11,20  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lps;6      #20261204-012218 @20261130-131056     11,06  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lps;7      #20261204-012201 @20261130-131056     10,92  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lps;8      #20261204-011546 @20261130-131056     10,78  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- LazSourceProject.lps;9      #20261204-011020 @20261130-131056     11,19  байт <?xml version="1.0" encoding="UTF-8"?>
+|   +-- uconsole.pas;1              #20261201-030740 @20261201-030740       110 Ѕайт  unit uConsole;
+|   +-- uconsts.pas;1               #20261201-110030 @20261130-131356      1013 Ѕайт  /// Constants for source collector
+|   +-- uconsts.pas;2               #20261201-041822 @20261130-131356       717 Ѕайт  /// Constants for source collector
+|   +-- uconsts.pas;3               #20261201-041736 @20261130-131356       717 Ѕайт  /// Constants for source collector
+|   +-- uconsts.pas;4               #20261201-041555 @20261130-131356       717 Ѕайт  /// Constants for source collector
+|   +-- uconsts.pas;5               #20261201-041539 @20261130-131356       717 Ѕайт  /// Constants for source collector
+|   +-- uconsts.pas;6               #20261201-034513 @20261130-131356       717 Ѕайт  /// Constants for source collector
+|   +-- uconsts.pas;7               #20261201-033115 @20261130-131356       726 Ѕайт  /// Constants for source collector
+|   +-- uconsts.pas;8               #20261201-025951 @20261130-131356       704 Ѕайт  /// Constants for source collector
+|   +-- uconsts.pas;9               #20261201-013005 @20261130-131356       667 Ѕайт  /// Constants for source collector
+|   +-- uencoder.pas;1              #20261130-143240 @20261130-131716      8,72  байт /// Encoding detection + conversion to ANSI-1251 (shared)
+|   +-- uencoder.pas;2              #20261130-140850 @20261130-131716      9,16  байт /// Encoding detection + conversion to ANSI-1251 (shared)
+|   +-- uencoder.pas;3              #20261130-140831 @20261130-131716      9,17  байт /// Encoding detection + conversion to ANSI-1251 (shared)
+|   +-- uencoder.pas;4              #20261130-131839 @20261130-131716      9,16  байт /// Encoding detection + conversion to ANSI-1251 (shared)
+|   +-- uencoder.pas;5              #20261130-131721 @20261130-131716      9,17  байт /// Encoding detection + conversion to ANSI-1251 (shared)
+|   +-- uencoder.pas;6              #20261130-131716 @20261130-131716       110 Ѕайт  unit uEncoder;
+|   +-- ufilescan.pas;1             #20261201-224331 @20261201-220819      5,40  байт /// Fast filesystem scan: names, sizes, times (no content read...
+|   +-- ufilescan.pas;2             #20261201-224159 @20261201-220819      5,40  байт /// Fast filesystem scan: names, sizes, times (no content read...
+|   +-- ufilescan.pas;3             #20261201-220819 @20261201-220819       111 Ѕайт  unit uFileScan;
+|   +-- ufiletree.pas;1             #20261202-012304 @20261201-012632      7,54  байт /// Tree info (deep phase) + rendering from memory (shared)
+|   +-- ufiletree.pas;2             #20261202-010455 @20261201-012632      6,43  байт /// Tree info (deep phase) + rendering from memory (shared)
+|   +-- ufiletree.pas;3             #20261201-224159 @20261201-012632      6,23  байт /// Tree info (deep phase) + rendering from memory (shared)
+|   +-- ufiletree.pas;4             #20261201-150937 @20261201-012632      8,73  байт /// Full filesystem tree + file info + totals (shared)
+|   +-- ufiletree.pas;5             #20261201-131634 @20261201-012632      7,51  байт /// Full filesystem tree + file info + totals (shared)
+|   +-- ufiletree.pas;6             #20261201-130144 @20261201-012632      7,53  байт /// Full filesystem tree + file info + totals (shared)
+|   +-- ufiletree.pas;7             #20261201-122607 @20261201-012632      7,53  байт /// Full filesystem tree + file info + totals (shared)
+|   +-- ufiletree.pas;8             #20261201-041348 @20261201-012632      7,67  байт /// Full filesystem tree + file info + totals (shared)
+|   +-- ufiletree.pas;9             #20261201-034815 @20261201-012632      7,66  байт /// Full filesystem tree + file info + totals (shared)
+|   +-- upasstats.pas;1             #20261202-010455 @20261130-131747      6,24  байт /// Pascal lexer + code statistics (shared)
+|   +-- upasstats.pas;2             #20261130-150748 @20261130-131747      6,04  байт /// Pascal lexer + code statistics (shared)
+|   +-- upasstats.pas;3             #20261130-150649 @20261130-131747      6,04  байт /// Pascal lexer + code statistics (shared)
+|   +-- upasstats.pas;4             #20261130-140905 @20261130-131747      6,07  байт /// Pascal lexer + code statistics (shared)
+|   +-- upasstats.pas;5             #20261130-132856 @20261130-131747      6,08  байт /// Pascal lexer + code statistics (shared)
+|   +-- upasstats.pas;6             #20261130-132823 @20261130-131747      6,08  байт /// Pascal lexer + code statistics (shared)
+|   +-- upasstats.pas;7             #20261130-131748 @20261130-131747       111 Ѕайт  unit uPasStats;
+|   +-- uprogress.pas;1             #20261202-230133 @20261201-113747      1,31  байт unit uProgress;
+|   +-- uprogress.pas;2             #20261202-230125 @20261201-113747      1,31  байт unit uProgress;
+|   +-- uprogress.pas;3             #20261202-082218 @20261201-113747      1,30  байт unit uProgress;
+|   +-- uprogress.pas;4             #20261201-224159 @20261201-113747      1,01  байт /// Progress output (shared)
+|   +-- uprogress.pas;5             #20261201-145534 @20261201-113747      1,01  байт /// Progress output (shared)
+|   +-- uprogress.pas;6             #20261201-145052 @20261201-113747      1,01  байт /// Progress output (shared)
+|   +-- uprogress.pas;7             #20261201-143654 @20261201-113747       942 Ѕайт  /// Progress output (shared)
+|   +-- uprogress.pas;8             #20261201-132851 @20261201-113747       922 Ѕайт  /// Progress output (shared)
+|   +-- uprogress.pas;9             #20261201-132755 @20261201-113747       919 Ѕайт  /// Progress output (shared)
+|   +-- uprojectscan.pas;1          #20261202-010455 @20261130-131926      8,89  байт /// Project discovery: bpg/dpr/dof/cfg, uses + includes resolu...
+|   +-- uprojectscan.pas;2          #20261201-222516 @20261130-131926      8,87  байт /// Project discovery: bpg/dpr/dof/cfg, uses + includes resolu...
+|   +-- uprojectscan.pas;3          #20261201-145333 @20261130-131926      9,54  байт /// Project discovery: bpg/dpr/dof/cfg, uses + includes resolu...
+|   +-- uprojectscan.pas;4          #20261201-145123 @20261130-131926      9,45  байт /// Project discovery: bpg/dpr/dof/cfg, uses + includes resolu...
+|   +-- uprojectscan.pas;5          #20261201-145052 @20261130-131926      9,42  байт /// Project discovery: bpg/dpr/dof/cfg, uses + includes resolu...
+|   +-- uprojectscan.pas;6          #20261201-110030 @20261130-131926      9,41  байт /// Project discovery: bpg/dpr/dof/cfg, uses + includes resolu...
+|   +-- uprojectscan.pas;7          #20261201-004336 @20261130-131926      7,35  байт /// Project discovery: bpg/dpr/dof/cfg, uses + includes resolu...
+|   +-- uprojectscan.pas;8          #20261130-230229 @20261130-131926      7,31  байт /// Project discovery: bpg/dpr/dof/cfg, uses + includes resolu...
+|   +-- uprojectscan.pas;9          #20261130-230216 @20261130-131926      7,31  байт /// Project discovery: bpg/dpr/dof/cfg, uses + includes resolu...
+|   +-- uprojectsource.pas;1        #20261130-131129 @20261130-131129       116 Ѕайт  unit uProjectSource;
+|   +-- ureport.pas;1               #20261201-151554 @20261130-132128      3,49  байт /// Reports: <Project>Source.txt + <Project>FolderStructure.tx...
+|   +-- ureport.pas;2               #20261201-135541 @20261130-132128      3,23  байт /// Reports: <Project>Source.txt + <Project>FolderStructure.tx...
+|   +-- ureport.pas;3               #20261201-133534 @20261130-132128      3,23  байт /// Reports: <Project>Source.txt + <Project>FolderStructure.tx...
+|   +-- ureport.pas;4               #20261201-133317 @20261130-132128      3,22  байт /// Reports: <Project>Source.txt + <Project>FolderStructure.tx...
+|   +-- ureport.pas;5               #20261201-133117 @20261130-132128      3,22  байт /// Reports: <Project>Source.txt + <Project>FolderStructure.tx...
+|   +-- ureport.pas;6               #20261201-131634 @20261130-132128      3,23  байт /// Reports: <Project>Source.txt + <Project>FolderStructure.tx...
+|   +-- ureport.pas;7               #20261201-130144 @20261130-132128      3,17  байт /// Reports: <Project>Source.txt + <Project>FolderStructure.tx...
+|   +-- ureport.pas;8               #20261201-124906 @20261130-132128      3,17  байт /// Reports: <Project>Source.txt + <Project>FolderStructure.tx...
+|   +-- ureport.pas;9               #20261201-122754 @20261130-132128      3,22  байт /// Reports: <Project>Source.txt + <Project>FolderStructure.tx...
+|   +-- utools.pas;1                #20261203-001220 @20261130-131631      5,71  байт /// Small helpers (shared)
+|   +-- utools.pas;2                #20261202-012304 @20261130-131631      5,70  байт /// Small helpers (shared)
+|   +-- utools.pas;3                #20261202-011511 @20261130-131631      5,69  байт /// Small helpers (shared)
+|   +-- utools.pas;4                #20261202-010455 @20261130-131631      4,60  байт /// Small helpers (shared)
+|   +-- utools.pas;5                #20261201-144016 @20261130-131631      4,31  байт /// Small helpers (shared)
+|   +-- utools.pas;6                #20261201-130155 @20261130-131631      4,32  байт /// Small helpers (shared)
+|   +-- utools.pas;7                #20261201-130144 @20261130-131631      4,32  байт /// Small helpers (shared)
+|   +-- utools.pas;8                #20261201-124450 @20261130-131631      4,33  байт /// Small helpers (shared)
+|   +-- utools.pas;9                #20261201-124055 @20261130-131631      4,27  байт /// Small helpers (shared)
+|   +-- utypes.pas;1                #20261130-132856 @20261130-132430      1,15  байт unit uTypes;
+|   +-- utypes.pas;2                #20261130-132823 @20261130-132430      1,15  байт unit uTypes;
+|   +-- uwait.pas;1                 #20261201-135414 @20261201-012845      2,39  байт /// Keyboard wait with countdown / restart (no Crt: keeps scro...
+|   +-- uwait.pas;2                 #20261201-135234 @20261201-012845      2,39  байт /// Keyboard wait with countdown / restart (no Crt: keeps scro...
+|   +-- uwait.pas;3                 #20261201-135211 @20261201-012845      2,39  байт /// Keyboard wait with countdown / restart (no Crt: keeps scro...
+|   +-- uwait.pas;4                 #20261201-135053 @20261201-012845      2,38  байт /// Keyboard wait with countdown / restart (no Crt: keeps scro...
+|   +-- uwait.pas;5                 #20261201-134901 @20261201-012845      2,37  байт /// Keyboard wait with countdown / restart (no Crt: keeps scro...
+|   +-- uwait.pas;6                 #20261201-134829 @20261201-012845      2,38  байт /// Keyboard wait with countdown / restart (no Crt: keeps scro...
+|   +-- uwait.pas;7                 #20261201-134817 @20261201-012845      2,38  байт /// Keyboard wait with countdown / restart (no Crt: keeps scro...
+|   +-- uwait.pas;8                 #20261201-134728 @20261201-012845      2,38  байт /// Keyboard wait with countdown / restart (no Crt: keeps scro...
+|   \-- uwait.pas;9                 #20261201-134616 @20261201-012845      2,38  байт /// Keyboard wait with countdown / restart (no Crt: keeps scro...
++-- lib\
+|   \-- x86_64-win64\
+|       +-- LazSourceProject.compiled #20261204-115815 @20261130-140751       854 Ѕайт  
+|       +-- LazSourceProject.o      #20261204-115815 @20261130-151528     85,97  байт 
+|       +-- LazSourceProject.obj    #20261204-002604 @20261203-204437     85,04  байт 
+|       +-- uconsole.o              #20261204-115815 @20261201-030913      3,37  байт 
+|       +-- uconsole.ppu            #20261204-115815 @20261201-030913      1,35  байт 
+|       +-- uconsts.o               #20261202-012752 @20261130-140751      2,08  байт 
+|       +-- uconsts.ppu             #20261202-012752 @20261130-140751      3,97  байт 
+|       +-- udict.o                 #20261204-115815 @20261203-133224     60,48  байт 
+|       +-- udict.ppu               #20261204-115815 @20261203-133224      9,41  байт 
+|       +-- uencoder.o              #20261202-012752 @20261130-140850     69,38  байт 
+|       +-- uencoder.ppu            #20261202-012752 @20261130-140850      4,10  байт 
+|       +-- uencoding.o             #20261204-115815 @20261203-183844     78,91  байт 
+|       +-- uencoding.ppu           #20261204-115815 @20261203-183844      6,19  байт 
+|       +-- ufilescan.o             #20261204-115815 @20261201-224331     69,11  байт 
+|       +-- ufilescan.ppu           #20261204-115815 @20261201-224331      5,76  байт 
+|       +-- ufiletree.o             #20261204-115815 @20261201-013901     90,48  байт 
+|       +-- ufiletree.ppu           #20261204-115815 @20261201-013901      6,20  байт 
+|       +-- upaslex.o               #20261204-005155 @20261203-183844     20,35  байт 
+|       +-- upaslex.ppu             #20261204-005155 @20261203-183844      2,92  байт 
+|       +-- upasstats.o             #20261202-230103 @20261130-150748     73,11  байт 
+|       +-- upasstats.ppu           #20261202-230103 @20261130-150748      7,03  байт 
+|       +-- upaths.o                #20261204-115815 @20261203-202329     10,86  байт 
+|       +-- upaths.ppu              #20261204-115815 @20261203-202329      2,23  байт 
+|       +-- uprogress.o             #20261204-115815 @20261201-122607     12,33  байт 
+|       +-- uprogress.ppu           #20261204-115815 @20261201-122607      3,31  байт 
+|       +-- uprojectscan.o          #20261202-230133 @20261130-151207    101,71  байт 
+|       +-- uprojectscan.ppu        #20261202-230133 @20261130-151207      9,78  байт 
+|       +-- ureport.o               #20261202-230133 @20261130-151528     76,79  байт 
+|       +-- ureport.ppu             #20261202-230133 @20261130-151528      3,58  байт 
+|       +-- usrcconsts.o            #20261204-115815 @20261203-002309      2,13  байт 
+|       +-- usrcconsts.ppu          #20261204-115815 @20261203-002309      4,00  байт 
+|       +-- usrcreport.o            #20261204-115815 @20261203-204437     77,73  байт 
+|       +-- usrcreport.ppu          #20261204-115815 @20261203-204437      3,65  байт 
+|       +-- usrcscan.o              #20261204-115815 @20261203-204437    106,01  байт 
+|       +-- usrcscan.ppu            #20261204-115815 @20261203-204437     10,57  байт 
+|       +-- usrcstats.o             #20261204-115815 @20261203-183844     68,90  байт 
+|       +-- usrcstats.ppu           #20261204-115815 @20261203-183844      2,87  байт 
+|       +-- usrctypes.o             #20261204-115815 @20261203-002309     57,70  байт 
+|       +-- usrctypes.ppu           #20261204-115815 @20261203-002309      4,96  байт 
+|       +-- utools.o                #20261204-115815 @20261130-140751     38,80  байт 
+|       +-- utools.ppu              #20261204-115815 @20261130-140751      8,44  байт 
+|       +-- utypes.o                #20261202-012752 @20261130-140751     12,15  байт 
+|       +-- utypes.ppu              #20261202-012752 @20261130-140751      4,60  байт 
+|       +-- uwait.o                 #20261204-115815 @20261201-013901     10,11  байт 
+|       \-- uwait.ppu               #20261204-115815 @20261201-013901      2,23  байт 
++-- LazSourceProject.exe            #20261204-115815 @20261130-151528      1,28 ћЅ    
++-- LazSourceProject.lpi            #20261204-115815 @20261130-131056      4,38  байт <?xml version="1.0" encoding="UTF-8"?>
++-- LazSourceProject.lpr            #20261204-012649 @20261130-131056      4,29  байт lines=162 code=39 procs=0 consts=0 types=0 globals=0 uses=19
++-- LazSourceProject.lps            #20261204-115815 @20261130-131056     11,20  байт <?xml version="1.0" encoding="UTF-8"?>
++-- LazSourceProjectFolderStructure.txt #20261204-012658 @20261204-012424     19,66  байт //============================================================...
++-- LazSourceProjectSource.txt      #20261204-012658 @20261204-012424     11,24  байт //************************************************************...
+\-- utools.pas                      #20261204-004732 @20261130-131631      5,91  байт lines=219 code=115 procs=16 consts=0 types=0 globals=6 uses=5
+//==============================================================================
+// TOTAL LazSourceProject: files=2 lines=381 code=154 procs=16 consts=0 types=0 globals=6 uses=24 comment=18 blank=31

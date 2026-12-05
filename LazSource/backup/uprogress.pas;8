@@ -1,0 +1,39 @@
+/// Progress output (shared)
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uProgress;
+{$mode objfpc}{$H+}
+interface
+uses
+    SysUtils, uTools;
+
+var
+    ShowProgress         : Boolean = False;
+
+procedure Progress(const AStage, AName: string; const AInfo: string = '');
+procedure ProgressReset;
+
+implementation
+
+var
+    FCount               : Integer = 0;
+    FStart               : TDateTime = 0;
+
+procedure ProgressReset;
+begin
+    FCount := 0;
+    FStart := Now;
+end;
+
+procedure Progress(const AStage, AName: string; const AInfo: string);
+var S: string;
+begin
+    if not ShowProgress then Exit;
+    if FStart = 0 then FStart := Now;
+    Inc(FCount);
+    S := PadR(Format('// Stage: %6d %4ds %-5s %-38s %s',
+        [FCount, Round((Now - FStart) * 86400), AStage,
+        Copy(AName, 1, 38), AInfo]), 80);
+    Write(S+#13);//InLine writing
+end;
+
+end.

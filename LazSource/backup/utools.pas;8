@@ -1,0 +1,159 @@
+/// Small helpers (shared)
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uTools;
+{$mode objfpc}{$H+}
+interface
+
+uses
+  Classes, SysUtils,
+  uConsts, uTypes;
+
+function LZ(const V: integer; const Width: word = 2): string;
+function Spaces(const Count: integer = 10; const S: string = SPC): string;
+function PadR(const S: string; const W: integer): string;
+function PadL(const S: string; const W: integer): string;
+function PadC(const S: string; const Pad: string = SPC; const W: integer = 81): string;
+function NormDir(const D: string): string;
+function IsWordCh(C: char): boolean;
+function FindWord(const LowText, LowWord: string; From: integer): integer;
+procedure SplitStr(const S: string; Sep: char; out Parts: TStringArray);
+procedure AddUnique(var Arr: TStringArray; const S: string);
+procedure AddUniqueArr(var Arr: TStringArray; const AddS: TStringArray);
+function ListFiles(const Dir, Ext: string): TStringArray;
+function ReadIdent(const S: string; var Idx: integer): string;
+function IfThen(const What: Boolean; IfTrue: string; IfFalse: string = ''):string;
+
+implementation
+
+function LZ(const V: integer; const Width: word): string;
+begin
+  Result := IntToStr(V);
+  while Length(Result) < Width do Result := '0' + Result;
+end;
+
+function Spaces(const Count: integer = 10; const S: string = SPC): string;
+begin
+  Result := S;
+  while Length(Result) < Count do Result := Result + S;
+end;
+
+function PadR(const S: string; const W: integer): string;
+begin
+  Result := S;
+  while Length(Result) < W do Result := Result + ' ';
+end;
+
+function PadL(const S: string; const W: integer): string;
+begin
+  Result := S;
+  while Length(Result) < W do Result := ' ' + Result;
+end;
+
+function PadC(const S: string; const Pad: string = SPC; const W: integer = 81): string;
+var
+  PadLen: integer;
+begin
+  if Length(S) >= W then Result := S
+  else
+  begin
+    PadLen := (W - Length(S)) div 2;
+    Result := Spaces(PadLen, Pad)
+    + IfThen(PadLen * 2 + Length(S) < W, S + SPC, S)
+    + Spaces(PadLen, Pad);
+    if Length(Result) < W then Result := Result + Pad;
+  end;
+end;
+
+function NormDir(const D: string): string;
+begin
+  Result := IncludeTrailingPathDelimiter(ExpandFileName(D));
+end;
+
+function IsWordCh(C: char): boolean;
+begin
+  Result := C in ['A'..'Z', 'a'..'z', '0'..'9', '_', '.'];
+end;
+
+function FindWord(const LowText, LowWord: string; From: integer): integer;
+var
+  p, l: integer;
+begin
+  Result := 0;
+  l := Length(LowWord);
+  p := Pos(LowWord, Copy(LowText, From, Length(LowText)));
+  while p > 0 do
+  begin
+    p := p + From - 1;
+    if ((p = 1) or not IsWordCh(LowText[p - 1])) and
+      ((p + l > Length(LowText)) or not IsWordCh(LowText[p + l])) then
+      Exit(p);
+    From := p + 1;
+    p := Pos(LowWord, Copy(LowText, From, Length(LowText)));
+  end;
+end;
+
+procedure SplitStr(const S: string; Sep: char; out Parts: TStringArray);
+var
+  i, start, n: integer;
+begin
+  Parts := nil;
+  n := 0;
+  start := 1;
+  for i := 1 to Length(S) + 1 do
+    if (i > Length(S)) or (S[i] = Sep) then
+    begin
+      SetLength(Parts, n + 1);
+      Parts[n] := Copy(S, start, i - start);
+      Inc(n);
+      start := i + 1;
+    end;
+end;
+
+procedure AddUnique(var Arr: TStringArray; const S: string);
+var
+  i: integer;
+begin
+  for i := 0 to High(Arr) do
+    if SameText(Arr[i], S) then Exit;
+  SetLength(Arr, Length(Arr) + 1);
+  Arr[High(Arr)] := S;
+end;
+
+procedure AddUniqueArr(var Arr: TStringArray; const AddS: TStringArray);
+var
+  i: integer;
+begin
+  for i := 0 to High(AddS) do
+    AddUnique(Arr, AddS[i]);
+end;
+
+function ListFiles(const Dir, Ext: string): TStringArray;
+var
+  sr: TSearchRec;
+begin
+  Result := nil;
+  if FindFirst(NormDir(Dir) + '*' + Ext, faAnyFile, sr) = 0 then
+    repeat
+      if (sr.Attr and faDirectory) = 0 then
+        AddUnique(Result, NormDir(Dir) + sr.Name);
+    until FindNext(sr) <> 0;
+  FindClose(sr);
+end;
+
+function ReadIdent(const S: string; var Idx: integer): string;
+begin
+  Result := '';
+  while (Idx <= Length(S)) and (S[Idx] = ' ') do Inc(Idx);
+  while (Idx <= Length(S)) and IsWordCh(S[Idx]) do
+  begin
+    Result := Result + S[Idx];
+    Inc(Idx);
+  end;
+end;
+
+function IfThen(const What: Boolean; IfTrue: string; IfFalse: string): string;
+begin
+  if What then Result := IfTrue else Result := IfFalse;
+end;
+
+end.
