@@ -62,8 +62,8 @@ implementation
 
 const
     /// ASCII-заголовок по умолчанию (позиционный маппинг его не требует)
-    C_HDR_DEFAULT        =
-        'GROUP;ARTICLE;PRODUCT;VOLUME;RETAIL;BUY;WHOLESALE;PV;BARCODE;URL;COMMENT';
+    C_HDR_DEFAULT        = 'GROUP;' + C_CSV_HEADER
+        + ';PRODUCT;VOLUME;RETAIL;BUY;WHOLESALE;PV;BARCODE;URL;COMMENT';
 
     // ==== ==== ==== ==== Load / Find / Merge ==== ==== ==== ==== ==== ====
 
@@ -202,7 +202,7 @@ begin
     Result.PackValue100 := SI100(PVal(APairs, 'pv',
         LZ100(Result.PackValue100)));
     Result.PackQty := PInt(APairs, 'pack', Result.PackQty);
-    
+
     if Result.URL = '' then
         Result.URL := MaxSymbols(CSV_URL_PREFIX + Result.Article,
             10 * C_StringMaxLen);

@@ -54,7 +54,7 @@ const
     COL_BARCODE          = 8;
     COL_URL              = 9;
     COL_COMMENT          = 10;
-    CSV_FIELDS_COUNT     = 11;
+    CSV_FIELDS_COUNT     = 11;          // minimal 11 fields
     COL_DEFAULT_MAP      = '0;1;2;3;4;5;6;7;8;9;10';
 
     /// ключи доп. значений в комментарии
@@ -65,7 +65,7 @@ const
     C_X_RUB_BUY          = 'RUBb';
     C_X_RUB_WHOLESALE    = 'RUBw';
 
-    C_APP_VERSION        = '2026.12.05';
+    C_APP_VERSION        = '2026.12.06';
     C_SECRETS_FILE       = '..\_SECRETS\secrets.ini';
     /// Currency / header literals: byte-escapes per target codepage
 {$IFDEF FPC}
@@ -79,7 +79,7 @@ const
     C_RUR                = #240#243#225; /// 'руб' ANSI-1251
     C_TG                 = #242#227;    /// 'тг'  ANSI-1251
     C_EUR                = #229#226#240#238; /// 'евро' ANSI-1251
-    C_CSV_HEADER         = #192#240#242#232#234#243#235;  /// 'Артикул' ANSI-1251
+    C_CSV_HEADER         = 'ARTICLE';//#192#240#242#232#234#243#235;  /// 'Артикул' ANSI-1251
     C_DELIV              = #228#238#241#242; /// 'дост' ANSI-1251
 {$ENDIF}
 

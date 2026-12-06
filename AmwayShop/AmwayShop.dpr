@@ -47,33 +47,13 @@ uses
   uMain in 'uMain.pas' {MainForm},
   uWebExport in '..\Shared\uWebExport.pas',
   uReceipt in '..\Shared\uReceipt.pas',
-  uWorkDirs in '..\Shared\uWorkDirs.pas';
+  uWorkDirs in '..\Shared\uWorkDirs.pas',
+  uShopHtml in '..\Shared\uShopHtml.pas',
+  uShopperJson in '..\Shopper\uShopperJson.pas',
+  uShopperTools in '..\Shopper\uShopperTools.pas';
 
 {$R *.res}
 
-/// Параметр = код товара: только буквы/цифры, без '/', '-', '=', '&', ';'
-function IsArticleParam(const S: string): Boolean;
-var
-  i: Integer;
-begin
-  Result := False;
-  if (S = '') or (Length(S) > C_StringMaxLen) then Exit;
-  if S[1] in ['/', '-'] then Exit;
-  i := 1;
-  while i <= Length(S) do begin
-    if not (S[i] in ['0'..'9', 'A'..'Z', 'a'..'z']) then Exit;
-    Inc(i);
-  end;
-  Result := True;
-end;
-
-function BaseGoods: string;
-begin
-  if (Pos(':', Config.FileName) > 0) or (Copy(Config.FileName, 1, 2) = '\\') then
-    Result := Config.FileName
-  else
-    Result := Config.PathBase + Config.FileName;
-end;
 
 /// Одиночный код товара -> ShowMessage с информацией, без главного окна
 procedure ShowProductInfo(const ACode: string);

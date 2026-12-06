@@ -25,7 +25,8 @@ uses
     uCSVdriver,
     uCart,
     uClients,
-    uViewLink;
+    uViewLink,
+    uWebExport;
 
 type
     TController = class
@@ -86,7 +87,7 @@ begin
     SetLength(FFiltered, 0);
     FTickCount := 0;
     FCSVCheckCounter := CSV_CHECK_INTERVAL;
-    FClients := TClients.Create(Config.PathBase + C_JOURNAL_FILE);
+    FClients := TClients.Create(Config.PathLogs + C_JOURNAL_FILE);
 end;
 
 destructor TController.Destroy;
@@ -258,6 +259,8 @@ begin
         FProducts[Low(FProducts)] := DemoProduct;
     end;
     FInitialized := Length(FProducts) > 0;
+    /// каталог для web: цены RUB, Stock, Rate уже в комментар-extras
+    ExportWebCatalog(FProducts, WebCatalogFile, EffectiveRate);
     RebuildFilter;
     RefreshGoods;
     FView.SelectFirst;
@@ -272,7 +275,7 @@ var
 begin
     totalRub := CartTotalRub(FProducts, FCart.Items, EffectiveRate,
         Config.Delivery, Totals);
-    Result := Config.PathBase + CartFileName(AClientNumber,
+    Result := Config.PathCarts + CartFileName(AClientNumber,
         Totals.PackValue100);
     FCart.SaveToFile(Result, FProducts, EffectiveRate,
         Config.Delivery, Totals);
@@ -281,6 +284,7 @@ begin
         Totals.PackValue100);
     Config.SetInfo(FClients.AfterSaveText(LZ(AClientNumber,
         C_CLIENT_DIGITS)));
+    AppendLog('AmwayShop', 'SAVED cart to: "'+Result+'" '+Config.Info);
 end;
 
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====

@@ -31,8 +31,10 @@ uses
     uApi,
     uHttpCode,
     uWebExport,
+    uWorkDirs,
     uShopperTools,
     uShopperJson;
+
 type
     TShopperServer = class
     private
@@ -43,7 +45,7 @@ type
         FOrders: Integer;
         procedure CmdGet(
 {$IFDEF INDY10}AContext: TIdContext{$ELSE}AThread:
-    TIdPeerThread{$ENDIF};
+            TIdPeerThread{$ENDIF};
             ARequestInfo: TIdHTTPRequestInfo;
             AResponseInfo: TIdHTTPResponseInfo);
         procedure Log(const S: string);
@@ -168,10 +170,14 @@ begin
 end;
 
 procedure TShopperServer.Log(const S: string);
+var
+    L                    : string;
 begin
     FLock.Enter;
     try
-        FLog.Add(FormatDateTime('hh:nn:ss', Now) + '  ' + S);
+        L := FormatDateTime('hh:nn:ss', Now) + '  ' + S;
+        FLog.Add(L);
+        AppendLog('Shopper', L);
     finally
         FLock.Leave;
     end;
@@ -252,7 +258,7 @@ begin
         if doc = '/api/comment' then begin
             fname := FCfg.CommentsDir
                 +
-                    SafeId(uHttpCode.UrlDecode(ARequestInfo.UnparsedParams)) + '.txt';
+                SafeId(uHttpCode.UrlDecode(ARequestInfo.UnparsedParams)) + '.txt';
             if FileExists(fname) then begin
                 AResponseInfo.ContentType :=
                     'text/plain; charset=utf-8';

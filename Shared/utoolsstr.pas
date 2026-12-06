@@ -55,6 +55,7 @@ function AtRate(const ARatePer10000: Integer): string;
 
 function FormatProduct(const AProduct: TProduct; const
     AIndex: Integer = 0): string;
+function IsArticleParam(const ParamS: string): Boolean;
 
 implementation
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
@@ -81,8 +82,8 @@ end;
 
 function SI0(const S: string; const DefVal: Integer): Integer;
 var
-    i, code: Integer;
-    t: string;
+    i, code              : Integer;
+    t                    : string;
 begin
     t := '';
     for i := 1 to Length(S) do
@@ -99,9 +100,9 @@ end;
 
 function SI100(const S: string; MaxDecimals: Word): Integer;
 var
-    i, code, DecCount: Integer;
-    t: string;
-    SeenDot: Boolean;
+    i, code, DecCount    : Integer;
+    t                    : string;
+    SeenDot              : Boolean;
 begin
     Result := 0;
     t := '';
@@ -113,8 +114,7 @@ begin
             t := t + S[i];
             if SeenDot then
                 Inc(DecCount);
-        end
-        else if S[i] in C_DecimalSeparators then
+        end else if S[i] in C_DecimalSeparators then
             SeenDot := True;
         Inc(i);
     end;
@@ -131,7 +131,7 @@ end;
 
 function Trim(const S: string): string;
 var
-    Ofs, Len: Integer;
+    Ofs, Len             : Integer;
 begin
     Len := Length(S);
     while (Len > 0) and (S[Len] in C_WhiteSpace) do
@@ -144,7 +144,7 @@ end;
 
 function TrimLeft(const S: string): string;
 var
-    i, l: Integer;
+    i, l                 : Integer;
 begin
     l := Length(S);
     i := 1;
@@ -155,7 +155,7 @@ end;
 
 function TrimRight(const S: string): string;
 var
-    l: Integer;
+    l                    : Integer;
 begin
     l := Length(S);
     while (l > 0) and (S[l] in C_WhiteSpace) do
@@ -165,7 +165,7 @@ end;
 
 function Spaces(const Count: Integer; const Spc: string): string;
 var
-    i: Integer;
+    i                    : Integer;
 begin
     Result := '';
     for i := 1 to Count do
@@ -230,9 +230,9 @@ end;
 
 function FilterSafeURL(const S: string): string;
 var
-    i: Integer;
-    c: Char;
-    lowS: string;
+    i                    : Integer;
+    c                    : Char;
+    lowS                 : string;
 begin
     Result := '';
     for i := 1 to Length(S) do begin
@@ -259,9 +259,27 @@ begin
     Result := Format('(%s) %s [%s] | %d %s / %d %s | %s PV',
         [AProduct.Article, AProduct.Name, AProduct.Weight,
         AProduct.PriceRetail, C_TG, ProductTotalRUR(AProduct,
-        Config.RatePer10000, Config.Delivery), C_RUR, LZ100(AProduct.PackValue100)]);
+            Config.RatePer10000, Config.Delivery), C_RUR,
+                LZ100(AProduct.PackValue100)]);
     if AIndex <> 0 then
         Result := Format('[%d] ', [AIndex]) + Result;
+end;
+
+function IsArticleParam(const ParamS: string): Boolean;
+/// Параметр = код товара: только буквы/цифры, без '/', '-', '=', '&', ';'
+var
+    i                    : Integer;
+begin
+    Result := False;
+    if (ParamS = '') or (Length(ParamS) > C_StringMaxLen) then Exit;
+    if ParamS[1] in ['/', '-'] then Exit;
+    i := 1;
+    while i <= Length(ParamS) do begin
+        if not (ParamS[i] in ['0'..'9', 'A'..'Z', 'a'..'z']) then
+            Exit;
+        Inc(i);
+    end;
+    Result := True;
 end;
 
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====

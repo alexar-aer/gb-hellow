@@ -37,7 +37,8 @@ uses
   uReceipt in '..\Shared\uReceipt.pas',
   uGoodsCache in '..\Shared\uGoodsCache.pas',
   uProgress in '..\Shared\uprogress.pas',
-  uWorkDirs in '..\Shared\uWorkDirs.pas';
+  uWorkDirs in '..\Shared\uWorkDirs.pas',
+  uShopHtml in '..\Shared\uShopHtml.pas';
 
 {$R *.res}
 

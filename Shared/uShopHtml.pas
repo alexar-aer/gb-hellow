@@ -2,15 +2,26 @@
 unit uShopHtml;
 interface
 uses
-    SysUtils, Classes,
-    uConsts, uTypes, uToolsStr, uCalc, uConfig,
-    uCSVparse, uPriceList, uHash, uShopperTools;
+    /// 2 Common uses:
+    SysUtils,
+    Classes,
+
+    /// 9 Project uses:
+    uConsts,
+    uTypes,
+    uToolsStr,
+    uCalc,
+    uConfig,
+    uCSVparse,
+    uPriceList,
+    uHash,
+    uShopperTools;
 
 /// Перегенерация, если изменились источник/курс/комиссия (штамп в web\)
 procedure RegenerateShopHtml;
 implementation
 
-function U(const S: string): string;   /// UI -> UTF-8 bytes
+function U(const S: string): string;    /// UI -> UTF-8 bytes
 begin
 {$IFDEF FPC}
     Result := S;
@@ -24,23 +35,25 @@ begin
     Result := Config.PathPrices + C_WEB_GOODS_NAME;
     AIsAmway := FileExists(Result);
     if not AIsAmway then Result := Config.PathPrices + CSV_FILE_NAME;
-    if not FileExists(Result) then Result := Config.PathBase + CSV_FILE_NAME;
+    if not FileExists(Result) then
+        Result := Config.PathBase + CSV_FILE_NAME;
 end;
 
 function StampOf(const ASrc: string): string;
 begin
-    Result := FileETag(ASrc) + '|' + LZ(Config.RatePer10000, 1) + '|' +
+    Result := FileETag(ASrc) + '|' + LZ(Config.RatePer10000, 1) + '|'
+        +
         LZ(Config.FeeComission, 1);
 end;
 
 procedure RegenerateShopHtml;
 var
-    src, stampFile, stamp, blob : string;
-    isAmway                     : Boolean;
-    prods                       : TProductDynArray;
-    sl                          : TStringList;
-    i                           : Integer;
-    fee, rate                   : Int64;
+    src, stampFile, stamp: string;
+    isAmway              : Boolean;
+    prods                : TProductDynArray;
+    sl                   : TStringList;
+    i                    : Integer;
+    fee, rate            : Int64;
 begin
     src := SourcePrices(isAmway);
     if not FileExists(src) then Exit;
@@ -67,21 +80,28 @@ begin
         sl.Add('.price{font-size:18px;font-weight:700}.btn{background:#f0b429;border:0;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer}');
         sl.Add('#cart{position:fixed;right:12px;top:64px;width:300px;background:#123f2e;color:#fff;border-radius:12px;padding:12px}');
         sl.Add('</style></head><body>');
-        sl.Add('<header><b>Shopper</b><span id=src>' + U(ExtractFileName(src)) + '</span>'
-            + '<button class=btn data-cur=KZ>' + C_SYM_TG_UTF8 + '</button>'
-            + '<button class=btn data-cur=RUB>' + C_SYM_RUB_UTF8 + '</button>'
+        sl.Add('<header><b>Shopper</b><span id=src>' +
+            U(ExtractFileName(src)) + '</span>'
+            + '<button class=btn data-cur=KZ>' + C_SYM_TG_UTF8 +
+            '</button>'
+            + '<button class=btn data-cur=RUB>' + C_SYM_RUB_UTF8 +
+            '</button>'
             + '<span id=queue></span></header>');
         sl.Add('<main><input id=q placeholder="Поиск / артикул" style="width:60%;padding:8px;margin:12px 16px 0">'
             + '<div id=grid></div></main>');
         sl.Add('<aside id=cart><b>Корзина</b><div id=items></div>'
-            + '<div id=total></div><button class=btn id=send>Заказать</button></aside>');
+            +
+            '<div id=total></div><button class=btn id=send>Заказать</button></aside>');
         /// ---- настройки цен: KZ = розница + комиссия; RUB = из Amway_goods или пересчёт ----
-        sl.Add('<script>const ADJ={fee:' + LZ(fee, 1) + ',rate:' + LZ(rate, 1)
+        sl.Add('<script>const ADJ={fee:' + LZ(fee, 1) + ',rate:' +
+            LZ(rate, 1)
             + ',amway:' + IfThen(isAmway, 'true', 'false') + '};'
-            + 'const CUR={KZ:"' + C_SYM_TG_UTF8 + '",RUB:"' + C_SYM_RUB_UTF8 + '"};let cur="KZ";</script>');
+            + 'const CUR={KZ:"' + C_SYM_TG_UTF8 + '",RUB:"' +
+            C_SYM_RUB_UTF8 + '"};let cur="KZ";</script>');
         /// ---- OFFLINE_CSV: содержимое прайса (канонические строки COL_*) ----
         sl.Add('<script id="OFFLINE_CSV" type="text/plain">');
-        sl.Add('GROUP;' + C_CSV_HEADER + ';PRODUCT;VOLUME;RETAIL;BUY;WHOLESALE;PV;BARCODE;URL;COMMENT');
+        sl.Add('GROUP;' + C_CSV_HEADER +
+            ';PRODUCT;VOLUME;RETAIL;BUY;WHOLESALE;PV;BARCODE;URL;COMMENT');
         for i := 0 to High(prods) do
             sl.Add(U(ProductRow(prods[i], rate)));
         sl.Add('</script>');
@@ -89,7 +109,8 @@ begin
         sl.Add('<script>');
         sl.Add('let rows=[],cart={};');
         sl.Add('function extra(c,k){const m=c.match(new RegExp("(?:^|;)"+k+"=([^;]*)"));return m?+m[1]:0;}');
-        sl.Add('function parse(t){return t.trim().split(/\r?\n/).filter(l=>l&&l.indexOf("'+C_CSV_HEADER+'")<0&&/^\d/.test(l.split(";")[1]||l.split(";")[0]))');
+        sl.Add('function parse(t){return t.trim().split(/\r?\n/).filter(l=>l&&l.indexOf("' + C_CSV_HEADER +
+            '")<0&&/^\d/.test(l.split(";")[1]||l.split(";")[0]))');
         sl.Add(' .map(l=>{const c=l.split(";");const retail=+c[4]||0;');
         sl.Add('  const kz=Math.round(retail*(100+ADJ.fee)/100);');
         sl.Add('  const rubr=extra(c[10]||"","RUBr");');
@@ -116,7 +137,8 @@ begin
         sl.Add('document.querySelectorAll("[data-cur]").forEach(b=>b.onclick=()=>{cur=b.dataset.cur;render();showCart();});');
         sl.Add('load();');
         sl.Add('</script></body></html>');
-        WriteFileAtomic(Config.PathWeb + 'shop.html', AnsiString(sl.Text));
+        WriteFileAtomic(Config.PathWeb + 'shop.html',
+            AnsiString(sl.Text));
         WriteFileAtomic(stampFile, AnsiString(stamp));
     finally
         sl.Free;
@@ -124,3 +146,4 @@ begin
 end;                                    //proc
 
 end.
+

@@ -21,6 +21,7 @@ uses
     uClients,
     uWebExport,
     uShopperTools,
+    uShopHtml,
     uShopperServer;
 type
     TShopperForm = class(TForm)
@@ -88,6 +89,7 @@ begin
     FLogBuf := TStringList.Create;
     FServer := TShopperServer.Create(FCfg);
     FServer.Start;
+    RegenerateShopHtml;
     FLastTry := Now;
     lblServer.Caption := UrlLabel;
     lblStatus.Caption := 'Carts: ' + FCfg.CartsDir;
@@ -246,6 +248,7 @@ begin
         lblStatus.Caption := ' ' + FLogBuf[FLogBuf.Count - 1];
         FLogBuf.Clear;
     end;
+    RegenerateShopHtml;
     RefreshCarts(False);
 end;
 

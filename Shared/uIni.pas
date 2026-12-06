@@ -60,7 +60,7 @@ function ClientGoodsPath(const AClient: Int64): string;
 begin
     /// дефолт берём из Config.FileName, чтобы goods_7022786528.csv
     /// совпадал с базовым прайсом независимо от его имени
-    Result := Config.PathBase +
+    Result := Config.PathPrices +
         ChangeFileExt(ExtractFileName(Config.FileName), '') + '_' +
         LZ(AClient, C_CLIENT_DIGITS) + '.csv';
 end;                                    //func

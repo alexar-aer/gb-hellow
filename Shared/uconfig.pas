@@ -14,7 +14,6 @@ uses
 
     /// 2 Project uses:
     uConsts,
-    uWorkDirs,
     uTypes;
 
 type
@@ -76,6 +75,8 @@ var
     Config               : TConfig;
 
 implementation
+uses
+    uWorkDirs;
 
 constructor TConfig.Create;
 begin
@@ -104,7 +105,7 @@ begin
     FUseComments := True;
     FUseImages := True;
     if Debug then begin
-        
+
         if FUseImages then ShowMessage(FPathImages);
         if FUseComments then ShowMessage(FPathComments);
     end;                                //if Debug

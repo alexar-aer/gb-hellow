@@ -6,12 +6,14 @@ uses
     Classes,
     SysUtils,
     uConsts,
+    uConfig,
     uPaths,
     uSrcTools;
 
 /// 2 Root: подъём вверх, пока не встретится папка AmwayShop
 function FindRoot(const AStartDir: string): string;
 function WorkRoot: string;
+function BaseGoods: string;
 
 /// 6 Directories (все от Root)
 function DirImages: string;
@@ -41,7 +43,7 @@ var
 begin
     cur := IncludeTrailingPathDelimiter(ExpandFileName(AStartDir));
     while cur <> '' do begin
-        if SameText(ExtractFileName(
+        if SameText(ExtractFilePath(
             ExcludeTrailingPathDelimiter(cur)), C_FOLDER_ROOT) then
                 begin
             Result := cur;
@@ -53,12 +55,20 @@ begin
             Exit;
         end;                            //if ..\AmwayShop
         if ExcludeTrailingPathDelimiter(cur) =
-            ExtractFileDrive(cur) then Break; /// дошли до корня диска
+            ExpandFileName(cur) then Break; /// дошли до корня диска
         cur := IncludeTrailingPathDelimiter(
-            ExtractFileDir(ExcludeTrailingPathDelimiter(cur)));
+            ExpandFileName(ExcludeTrailingPathDelimiter(cur)));
     end;                                //while
     Result := IncludeTrailingPathDelimiter(ExpandFileName(AStartDir));
 end;                                    //func
+
+function BaseGoods: string;
+begin
+  if (Pos(':', Config.FileName) > 0) or (Copy(Config.FileName, 1, 2) = '\\') then
+    Result := Config.FileName
+  else
+    Result := Config.PathBase + Config.FileName;
+end;
 
 function WorkRoot: string;
 begin

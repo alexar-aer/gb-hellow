@@ -37,32 +37,27 @@ end;
 
 function PricesDir: string;
 begin
-    Result := IncludeTrailingPathDelimiter(
-        AbsPath(C_FOLDER_PRICES, SharedRoot));
+    Result := Config.PathPrices;
 end;
 
 function CartsDir: string;
 begin
-    Result := IncludeTrailingPathDelimiter(
-        AbsPath(C_FOLDER_CARTS, SharedRoot));
+    Result := Config.PathCarts;
 end;
 
 function SharedImagesDir: string;
 begin
-    Result := IncludeTrailingPathDelimiter(
-        AbsPath('AmwayShop' + DirSep + C_FOLDER_IMAGES, SharedRoot));
+    Result := Config.PathImages;
 end;
 
 function SharedCommentsDir: string;
 begin
-    Result := IncludeTrailingPathDelimiter(
-        AbsPath('AmwayShop' + DirSep + C_FOLDER_COMMENTS,
-        SharedRoot));
+    Result := Config.PathComments;
 end;
 
 function WebCatalogFile: string;
 begin
-    Result := PricesDir + C_WEB_GOODS_NAME;
+    Result := Config.PathPrices + C_WEB_GOODS_NAME;
 end;
 
 /// заголовок содержит C_CSV_HEADER -> TCSVReader его пропускает
@@ -89,7 +84,6 @@ begin
         sl.SaveToFile(tmp);
         /// атомарно: читатель (Shopper) не увидит полфайла
 {$IFDEF MSWINDOWS}
-        ForceDirectories(ExtractFilePath(tmp));
         MoveFileEx(PChar(tmp), PChar(AFileName),
             MOVEFILE_REPLACE_EXISTING);
 {$ELSE}

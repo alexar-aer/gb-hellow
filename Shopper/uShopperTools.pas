@@ -6,7 +6,9 @@ uses
     SysUtils,
     Classes,
     IniFiles,
+    uConfig,
     uWebExport;
+
 type
     TShopperConfig = record
         Ip: string;
@@ -40,11 +42,11 @@ var
     ini                  : TIniFile;
 begin
     Result.Root := ARoot;
-    Result.PricesDir := PricesDir; /// ..\prices (готовит AmwayShop)
-    Result.ImagesDir := SharedImagesDir; /// ..\AmwayShop\Images
-    Result.CartsDir := CartsDir;        /// ..\carts
-    Result.CommentsDir := SharedCommentsDir;
-    Result.WebDir := ARoot + 'web\';
+    Result.PricesDir := Config.PathPrices;
+    Result.ImagesDir := Config.PathImages;
+    Result.CartsDir := Config.PathCarts;
+    Result.CommentsDir := Config.PathComments;
+    Result.WebDir := Config.PathWeb;
     ini := TIniFile.Create(ARoot + 'shopper.ini');
     try
         Result.Ip := ini.ReadString('Server', 'IP', '127.0.0.1');
@@ -54,8 +56,6 @@ begin
     finally
         ini.Free;
     end;
-    ForceDirectories(Result.WebDir);
-    ForceDirectories(Result.CartsDir);
 end;
 
 function ReadFileRaw(const APath: string): AnsiString;

@@ -65,21 +65,21 @@ const
     C_X_RUB_BUY          = 'RUBb';
     C_X_RUB_WHOLESALE    = 'RUBw';
 
-    C_APP_VERSION        = '2026.12.05';
+    C_APP_VERSION        = '2026.12.06';
     C_SECRETS_FILE       = '..\_SECRETS\secrets.ini';
     /// Currency / header literals: byte-escapes per target codepage
 {$IFDEF FPC}
     C_RUR                = #$D1#$80#$D1#$83#$D0#$B1; /// 'руб' UTF-8
     C_TG                 = #$D1#$82#$D0#$B3; /// 'тг'  UTF-8
     C_EUR                = #$D0#$B5#$D0#$B2#$D1#$80#$D0#$BE;  /// 'евро' UTF-8
-    C_CSV_HEADER         =
-        #$D0#$90#$D1#$80#$D1#$82#$D0#$B8#$D0#$BA#$D1#$83#$D0#$BB#$D1#$8C;
+    C_CSV_HEADER         = 'ARTICLE';
+       // #$D0#$90#$D1#$80#$D1#$82#$D0#$B8#$D0#$BA#$D1#$83#$D0#$BB#$D1#$8C;
     C_DELIV              = #$D0#$B4#$D0#$BE#$D1#$81#$D1#$82;  /// 'дост' UTF-8
 {$ELSE}
     C_RUR                = #240#243#225; /// 'руб' ANSI-1251
     C_TG                 = #242#227;    /// 'тг'  ANSI-1251
     C_EUR                = #229#226#240#238; /// 'евро' ANSI-1251
-    C_CSV_HEADER         = #192#240#242#232#234#243#235;  /// 'Артикул' ANSI-1251
+    C_CSV_HEADER         = 'ARTICLE';//#192#240#242#232#234#243#235;  /// 'Артикул' ANSI-1251
     C_DELIV              = #228#238#241#242; /// 'дост' ANSI-1251
 {$ENDIF}
 

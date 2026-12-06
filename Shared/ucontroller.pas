@@ -26,7 +26,8 @@ uses
     uCart,
     uClients,
     uViewLink,
-    uWebExport;
+    uWebExport,
+    uWorkDirs;
 
 type
     TController = class
@@ -87,7 +88,7 @@ begin
     SetLength(FFiltered, 0);
     FTickCount := 0;
     FCSVCheckCounter := CSV_CHECK_INTERVAL;
-    FClients := TClients.Create(Config.PathBase + C_JOURNAL_FILE);
+    FClients := TClients.Create(Config.PathLogs + C_JOURNAL_FILE);
 end;
 
 destructor TController.Destroy;
@@ -275,7 +276,7 @@ var
 begin
     totalRub := CartTotalRub(FProducts, FCart.Items, EffectiveRate,
         Config.Delivery, Totals);
-    Result := Config.PathBase + CartFileName(AClientNumber,
+    Result := Config.PathCarts + CartFileName(AClientNumber,
         Totals.PackValue100);
     FCart.SaveToFile(Result, FProducts, EffectiveRate,
         Config.Delivery, Totals);
@@ -284,6 +285,8 @@ begin
         Totals.PackValue100);
     Config.SetInfo(FClients.AfterSaveText(LZ(AClientNumber,
         C_CLIENT_DIGITS)));
+    AppendLog('AmwayShop', 'SAVED cart to: "' + Result + '" ' +
+        Config.Info);
 end;
 
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====

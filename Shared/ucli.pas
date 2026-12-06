@@ -391,12 +391,12 @@ begin
                     rate,
                     Config.Delivery, Totals);
                 if outFile = '' then
-                    outFile := Config.PathBase +
+                    outFile := Config.PathCarts +
                         CartFileName(client, Totals.PackValue100);
                 cart.SaveToFile(outFile, cache.Items, rate,
                     Config.Delivery,
                     Totals);
-                clients := TClients.Create(Config.PathBase +
+                clients := TClients.Create(Config.PathLogs +
                     C_JOURNAL_FILE);
                 clients.Append(outFile, Totals.PriceRetail,
                     Totals.PriceBuy,

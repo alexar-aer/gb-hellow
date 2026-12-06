@@ -15,12 +15,12 @@ uses
     uCSVparse,
     uPaths;
 
-/// 4 Shared folders (оба exe лежат на один уровень ниже корня)
-function SharedRoot: string;
-function PricesDir: string;
-function CartsDir: string;
-function SharedImagesDir: string;
-function SharedCommentsDir: string;
+///// 4 Shared folders (оба exe лежат на один уровень ниже корня)
+//function SharedRoot: string;
+//function PricesDir: string;
+//function CartsDir: string;
+//function SharedImagesDir: string;
+//function SharedCommentsDir: string;
 function WebCatalogFile: string;
 
 /// 2 Export
@@ -37,32 +37,27 @@ end;
 
 function PricesDir: string;
 begin
-    Result := IncludeTrailingPathDelimiter(
-        AbsPath(C_FOLDER_PRICES, SharedRoot));
+    Result := Config.PathPrices;
 end;
 
 function CartsDir: string;
 begin
-    Result := IncludeTrailingPathDelimiter(
-        AbsPath(C_FOLDER_CARTS, SharedRoot));
+    Result := Config.PathCarts;
 end;
 
 function SharedImagesDir: string;
 begin
-    Result := IncludeTrailingPathDelimiter(
-        AbsPath('AmwayShop' + DirSep + C_FOLDER_IMAGES, SharedRoot));
+    Result := Config.PathImages;
 end;
 
 function SharedCommentsDir: string;
 begin
-    Result := IncludeTrailingPathDelimiter(
-        AbsPath('AmwayShop' + DirSep + C_FOLDER_COMMENTS,
-        SharedRoot));
+    Result := Config.PathComments;
 end;
 
 function WebCatalogFile: string;
 begin
-    Result := PricesDir + C_WEB_GOODS_NAME;
+    Result := Config.PathPrices + C_WEB_GOODS_NAME;
 end;
 
 /// заголовок содержит C_CSV_HEADER -> TCSVReader его пропускает

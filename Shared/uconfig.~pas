@@ -104,6 +104,7 @@ begin
     FUseComments := True;
     FUseImages := True;
     if Debug then begin
+        
         if FUseImages then ShowMessage(FPathImages);
         if FUseComments then ShowMessage(FPathComments);
     end;                                //if Debug

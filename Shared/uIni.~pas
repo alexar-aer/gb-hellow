@@ -58,7 +58,7 @@ end;                                    //func
 
 function ClientGoodsPath(const AClient: Int64): string;
 begin
-    /// стем берём из Config.FileName, чтобы goods_7022786528.csv
+    /// дефолт берём из Config.FileName, чтобы goods_7022786528.csv
     /// совпадал с базовым прайсом независимо от его имени
     Result := Config.PathBase +
         ChangeFileExt(ExtractFileName(Config.FileName), '') + '_' +
@@ -80,8 +80,6 @@ begin
         ini.WriteString('Files', 'Goods', Config.FileName);
         ini.WriteString('Paths', 'Images', C_FOLDER_IMAGES);
         ini.WriteString('Paths', 'Comments', C_FOLDER_COMMENTS);
-        ini.WriteBool('Paths', 'UseImages', Config.UseImages);
-        ini.WriteBool('Paths', 'UseComments', Config.UseComments);
     finally
         ini.Free;
     end;                                //try ini
@@ -111,10 +109,8 @@ begin
         Config.PathComments := IncludeTrailingPathDelimiter(
             FullPath(ini.ReadString('Paths', 'Comments',
             C_FOLDER_COMMENTS)));
-        Config.UseImages := ini.ReadBool('Paths', 'UseImages',
-            DirectoryExists(Config.PathImages));
-        Config.UseComments := ini.ReadBool('Paths', 'UseComments',
-            DirectoryExists(Config.PathComments));
+        Config.UseImages := DirectoryExists(Config.PathImages);
+        Config.UseComments := DirectoryExists(Config.PathComments);
     finally
         ini.Free;
     end;                                //try ini

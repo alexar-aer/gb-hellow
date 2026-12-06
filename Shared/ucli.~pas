@@ -201,11 +201,11 @@ var
     Res                  : string;
 begin
     Result := AValue;
-    Res := LZ100(AValue, 2);
+    Res := LZ100(AValue);
     if IsCliMode then begin
-        Write(AMsg + '(' + LZ(Res) + '):');
+        Write(AMsg + '(' + Res + '):');
         ReadLn(Res);
-        Result := Si100(Res);
+        if Res <> '' then Result := Si100(Res);
     end else                            //in GUI-mode
         if QDialogs.InputQuery(ParamStr(0), AMsg, Res) then
         Result := Si100(Res);
@@ -391,7 +391,7 @@ begin
                     rate,
                     Config.Delivery, Totals);
                 if outFile = '' then
-                    outFile := Config.PathBase +
+                    outFile := Config.PathCarts +
                         CartFileName(client, Totals.PackValue100);
                 cart.SaveToFile(outFile, cache.Items, rate,
                     Config.Delivery,

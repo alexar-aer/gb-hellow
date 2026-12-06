@@ -56,7 +56,6 @@ function AtRate(const ARatePer10000: Integer): string;
 function FormatProduct(const AProduct: TProduct; const
     AIndex: Integer = 0): string;
 
-//function AskInt(const AMsg: String = 'Enter integer value: '; const AValue: Integer = 0):Integer;
 implementation
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 
