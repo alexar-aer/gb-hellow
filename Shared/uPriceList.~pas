@@ -62,10 +62,10 @@ implementation
 
 const
     /// ASCII-заголовок по умолчанию (позиционный маппинг его не требует)
-    C_HDR_DEFAULT =
+    C_HDR_DEFAULT        =
         'GROUP;ARTICLE;PRODUCT;VOLUME;RETAIL;BUY;WHOLESALE;PV;BARCODE;URL;COMMENT';
 
-// ==== ==== ==== ==== Load / Find / Merge ==== ==== ==== ==== ==== ====
+    // ==== ==== ==== ==== Load / Find / Merge ==== ==== ==== ==== ==== ====
 
 function LoadGoods(const AFileName: string;
     out AProducts: TProductDynArray): Boolean;
@@ -77,7 +77,7 @@ begin
     SetLength(AProducts, 0);
     if not FileExists(AFileName) then Exit;
     save := Config.UseComments;
-    Config.UseComments := False;        /// CLI/кеш не плодит Comments\*.txt
+    Config.UseComments := False; /// CLI/кеш не плодит Comments\*.txt
     try
         rdr := TCSVReader.Create(AFileName);
         try
@@ -99,10 +99,13 @@ begin
     Result := -1;
     s := Trim(ACode);
     if s = '' then Exit;
-    for i := 0 to High(AProducts) do
+    i := 0;
+    while (Result = -1) and (i < High(AProducts)) do begin
         if SameText(AProducts[i].Article, s)
             or SameText(AProducts[i].Barcode, s) then
-            Exit(i);
+            Result := (i);
+        Inc(i);
+    end;                                //with i
 end;                                    //func
 
 procedure MergeInto(var ABase: TProductDynArray;
@@ -112,7 +115,7 @@ var
 begin
     for i := 0 to High(AOverlay) do begin
         k := FindProduct(ABase, AOverlay[i].Article);
-        if k >= 0 then ABase[k] := AOverlay[i]      /// своя цена перекрывает базу
+        if k >= 0 then ABase[k] := AOverlay[i]  /// своя цена перекрывает базу
         else begin
             n := Length(ABase);
             SetLength(ABase, n + 1);
@@ -165,18 +168,20 @@ end;                                    //proc
 
 // ==== ==== ==== ==== POST / CSV row -> product ==== ==== ==== ==== ====
 
-function PVal(const APairs: TStringList; const AKey, ADef: string): string;
+function PVal(const APairs: TStringList; const AKey, ADef: string):
+    string;
 var
     i                    : Integer;
 begin
     i := APairs.IndexOfName(LowerCase(AKey));
-    if i < 0 then Result := ADef else Result := APairs.ValueFromIndex[i];
+    if i < 0 then Result := ADef else
+        Result := APairs.ValueFromIndex[i];
 end;                                    //local
 
 function PInt(const APairs: TStringList; const AKey: string;
     ADef: Int64): Int64;
 begin
-    Result := SI0(PVal(AKey, ''), ADef);
+    Result := SI0(PVal(APairs, AKey, ''), ADef);
 end;                                    //local
 
 function ProductFromPost(const APairs: TStringList;
@@ -184,20 +189,22 @@ function ProductFromPost(const APairs: TStringList;
 begin
     Result := ABase;
     Result.GroupName := PVal(APairs, 'group', Result.GroupName);
-    Result.Article   := PVal(APairs, 'article', PVal(APairs, 'art', Result.Article));
-    Result.Name      := PVal(APairs, 'name', Result.Name);
-    Result.Weight    := PVal(APairs, 'weight', Result.Weight);
-    Result.Barcode   := PVal(APairs, 'barcode', Result.Barcode);
-    Result.URL       := PVal(APairs, 'url', Result.URL);
-    Result.PriceRetail      := PInt(APairs, 'retail', Result.PriceRetail);
-    Result.PriceBuy         := PInt(APairs, 'buy', Result.PriceBuy);
+    Result.Article := PVal(APairs, 'article', PVal(APairs, 'art',
+        Result.Article));
+    Result.Name := PVal(APairs, 'name', Result.Name);
+    Result.Weight := PVal(APairs, 'weight', Result.Weight);
+    Result.Barcode := PVal(APairs, 'barcode', Result.Barcode);
+    Result.URL := PVal(APairs, 'url', Result.URL);
+    Result.PriceRetail := PInt(APairs, 'retail', Result.PriceRetail);
+    Result.PriceBuy := PInt(APairs, 'buy', Result.PriceBuy);
     Result.PriceWholesale100 := SI100(PVal(APairs, 'wholesale',
         LZ100(Result.PriceWholesale100)));
-    Result.PackValue100      := SI100(PVal(APairs, 'pv',
+    Result.PackValue100 := SI100(PVal(APairs, 'pv',
         LZ100(Result.PackValue100)));
-    Result.PackQty           := PInt(APairs, 'pack', Result.PackQty);
+    Result.PackQty := PInt(APairs, 'pack', Result.PackQty);
     if Result.Barcode = '' then
-        Result.Barcode := MaxSymbols(Result.Article + CSV_BARCODE_SUFFIX);
+        Result.Barcode := MaxSymbols(Result.Article +
+            CSV_BARCODE_SUFFIX);
     if Result.URL = '' then
         Result.URL := MaxSymbols(CSV_URL_PREFIX + Result.Article,
             10 * C_StringMaxLen);
@@ -214,7 +221,7 @@ begin
     try
         s := COL_DEFAULT_MAP;
         ParseMappingString(s, map);
-        Explode(ARow, cols, CSV_SEPARATOR[1]);
+        Explode(ARow, cols, CSV_SEPARATOR);
         if cols.Count > 0 then
             Result := MapAndCreateProduct(cols, map);
     finally
@@ -223,3 +230,4 @@ begin
 end;                                    //func
 
 end.
+

@@ -202,9 +202,7 @@ begin
     Result.PackValue100 := SI100(PVal(APairs, 'pv',
         LZ100(Result.PackValue100)));
     Result.PackQty := PInt(APairs, 'pack', Result.PackQty);
-    if Result.Barcode = '' then
-        Result.Barcode := MaxSymbols(Result.Article +
-            CSV_BARCODE_SUFFIX);
+    
     if Result.URL = '' then
         Result.URL := MaxSymbols(CSV_URL_PREFIX + Result.Article,
             10 * C_StringMaxLen);

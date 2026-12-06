@@ -3,9 +3,17 @@ unit uWebExport;
 {$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
 interface
 uses
-    Classes, SysUtils,
-    {$IFDEF MSWINDOWS}Windows,{$ENDIF}
-    uConsts, uTypes, uToolsStr, uConfig, uCSVparse, uPaths;
+    Classes,
+    SysUtils,
+{$IFDEF MSWINDOWS}Windows,
+{$ENDIF}
+    uConsts,
+    uTypes,
+    uToolsStr,
+    uSrcTools,
+    uConfig,
+    uCSVparse,
+    uPaths;
 
 /// 4 Shared folders (оба exe лежат на один уровень ниже корня)
 function SharedRoot: string;
@@ -42,13 +50,14 @@ end;
 function SharedImagesDir: string;
 begin
     Result := IncludeTrailingPathDelimiter(
-        AbsPath('AmwayShop' + DirSepChar + C_FOLDER_IMAGES, SharedRoot));
+        AbsPath('AmwayShop' + DirSep + C_FOLDER_IMAGES, SharedRoot));
 end;
 
 function SharedCommentsDir: string;
 begin
     Result := IncludeTrailingPathDelimiter(
-        AbsPath('AmwayShop' + DirSepChar + C_FOLDER_COMMENTS, SharedRoot));
+        AbsPath('AmwayShop' + DirSep + C_FOLDER_COMMENTS,
+        SharedRoot));
 end;
 
 function WebCatalogFile: string;
@@ -57,6 +66,7 @@ begin
 end;
 
 /// заголовок содержит C_CSV_HEADER -> TCSVReader его пропускает
+
 function WebHeader: string;
 begin
     Result := 'GROUP;' + C_CSV_HEADER +
@@ -78,15 +88,18 @@ begin
         tmp := AFileName + '.tmp';
         sl.SaveToFile(tmp);
         /// атомарно: читатель (Shopper) не увидит полфайла
-        {$IFDEF MSWINDOWS}
-        MoveFileEx(PChar(tmp), PChar(AFileName), MOVEFILE_REPLACE_EXISTING);
-        {$ELSE}
+{$IFDEF MSWINDOWS}
+        ForceDirectories(ExtractFilePath(tmp));
+        MoveFileEx(PChar(tmp), PChar(AFileName),
+            MOVEFILE_REPLACE_EXISTING);
+{$ELSE}
         DeleteFile(AFileName);
         RenameFile(tmp, AFileName);
-        {$ENDIF}
+{$ENDIF}
     finally
         sl.Free;
     end;
 end;
 
 end.
+

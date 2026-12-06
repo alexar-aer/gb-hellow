@@ -108,7 +108,7 @@ end;                                    //func
 
 // ==== ==== ==== ==== ==== ==== File signature ==== ==== ==== ==== ==== ==
 
-/// FNV-1a по СЫРЫМ байтам файла (не через string: null-байты в D7 теряются)
+/// Проход "FNV-1a" по СЫРЫМ байтам файла (не через string: null-байты в D7 теряются)
 
 function TGoodsCache.BuildSig(const AFileName: string): string;
 var
@@ -130,9 +130,11 @@ begin
             Exit; /// файл занят/нет доступа -> пустая сигнатура
         end;                            //try
         if fs <> nil then fs.Free;
+        // BASE Magic number: "2166136261"="10000001000111001001110111000101"
         h := 2166136261;
         for i := 0 to High(b) do begin
-            h := h xor b[i];
+            h := h xor b[i];            // XOR(Base, Byte)
+            // Rebase by Magic number: "16777619"="1000000000000000110010011"
             h := h * 16777619;
         end;                            //for bytes
         Result := IntToHex(h, 8);
