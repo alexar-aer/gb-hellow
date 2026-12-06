@@ -1,3 +1,4 @@
 # .gitignore ALL
 *
 !.gitignore
+!*.txt
