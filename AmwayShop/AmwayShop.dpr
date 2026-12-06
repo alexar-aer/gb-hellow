@@ -9,39 +9,45 @@ CSVTool.exe /price 0001           -> обычный CLI
 }
 program AmwayShop;
 uses
-  Forms, Dialogs, SysUtils, Classes,
-  uApi        in '..\Shared\uapi.pas',
-  uCSVdriver  in '..\Shared\ucsvdriver.pas',
-  uCSVparse   in '..\Shared\ucsvparse.pas',
-  uCalc       in '..\Shared\ucalc.pas',
-  uCart       in '..\Shared\ucart.pas',
-  uCli        in '..\Shared\ucli.pas',
-  uClientDlg  in '..\Shared\uclientdlg.pas',
-  uClients    in '..\Shared\uclients.pas',
-  uConfig     in '..\Shared\uconfig.pas',
-  uConsts     in '..\Shared\uconsts.pas',
+  Forms,
+  Dialogs,
+  SysUtils,
+  Classes,
+  uApi in '..\Shared\uapi.pas',
+  uCSVdriver in '..\Shared\ucsvdriver.pas',
+  uCSVparse in '..\Shared\ucsvparse.pas',
+  uCalc in '..\Shared\ucalc.pas',
+  uCart in '..\Shared\ucart.pas',
+  uCli in '..\Shared\ucli.pas',
+  uClientDlg in '..\Shared\uclientdlg.pas',
+  uClients in '..\Shared\uclients.pas',
+  uConfig in '..\Shared\uconfig.pas',
+  uConsts in '..\Shared\uconsts.pas',
   uController in '..\Shared\ucontroller.pas',
-  uDict       in '..\Shared\udict.pas',
-  uGoodsCache in '..\Shared\ugoodscache.pas',
-  uGraphics   in '..\Shared\ugraphics.pas',
-  uHash       in '..\Shared\uhash.pas',
-  uHttpCode   in '..\Shared\uhttpcode.pas',
-  uImage      in '..\Shared\uimage.pas',
-  uIni        in '..\Shared\uini.pas',
+  uDict in '..\Shared\udict.pas',
+  uGoodsCache in '..\Shared\uGoodsCache.pas',
+  uGraphics in '..\Shared\ugraphics.pas',
+  uHash in '..\Shared\uHash.pas',
+  uHttpCode in '..\Shared\uhttpcode.pas',
+  uImage in '..\Shared\uimage.pas',
+  uIni in '..\Shared\uIni.pas',
   uLaTeXToRTF in '..\Shared\ulatextortf.pas',
-  uPaths      in '..\Shared\upaths.pas',
-  uPriceList  in '..\Shared\upricelist.pas',
-  uProgress   in '..\Shared\uprogress.pas',
-  uRichHint   in '..\Shared\urichhint.pas',
-  uSrcConsts  in '..\Shared\usrcconsts.pas',
-  uSrcTools   in '..\Shared\usrc_tools.pas',
-  uSrcTypes   in '..\Shared\usrctypes.pas',
-  uToolsNum   in '..\Shared\utoolsnum.pas',
-  uToolsStr   in '..\Shared\utoolsstr.pas',
-  uToolsSys   in '..\Shared\utoolssys.pas',
-  uTypes      in '..\Shared\utypes.pas',
-  uViewLink   in '..\Shared\uviewlink.pas',
-  uMain in 'uMain.pas' {MainForm};
+  uPaths in '..\Shared\upaths.pas',
+  uPriceList in '..\Shared\uPriceList.pas',
+  uProgress in '..\Shared\uprogress.pas',
+  uRichHint in '..\Shared\urichhint.pas',
+  uSrcConsts in '..\Shared\usrcconsts.pas',
+  uSrcTools in '..\Shared\uSrcTools.pas',
+  uSrcTypes in '..\Shared\usrctypes.pas',
+  uToolsNum in '..\Shared\utoolsnum.pas',
+  uToolsStr in '..\Shared\utoolsstr.pas',
+  uToolsSys in '..\Shared\utoolssys.pas',
+  uTypes in '..\Shared\utypes.pas',
+  uViewLink in '..\Shared\uviewlink.pas',
+  uMain in 'uMain.pas' {MainForm},
+  uWebExport in '..\Shared\uWebExport.pas',
+  uReceipt in '..\Shared\uReceipt.pas',
+  uWorkDirs in '..\Shared\uWorkDirs.pas';
 
 {$R *.res}
 
@@ -112,7 +118,7 @@ begin
     Application.Initialize;
     Application.Title := 'AmwayShop';
     Application.CreateForm(TMainForm, MainForm);
-    Application.Run;
+  Application.Run;
   end
   else if IsArticleParam(ParamStr(1)) then begin
     Application.Initialize;

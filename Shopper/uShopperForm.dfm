@@ -1,6 +1,6 @@
 object ShopperForm: TShopperForm
-  Left = 680
-  Top = 218
+  Left = 624
+  Top = 227
   Width = 980
   Height = 562
   Caption = 'Shopper'
@@ -17,23 +17,20 @@ object ShopperForm: TShopperForm
   OnKeyPress = FormKeyPress
   PixelsPerInch = 96
   TextHeight = 13
-  object splTop: TSplitter
+  object splLeft: TSplitter
     Left = 0
     Top = 40
-    Width = 964
-    Height = 10
-    Cursor = crVSplit
-    Align = alTop
+    Width = 8
+    Height = 443
     Color = clScrollBar
     ParentColor = False
   end
-  object splBottom: TSplitter
-    Left = 0
-    Top = 473
-    Width = 964
-    Height = 10
-    Cursor = crVSplit
-    Align = alBottom
+  object splRight: TSplitter
+    Left = 956
+    Top = 40
+    Width = 8
+    Height = 443
+    Align = alRight
     Color = clScrollBar
     ParentColor = False
   end
@@ -70,20 +67,30 @@ object ShopperForm: TShopperForm
       Height = 13
       Caption = 'server'
       Font.Charset = DEFAULT_CHARSET
-      Font.Color = 13231039
+      Font.Color = clAqua
       Font.Height = -11
       Font.Name = 'Tahoma'
       Font.Style = []
       ParentFont = False
     end
-    object btnShop: TButton
-      Left = 836
+    object btnRefresh: TButton
+      Left = 700
       Top = 8
-      Width = 118
+      Width = 120
+      Height = 25
+      Anchors = [akTop, akRight]
+      Caption = 'Refresh carts'
+      TabOrder = 0
+      OnClick = btnRefreshClick
+    end
+    object btnShop: TButton
+      Left = 830
+      Top = 8
+      Width = 120
       Height = 25
       Anchors = [akTop, akRight]
       Caption = 'Open shop.html'
-      TabOrder = 0
+      TabOrder = 1
       OnClick = btnShopClick
     end
   end
@@ -104,95 +111,93 @@ object ShopperForm: TShopperForm
       Align = alClient
       AutoSize = False
       Caption = '  Ready'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Tahoma'
+      Font.Style = []
+      ParentFont = False
       Layout = tlCenter
       WordWrap = True
     end
   end
   object pnlCenter: TPanel
-    Left = 0
-    Top = 50
-    Width = 964
-    Height = 423
+    Left = 8
+    Top = 40
+    Width = 948
+    Height = 443
     Align = alClient
     BevelOuter = bvNone
     TabOrder = 2
-    object splLeft: TSplitter
-      Left = 181
+    object mCart: TMemo
+      Left = 220
       Top = 0
-      Width = 10
-      Height = 423
-      Color = clScrollBar
-      ParentColor = False
-    end
-    object splRight: TSplitter
-      Left = 774
-      Top = 0
-      Width = 10
-      Height = 423
-      Align = alRight
-      Color = clScrollBar
-      ParentColor = False
+      Width = 528
+      Height = 443
+      Align = alClient
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -11
+      Font.Name = 'Consolas'
+      Font.Style = []
+      ParentFont = False
+      ReadOnly = True
+      ScrollBars = ssBoth
+      TabOrder = 0
+      WordWrap = False
     end
     object pnlLeft: TPanel
       Left = 0
       Top = 0
-      Width = 181
-      Height = 423
+      Width = 220
+      Height = 443
       Align = alLeft
       BevelOuter = bvNone
-      Constraints.MinHeight = 40
-      Constraints.MinWidth = 180
-      TabOrder = 0
+      TabOrder = 1
       object lblCarts: TLabel
         Left = 0
         Top = 0
-        Width = 181
+        Width = 220
         Height = 22
         Align = alTop
         AutoSize = False
-        Caption = '  CARTS'
-        Color = clBtnFace
+        Caption = '  CARTS (..\carts)'
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clWindowText
         Font.Height = -11
         Font.Name = 'Tahoma'
         Font.Style = [fsBold]
-        ParentColor = False
         ParentFont = False
         Layout = tlCenter
       end
       object lstCarts: TListBox
         Left = 0
         Top = 22
-        Width = 181
-        Height = 401
-        Style = lbOwnerDrawFixed
+        Width = 220
+        Height = 421
         Align = alClient
         BorderStyle = bsNone
-        ItemHeight = 26
+        ItemHeight = 13
         TabOrder = 0
         OnClick = lstCartsClick
-        OnDrawItem = lstCartsDrawItem
       end
     end
     object pnlRight: TPanel
-      Left = 784
+      Left = 748
       Top = 0
-      Width = 180
-      Height = 423
+      Width = 200
+      Height = 443
       Align = alRight
       BevelOuter = bvNone
-      Constraints.MinHeight = 40
-      Constraints.MinWidth = 180
-      TabOrder = 1
-      object lblItems: TLabel
+      TabOrder = 2
+      object lblStats: TLabel
         Left = 0
         Top = 0
-        Width = 180
+        Width = 200
         Height = 22
         Align = alTop
         AutoSize = False
-        Caption = '  CART ITEMS'
+        Caption = '  CLIENT STATS'
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clWindowText
         Font.Height = -11
@@ -201,39 +206,16 @@ object ShopperForm: TShopperForm
         ParentFont = False
         Layout = tlCenter
       end
-      object lstItems: TListBox
+      object lstStats: TListBox
         Left = 0
         Top = 22
-        Width = 180
-        Height = 401
-        Style = lbOwnerDrawFixed
+        Width = 200
+        Height = 421
         Align = alClient
         BorderStyle = bsNone
-        ItemHeight = 24
+        ItemHeight = 13
         TabOrder = 0
-        OnClick = lstItemsClick
-        OnDrawItem = lstItemsDrawItem
-      end
-    end
-    object pnlMain: TPanel
-      Left = 191
-      Top = 0
-      Width = 583
-      Height = 423
-      Align = alClient
-      BevelOuter = bvNone
-      Color = 2104086
-      Constraints.MinHeight = 40
-      Constraints.MinWidth = 40
-      TabOrder = 2
-      object pbMain: TPaintBox
-        Left = 0
-        Top = 0
-        Width = 583
-        Height = 423
-        Align = alClient
-        Constraints.MinHeight = 40
-        OnPaint = pbMainPaint
+        OnClick = lstStatsClick
       end
     end
   end

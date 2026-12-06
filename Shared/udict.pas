@@ -1,14 +1,14 @@
 /// Multi-level dictionary with per-branch duplicate policy
 {use TDict:
-Root := TDictNode.Create('ALL', False);          /// РіР»РѕР±Р°Р»СЊРЅРѕ СѓРЅРёРєР°Р»СЊРЅС‹Рµ
-Proj := Root.Branch(P.Name, False);              /// СѓРЅРёРєР°Р»СЊРЅС‹Рµ РїРѕ РїСЂРѕРµРєС‚Сѓ
-ProjAll := Root.Branch(P.Name + '#all', True);   /// СЃ РїРѕРІС‚РѕСЂР°РјРё
-FileN := ProjAll.Branch(F.RelPath, True);        /// РїРѕРІС‚РѕСЂС‹ РІРЅСѓС‚СЂРё С„Р°Р№Р»Р°
-AnalyzeUnit(F.Text, F.Stats, FileN);             /// РЅР°РїРѕР»РЅСЏРµС‚ FileN
-/// СѓРЅРёРєР°Р»СЊРЅС‹Рµ РїСЂРѕРµРєС‚РЅС‹Рµ вЂ” С‚РѕР»СЊРєРѕ С‚Рµ, С‡С‚Рѕ СЂРµР°Р»СЊРЅРѕ СЃРѕР±СЂР°РЅС‹:
+Root := TDictNode.Create('ALL', False);          /// глобально уникальные
+Proj := Root.Branch(P.Name, False);              /// уникальные по проекту
+ProjAll := Root.Branch(P.Name + '#all', True);   /// с повторами
+FileN := ProjAll.Branch(F.RelPath, True);        /// повторы внутри файла
+AnalyzeUnit(F.Text, F.Stats, FileN);             /// наполняет FileN
+/// уникальные проектные — только те, что реально собраны:
 for k := 0 to FileN.Keys.Count - 1 do
   if ProjectHasUnit(P, FileN.Keys[k]) then Proj.Add(FileN.Keys[k]);
-Root.MergeUnique(FileN);                          /// РІСЃРµ СѓРЅРёРєР°Р»СЊРЅС‹Рµ
+Root.MergeUnique(FileN);                          /// все уникальные
 }
 
 unit uDict;
@@ -29,9 +29,9 @@ type
     TDictNode = class
     private
         FName: string;
-        FKeys: TStringList; /// РёРјСЏ -> TDictNode, sorted, case-insensitive
-        FDup: boolean; /// РІРµС‚РІСЊ СѓС‡РёС‚С‹РІР°РµС‚ РїРѕРІС‚РѕСЂС‹
-        FHits: integer; /// РІСЃРµРіРѕ РѕР±СЂР°С‰РµРЅРёР№ Add РІ СЌС‚Сѓ РІРµС‚РІСЊ
+        FKeys: TStringList; /// имя -> TDictNode, sorted, case-insensitive
+        FDup: boolean; /// ветвь учитывает повторы
+        FHits: integer; /// всего обращений Add в эту ветвь
         function GetUnique: integer;
     public
         constructor Create(const AName: string; ADup: boolean);
@@ -42,8 +42,8 @@ type
         function Find(const AName: string): TDictNode;
         procedure MergeUnique(ASrc: TDictNode);
         property Name: string read FName;
-        property Hits: integer read FHits; /// СЃ РїРѕРІС‚РѕСЂР°РјРё
-        property Unique: integer read GetUnique;  /// Р±РµР· РїРѕРІС‚РѕСЂРѕРІ
+        property Hits: integer read FHits; /// с повторами
+        property Unique: integer read GetUnique;  /// без повторов
         property Keys: TStringList read FKeys;
     end;
 
@@ -95,7 +95,7 @@ end;
 
 function TDictNode.Add(const AName: string): TDictNode;
 begin
-    Inc(FHits); /// СЃС‡С‘С‚С‡РёРє РѕР±СЂР°С‰РµРЅРёР№ РІРµС‚РІРё
+    Inc(FHits); /// счётчик обращений ветви
     Result := Find(AName);
     if Result = nil then begin
         Result := TDictNode.Create(AName, FDup);

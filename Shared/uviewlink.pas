@@ -182,7 +182,7 @@ begin
     if Assigned(FLblStatus) then
         FLblStatus.Caption := 'Total: ' + LZ(totalRub) + C_RUR +
             ' PV:' + LZ100(Totals.PackValue100);
-    Config.Info := FLblStatus.Caption;  /// для лога/статуса
+    Config.SetInfo(FLblStatus.Caption);  /// для лога/статуса
     RefreshProductInfo(SelectedProduct(AProducts, AFiltered));
 end;
 

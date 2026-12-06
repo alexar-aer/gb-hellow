@@ -35,20 +35,29 @@ uses
     uIni,
     uHttpCode,
     uPriceList,
+    uReceipt,
     uGoodsCache,
     uApi,
     uProgress;
 
 /// 1 Признак CLI-режима: первый параметр начинается с '/' или '-'
 function IsCliMode: Boolean;
+function FirstLineOf(const AFileName: string): string;
+function Ask(const AMsg: string = 'Enter text: ';
+    const AValue: string = ''): string;
+function AskInt(const AMsg: string = 'Enter integer value: ';
+    const AValue: Integer = 0): Integer;
+function Ask100(const AMsg: string = 'Enter fixed-dot-100 value: ';
+    const AValue: Int64 = 0): Int64;
 
 /// 1 Точка входа: разбор параметров и диспетчеризация
 procedure RunCli;
 
 implementation
+uses QDialogs;                          //for GUI Ask
 
 const
-    C_VERBS              = '|price|cart|edit|help|';
+    C_VERBS              = '|price|cart|edit|help|receipt|';
     C_FLAGS              = '|utf8|sign|';
     C_VALUED             = '|client|goods|out|rate|fee|delivery|';
 
@@ -146,6 +155,62 @@ begin
     Result := (s <> '') and (s[1] in ['/', '-']);
 end;                                    //func
 
+function FirstLineOf(const AFileName: string): string;
+var
+    sl                   : TStringList;
+begin
+    Result := '';
+    if not FileExists(AFileName) then Exit;
+    sl := TStringList.Create;
+    try
+        sl.LoadFromFile(AFileName);
+        if sl.Count > 0 then Result := sl[0];
+    finally
+        sl.Free;
+    end;
+end;                                    //func
+
+function Ask(const AMsg: string = 'Enter text: ';
+    const AValue: string = ''): string;
+begin
+    Result := AValue;
+    if IsCliMode then begin
+        Write(AMsg + '(' + Result + '):');
+        ReadLn(Result);
+    end else                            //in GUI-mode
+        QDialogs.InputQuery(ParamStr(0), AMsg, Result);
+end;
+
+function AskInt(const AMsg: string = 'Enter integer value: ';
+    const AValue: Integer = 0): Integer;
+var
+    Res                  : string;
+begin
+    Result := AValue;
+    if IsCliMode then begin
+        Write(AMsg + '(' + LZ(Result) + '):');
+        ReadLn(Res);
+        Result := Si0(Res, AValue);
+    end else                            //in GUI-mode
+        QDialogs.InputQuery(ParamStr(0), AMsg, Result);
+end;                                    //func
+
+function Ask100(const AMsg: string = 'Enter fixed-dot-100 value: ';
+    const AValue: Int64 = 0): Int64;
+var
+    Res                  : string;
+begin
+    Result := AValue;
+    Res := LZ100(AValue);
+    if IsCliMode then begin
+        Write(AMsg + '(' + Res + '):');
+        ReadLn(Res);
+        if Res <> '' then Result := Si100(Res);
+    end else                            //in GUI-mode
+        if QDialogs.InputQuery(ParamStr(0), AMsg, Res) then
+        Result := Si100(Res);
+end;                                    //func
+
 // ==== ==== ==== ==== ==== ==== Dispatcher ==== ==== ==== ==== ==== ==== ==
 
 procedure RunCli;
@@ -163,6 +228,10 @@ var
     Totals               : TCartTotal;
     i, idx               : Integer;
     seenErr              : Boolean;
+    rows                 : TReceiptRows;
+    miss                 : TStringList;
+    upd                  : Integer;
+    fn, target           : string;
 
     procedure NeedClient;
     begin
@@ -177,6 +246,7 @@ begin
     FSign := False;
     FOut := TStringList.Create;
     sw := TStringList.Create;
+    miss := TStringList.Create;
     posArg := TStringList.Create;
     pairs := TStringList.Create;
     cache := TGoodsCache.Create;
@@ -389,6 +459,32 @@ begin
             end;                        //if needclient
         end
 
+            // ---- /receipt (приходная накладная) ----
+        else if verb = 'receipt' then begin
+            if posArg.Count = 0 then begin
+                ToOut('Error', 'receipt file required');
+                seenErr := True;
+            end else begin
+                fn := ResolveFile(posArg[0]);
+                if not LoadReceipt(fn, rows) then begin
+                    ToOut('Error', 'cannot read ' + fn);
+                    seenErr := True;
+                end else begin
+                    if client > 0 then
+                        target := ClientGoodsPath(client)
+                    else target := baseName;
+                    LoadGoods(target, list);
+                    ApplyReceipt(list, rows, upd, miss);
+                    SaveGoods(target, list, FirstLineOf(target));
+                    ToOut('File', ExtractFileName(target));
+                    ToOut('Rows', LZ(Length(rows), 1));
+                    ToOut('Updated', LZ(upd, 1));
+                    ToOut('Missing', LZ(miss.Count, 1));
+                    for i := 0 to miss.Count - 1 do
+                        ToOut('MissingArticle', miss[i]);
+                end;
+            end;
+        end
             // ---- help / unknown ----
         else begin
             ToOut('Usage',

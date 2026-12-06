@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0F3D2E">
-<title>Shopper · AmwayShop</title>
+<title>Shopper В· AmwayShop</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F3D2E'/%3E%3Cpath d='M8 13h16l-2 12H10z' fill='%23F2A61B'/%3E%3Cpath d='M12 13c0-5 8-5 8 0' stroke='%23FFC94A' stroke-width='2.4' fill='none'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Unbounded:wght@500;700;900&display=swap&subset=cyrillic" rel="stylesheet">
@@ -251,18 +251,18 @@ footer{position:relative;z-index:2;text-align:center;font-size:11px;color:var(--
     Shopper <small>AmwayShop</small>
   </div>
   <div class="hdr-right">
-    <button class="chip" id="queueChip" data-act="queue-flush" hidden>? Очередь: <b id="queueN">0</b></button>
-    <div class="chip" id="connChip"><span class="dot" id="connDot"></span><span id="connText">Проверка…</span></div>
+    <button class="chip" id="queueChip" data-act="queue-flush" hidden>&#8987; РћС‡РµСЂРµРґСЊ: <b id="queueN">0</b></button>
+    <div class="chip" id="connChip"><span class="dot" id="connDot"></span><span id="connText">РџСЂРѕРІРµСЂРєР°вЂ¦</span></div>
     <div id="srvWrap">
-      <button class="chip" id="srvChip" data-act="server-toggle">?? <span id="srvLabel">127.0.0.1:3000</span></button>
+      <button class="chip" id="srvChip" data-act="server-toggle">рџЊђ <span id="srvLabel">127.0.0.1:3000</span></button>
       <div id="srvPop" hidden>
-        <h4>Адрес сервера Shopper</h4>
+        <h4>РђРґСЂРµСЃ СЃРµСЂРІРµСЂР° Shopper</h4>
         <input id="srvInput" spellcheck="false" placeholder="127.0.0.1:3000">
         <div class="srv-btns">
-          <button class="btn btn-amber" data-act="server-apply" style="flex:1">Подключить</button>
-          <button class="btn btn-ghost" data-act="server-reset">Сброс</button>
+          <button class="btn btn-amber" data-act="server-apply" style="flex:1">РџРѕРґРєР»СЋС‡РёС‚СЊ</button>
+          <button class="btn btn-ghost" data-act="server-reset">РЎР±СЂРѕСЃ</button>
         </div>
-        <p>Значение по умолчанию берётся из <b>shopper.ini</b> (IP=127.0.0.1, Port=3000). При открытии через http://адрес:3000/ используется текущий адрес автоматически.</p>
+        <p>Р—РЅР°С‡РµРЅРёРµ РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ Р±РµСЂС‘С‚СЃСЏ РёР· <b>shopper.ini</b> (IP=127.0.0.1, Port=3000). РџСЂРё РѕС‚РєСЂС‹С‚РёРё С‡РµСЂРµР· http://Р°РґСЂРµСЃ:3000/ РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ С‚РµРєСѓС‰РёР№ Р°РґСЂРµСЃ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё.</p>
       </div>
     </div>
     <button class="chip" id="cartBtn" data-act="cart-open">?? <b id="cartBtnN">0</b></button>
@@ -274,13 +274,13 @@ footer{position:relative;z-index:2;text-align:center;font-size:11px;color:var(--
     <div class="toolbar">
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
-        <input id="q" placeholder="Поиск по каталогу…  ( / )" autocomplete="off">
+        <input id="q" placeholder="РџРѕРёСЃРє РїРѕ РєР°С‚Р°Р»РѕРіСѓвЂ¦  ( / )" autocomplete="off">
       </div>
       <select id="sort">
-        <option value="pop">По умолчанию</option>
-        <option value="name">По названию А–Я</option>
-        <option value="priceAsc">Цена ^</option>
-        <option value="priceDesc">Цена v</option>
+        <option value="pop">РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ</option>
+        <option value="name">РџРѕ РЅР°Р·РІР°РЅРёСЋ РђвЂ“РЇ</option>
+        <option value="priceAsc">Р¦РµРЅР° ^</option>
+        <option value="priceDesc">Р¦РµРЅР° v</option>
       </select>
       <div class="cats" id="cats"></div>
     </div>
@@ -288,22 +288,22 @@ footer{position:relative;z-index:2;text-align:center;font-size:11px;color:var(--
     <div id="grid"></div>
     <div id="empty">
       <svg viewBox="0 0 96 96" fill="none"><path d="M20 38h56l-7 42H27z" stroke="#0F3D2E" stroke-width="4"/><path d="M34 38c0-17 28-17 28 0" stroke="#F2A61B" stroke-width="5"/><circle cx="66" cy="66" r="14" fill="#F4EFE4" stroke="#D9455F" stroke-width="4"/><path d="M76 76l9 9" stroke="#D9455F" stroke-width="5" stroke-linecap="round"/></svg>
-      <h3>Ничего не найдено</h3>
-      <p>Попробуйте изменить запрос или категорию</p>
-      <p style="margin-top:14px"><button class="btn btn-ghost" data-act="reset-filters">Сбросить фильтры</button></p>
+      <h3>РќРёС‡РµРіРѕ РЅРµ РЅР°Р№РґРµРЅРѕ</h3>
+      <p>РџРѕРїСЂРѕР±СѓР№С‚Рµ РёР·РјРµРЅРёС‚СЊ Р·Р°РїСЂРѕСЃ РёР»Рё РєР°С‚РµРіРѕСЂРёСЋ</p>
+      <p style="margin-top:14px"><button class="btn btn-ghost" data-act="reset-filters">РЎР±СЂРѕСЃРёС‚СЊ С„РёР»СЊС‚СЂС‹</button></p>
     </div>
   </section>
 
   <aside id="cart">
     <div class="cart-head">
-      <h2>Корзина</h2>
-      <span id="syncChip" class="local">? Локально</span>
-      <button id="cartClose" data-act="cart-close" aria-label="Закрыть">?</button>
+      <h2>РљРѕСЂР·РёРЅР°</h2>
+      <span id="syncChip" class="local">&#128205; Р›РѕРєР°Р»СЊРЅРѕ</span>
+      <button id="cartClose" data-act="cart-close" aria-label="Р—Р°РєСЂС‹С‚СЊ">?</button>
     </div>
     <div class="cart-scroll" id="cartScroll">
       <div id="cartEmpty">
         <svg viewBox="0 0 64 64" fill="none"><path d="M13 25h38l-5 28H18z" stroke="#BFE3C9" stroke-width="3"/><path d="M23 25c0-11 18-11 18 0" stroke="#F2A61B" stroke-width="3.4"/><path d="M25 36v9M32 36v9M39 36v9" stroke="#BFE3C9" stroke-width="2.4" stroke-linecap="round"/></svg>
-        <p>Корзина пуста.<br>Добавьте товары из каталога —<br>корзина сохранится на сервере Shopper.</p>
+        <p>РљРѕСЂР·РёРЅР° РїСѓСЃС‚Р°.<br>Р”РѕР±Р°РІСЊС‚Рµ С‚РѕРІР°СЂС‹ РёР· РєР°С‚Р°Р»РѕРіР° вЂ”<br>РєРѕСЂР·РёРЅР° СЃРѕС…СЂР°РЅРёС‚СЃСЏ РЅР° СЃРµСЂРІРµСЂРµ Shopper.</p>
       </div>
       <div id="cartList"></div>
       <div id="success">
@@ -311,21 +311,21 @@ footer{position:relative;z-index:2;text-align:center;font-size:11px;color:var(--
           <circle class="ring" cx="48" cy="48" r="40" stroke="#5AD48F" stroke-width="5"/>
           <path class="tick" d="M31 49l12 12 22-26" stroke="#5AD48F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <h3 id="sucTitle">Заказ принят!</h3>
+        <h3 id="sucTitle">Р—Р°РєР°Р· РїСЂРёРЅСЏС‚!</h3>
         <div class="ono" id="sucNo"></div>
         <p id="sucText"></p>
-        <button class="btn btn-amber" data-act="new-order" style="width:100%">Новый заказ</button>
+        <button class="btn btn-amber" data-act="new-order" style="width:100%">РќРѕРІС‹Р№ Р·Р°РєР°Р·</button>
       </div>
     </div>
     <div class="cart-foot" id="cartFoot">
-      <div class="sum"><span id="sumCount">0 товаров</span><b id="sumTotal">0 ?</b></div>
+      <div class="sum"><span id="sumCount">0 С‚РѕРІР°СЂРѕРІ</span><b id="sumTotal">0 ?</b></div>
       <div class="fields">
-        <input id="cname" placeholder="Ваше имя *" maxlength="60" autocomplete="name">
-        <input id="cphone" placeholder="Телефон" maxlength="30" autocomplete="tel">
-        <textarea id="ccomment" rows="2" placeholder="Комментарий к заказу" maxlength="400"></textarea>
+        <input id="cname" placeholder="Р’Р°С€Рµ РёРјСЏ *" maxlength="60" autocomplete="name">
+        <input id="cphone" placeholder="РўРµР»РµС„РѕРЅ" maxlength="30" autocomplete="tel">
+        <textarea id="ccomment" rows="2" placeholder="РљРѕРјРјРµРЅС‚Р°СЂРёР№ Рє Р·Р°РєР°Р·Сѓ" maxlength="400"></textarea>
       </div>
-      <button id="submitBtn" data-act="submit">Отправить заказ</button>
-      <button id="clearBtn" data-act="clear-cart">Очистить корзину</button>
+      <button id="submitBtn" data-act="submit">РћС‚РїСЂР°РІРёС‚СЊ Р·Р°РєР°Р·</button>
+      <button id="clearBtn" data-act="clear-cart">РћС‡РёСЃС‚РёС‚СЊ РєРѕСЂР·РёРЅСѓ</button>
     </div>
   </aside>
 </div>
@@ -333,14 +333,14 @@ footer{position:relative;z-index:2;text-align:center;font-size:11px;color:var(--
 <div id="bar">
   <span>?? <b id="barN">0</b></span>
   <span class="bsum" id="barSum">0 ?</span>
-  <button class="bgo" data-act="cart-open">Корзина</button>
+  <button class="bgo" data-act="cart-open">РљРѕСЂР·РёРЅР°</button>
 </div>
 
 <div id="sheetScrim" data-act="cart-close"></div>
 <div id="scrim" data-act="drawer-close"></div>
 <div id="drawer">
   <div class="dimg">
-    <button id="drawerClose" data-act="drawer-close" aria-label="Закрыть">?</button>
+    <button id="drawerClose" data-act="drawer-close" aria-label="Р—Р°РєСЂС‹С‚СЊ">?</button>
     <img id="dImg" alt="">
   </div>
   <div class="dbody">
@@ -348,7 +348,7 @@ footer{position:relative;z-index:2;text-align:center;font-size:11px;color:var(--
     <h2 id="dName"></h2>
     <span class="unit" id="dUnit"></span>
     <p class="desc" id="dDesc"></p>
-    <div class="comment" id="dComment" hidden><b>Комментарий</b><span id="dCommentText"></span></div>
+    <div class="comment" id="dComment" hidden><b>РљРѕРјРјРµРЅС‚Р°СЂРёР№</b><span id="dCommentText"></span></div>
   </div>
   <div class="dfoot">
     <span class="price" id="dPrice"></span>
@@ -357,7 +357,7 @@ footer{position:relative;z-index:2;text-align:center;font-size:11px;color:var(--
 </div>
 
 <div id="toasts"></div>
-<footer>Shopper · прайс из prices/goods.csv · корзина синхронизируется с сервером · заказ появляется в приложении Shopper</footer>
+<footer>Shopper В· РїСЂР°Р№СЃ РёР· prices/goods.csv В· РєРѕСЂР·РёРЅР° СЃРёРЅС…СЂРѕРЅРёР·РёСЂСѓРµС‚СЃСЏ СЃ СЃРµСЂРІРµСЂРѕРј В· Р·Р°РєР°Р· РїРѕСЏРІР»СЏРµС‚СЃСЏ РІ РїСЂРёР»РѕР¶РµРЅРёРё Shopper</footer>
 
 <script>
 (function(){
@@ -365,7 +365,7 @@ footer{position:relative;z-index:2;text-align:center;font-size:11px;color:var(--
 /* ================= utils ================= */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money=n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0}).format(n)+' ?';
+const money=n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0}).format(n)+' в‚Ѕ';
 const hash=s=>{let h=7;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h};
 const debounce=(fn,ms)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms)}};
 const store={
@@ -377,24 +377,24 @@ const nowIso=()=>new Date().toISOString();
 
 /* ================= demo price (offline fallback) ================= */
 const DEMO_CSV=`id;name;category;price;unit;image;desc
-ntr-daily;Nutrilite Daily;Витамины;1890;120 таблеток;ntr-daily.jpg;Мультивитаминный комплекс из концентратов растений на каждый день.
-ntr-omega;Nutrilite Омега-3;Витамины;2450;90 капсул;ntr-omega.jpg;Рыбий жир высокой очистки для сердца и сосудов.
-ntr-c;Nutrilite Витамин C плюс;Витамины;1620;200 таблеток;ntr-c.jpg;Витамин C с биофлавоноидами ацеролы для иммунитета.
-ntr-calmag;Nutrilite Кальций-Магний;Витамины;1450;240 таблеток;ntr-calmag.jpg;Кальций и магний для костей и нервной системы.
-art-cream;Artistry Hydra-V Крем;Красота;3290;50 мл;art-cream.jpg;Увлажняющий гель-крем с гиалуроновой кислотой.
-art-serum;Artistry Vitamin C+HA;Красота;4990;30 мл;art-serum.jpg;Сыворотка с витамином C для сияния кожи.
-gls-paste;Glister Зубная паста;Уход;690;200 г;gls-paste.jpg;Многоцелевая зубная паста с реминерализующим комплексом.
-loc-multi;L.O.C. Универсальное средство;Дом;890;1 л;loc-multi.jpg;Биоразлагаемый концентрат для любых поверхностей.
-sa8;SA8 Жидкий порошок;Дом;1490;1 л;sa8.jpg;Концентрат для стирки, эффективен даже в холодной воде.
-dish-drops;Dish Drops Концентрат;Дом;760;500 мл;dish-drops.jpg;Средство для мытья посуды, экономичный расход.
-xs-energy;XS Energy Drink;Питание;290;250 мл;xs-energy.jpg;Энергетический напиток без сахара, витамины группы B.
-ntr-protein;Nutrilite Протеин;Питание;3190;450 г;ntr-protein.jpg;Растительный белок для мышц и восстановления.`;
+ntr-daily;Nutrilite Daily;Р’РёС‚Р°РјРёРЅС‹;1890;120 С‚Р°Р±Р»РµС‚РѕРє;ntr-daily.jpg;РњСѓР»СЊС‚РёРІРёС‚Р°РјРёРЅРЅС‹Р№ РєРѕРјРїР»РµРєСЃ РёР· РєРѕРЅС†РµРЅС‚СЂР°С‚РѕРІ СЂР°СЃС‚РµРЅРёР№ РЅР° РєР°Р¶РґС‹Р№ РґРµРЅСЊ.
+ntr-omega;Nutrilite РћРјРµРіР°-3;Р’РёС‚Р°РјРёРЅС‹;2450;90 РєР°РїСЃСѓР»;ntr-omega.jpg;Р С‹Р±РёР№ Р¶РёСЂ РІС‹СЃРѕРєРѕР№ РѕС‡РёСЃС‚РєРё РґР»СЏ СЃРµСЂРґС†Р° Рё СЃРѕСЃСѓРґРѕРІ.
+ntr-c;Nutrilite Р’РёС‚Р°РјРёРЅ C РїР»СЋСЃ;Р’РёС‚Р°РјРёРЅС‹;1620;200 С‚Р°Р±Р»РµС‚РѕРє;ntr-c.jpg;Р’РёС‚Р°РјРёРЅ C СЃ Р±РёРѕС„Р»Р°РІРѕРЅРѕРёРґР°РјРё Р°С†РµСЂРѕР»С‹ РґР»СЏ РёРјРјСѓРЅРёС‚РµС‚Р°.
+ntr-calmag;Nutrilite РљР°Р»СЊС†РёР№-РњР°РіРЅРёР№;Р’РёС‚Р°РјРёРЅС‹;1450;240 С‚Р°Р±Р»РµС‚РѕРє;ntr-calmag.jpg;РљР°Р»СЊС†РёР№ Рё РјР°РіРЅРёР№ РґР»СЏ РєРѕСЃС‚РµР№ Рё РЅРµСЂРІРЅРѕР№ СЃРёСЃС‚РµРјС‹.
+art-cream;Artistry Hydra-V РљСЂРµРј;РљСЂР°СЃРѕС‚Р°;3290;50 РјР»;art-cream.jpg;РЈРІР»Р°Р¶РЅСЏСЋС‰РёР№ РіРµР»СЊ-РєСЂРµРј СЃ РіРёР°Р»СѓСЂРѕРЅРѕРІРѕР№ РєРёСЃР»РѕС‚РѕР№.
+art-serum;Artistry Vitamin C+HA;РљСЂР°СЃРѕС‚Р°;4990;30 РјР»;art-serum.jpg;РЎС‹РІРѕСЂРѕС‚РєР° СЃ РІРёС‚Р°РјРёРЅРѕРј C РґР»СЏ СЃРёСЏРЅРёСЏ РєРѕР¶Рё.
+gls-paste;Glister Р—СѓР±РЅР°СЏ РїР°СЃС‚Р°;РЈС…РѕРґ;690;200 Рі;gls-paste.jpg;РњРЅРѕРіРѕС†РµР»РµРІР°СЏ Р·СѓР±РЅР°СЏ РїР°СЃС‚Р° СЃ СЂРµРјРёРЅРµСЂР°Р»РёР·СѓСЋС‰РёРј РєРѕРјРїР»РµРєСЃРѕРј.
+0001;L.O.C. РЈРЅРёРІРµСЂСЃР°Р»СЊРЅРѕРµ СЃСЂРµРґСЃС‚РІРѕ;Р”РѕРј;890;1 Р»;0001.jpg;Р‘РёРѕСЂР°Р·Р»Р°РіР°РµРјС‹Р№ РєРѕРЅС†РµРЅС‚СЂР°С‚ РґР»СЏ Р»СЋР±С‹С… РїРѕРІРµСЂС…РЅРѕСЃС‚РµР№.
+sa8;SA8 Р–РёРґРєРёР№ РїРѕСЂРѕС€РѕРє;Р”РѕРј;1490;1 Р»;sa8.jpg;РљРѕРЅС†РµРЅС‚СЂР°С‚ РґР»СЏ СЃС‚РёСЂРєРё, СЌС„С„РµРєС‚РёРІРµРЅ РґР°Р¶Рµ РІ С…РѕР»РѕРґРЅРѕР№ РІРѕРґРµ.
+dish-drops;Dish Drops РљРѕРЅС†РµРЅС‚СЂР°С‚;Р”РѕРј;760;500 РјР»;dish-drops.jpg;РЎСЂРµРґСЃС‚РІРѕ РґР»СЏ РјС‹С‚СЊСЏ РїРѕСЃСѓРґС‹, СЌРєРѕРЅРѕРјРёС‡РЅС‹Р№ СЂР°СЃС…РѕРґ.
+xs-energy;XS Energy Drink;РџРёС‚Р°РЅРёРµ;290;250 РјР»;xs-energy.jpg;Р­РЅРµСЂРіРµС‚РёС‡РµСЃРєРёР№ РЅР°РїРёС‚РѕРє Р±РµР· СЃР°С…Р°СЂР°, РІРёС‚Р°РјРёРЅС‹ РіСЂСѓРїРїС‹ B.
+ntr-protein;Nutrilite РџСЂРѕС‚РµРёРЅ;РџРёС‚Р°РЅРёРµ;3190;450 Рі;ntr-protein.jpg;Р Р°СЃС‚РёС‚РµР»СЊРЅС‹Р№ Р±РµР»РѕРє РґР»СЏ РјС‹С€С† Рё РІРѕСЃСЃС‚Р°РЅРѕРІР»РµРЅРёСЏ.`;
 
 /* ================= product art (SVG fallback) ================= */
 const HUES=[['#2E8B62','#BFE3C9'],['#F2A61B','#FFE3A6'],['#1FA98C','#C4EFE4'],['#D9455F','#F8D3DA'],['#2F7FD1','#D9E8F8'],['#7A4FB5','#E6DBF5']];
 function art(p){
   const [c,cl]=HUES[hash(p.id)%HUES.length];
-  const shape={'Витамины':'bottle','Питание':'can','Красота':'jar','Уход':'tube','Дом':'box'}[p.category]||'bottle';
+  const shape={'Р’РёС‚Р°РјРёРЅС‹':'bottle','РџРёС‚Р°РЅРёРµ':'can','РљСЂР°СЃРѕС‚Р°':'jar','РЈС…РѕРґ':'tube','Р”РѕРј':'box'}[p.category]||'bottle';
   const words=(p.name||'?').split(' ').slice(0,2).join(' ');
   let body='';
   if(shape==='bottle')body=`<rect x="168" y="70" width="64" height="26" rx="6" fill="${c}"/><rect x="150" y="92" width="100" height="150" rx="18" fill="url(#g)"/><rect x="158" y="130" width="84" height="66" rx="8" fill="#FFFDF7" opacity=".92"/>`;
@@ -402,7 +402,7 @@ function art(p){
   else if(shape==='tube')body=`<rect x="176" y="62" width="48" height="22" rx="5" fill="${c}"/><path d="M164 84h72l14 140a16 16 0 0 1-16 16h-68a16 16 0 0 1-16-16z" fill="url(#g)"/><rect x="166" y="130" width="68" height="62" rx="8" fill="#FFFDF7" opacity=".92"/>`;
   else if(shape==='can')body=`<ellipse cx="200" cy="86" rx="58" ry="14" fill="${c}"/><rect x="142" y="86" width="116" height="140" fill="url(#g)"/><ellipse cx="200" cy="226" rx="58" ry="14" fill="${c}" opacity=".85"/><rect x="152" y="120" width="96" height="64" rx="8" fill="#FFFDF7" opacity=".92"/>`;
   else body=`<rect x="138" y="82" width="124" height="152" rx="10" fill="url(#g)"/><rect x="138" y="82" width="124" height="30" rx="10" fill="${c}"/><rect x="152" y="132" width="96" height="66" rx="8" fill="#FFFDF7" opacity=".92"/>`;
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${cl}"/><stop offset="1" stop-color="${c}"/></linearGradient><radialGradient id="bg" cx=".5" cy=".35" r="1"><stop offset="0" stop-color="#FFFDF7"/><stop offset="1" stop-color="#EFE8D8"/></radialGradient></defs><rect width="400" height="300" fill="url(#bg)"/><circle cx="330" cy="52" r="60" fill="${cl}" opacity=".4"/><circle cx="60" cy="250" r="46" fill="${cl}" opacity=".35"/><ellipse cx="200" cy="248" rx="86" ry="12" fill="#101B14" opacity=".12"/>${body}<text x="200" y="160" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#101B14">${esc(words)}</text><text x="200" y="180" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" fill="#5C6B60">${esc(p.category||'')}</text><text x="200" y="284" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" letter-spacing="3" fill="#8A8474">SHOPPER · AMWAY</text></svg>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${cl}"/><stop offset="1" stop-color="${c}"/></linearGradient><radialGradient id="bg" cx=".5" cy=".35" r="1"><stop offset="0" stop-color="#FFFDF7"/><stop offset="1" stop-color="#EFE8D8"/></radialGradient></defs><rect width="400" height="300" fill="url(#bg)"/><circle cx="330" cy="52" r="60" fill="${cl}" opacity=".4"/><circle cx="60" cy="250" r="46" fill="${cl}" opacity=".35"/><ellipse cx="200" cy="248" rx="86" ry="12" fill="#101B14" opacity=".12"/>${body}<text x="200" y="160" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#101B14">${esc(words)}</text><text x="200" y="180" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" fill="#5C6B60">${esc(p.category||'')}</text><text x="200" y="284" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" letter-spacing="3" fill="#8A8474">SHOPPER В· AMWAY</text></svg>`;
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
 
@@ -423,7 +423,7 @@ function parseCSV(text){
   const head=(rows.shift()||[]).map(h=>h.trim().toLowerCase());
   return rows.filter(r=>r.length>1).map(r=>{const o={};head.forEach((h,i)=>o[h]=(r[i]||'').trim());return o});
 }
-const toProducts=rows=>rows.map(r=>({id:r.id,name:r.name,category:r.category||'Прочее',price:Math.round(+r.price)||0,unit:r.unit||'',image:r.image||'',desc:r.desc||''})).filter(p=>p.id&&p.name);
+const toProducts=rows=>rows.map(r=>({id:r.id,name:r.name,category:r.category||'РџСЂРѕС‡РµРµ',price:Math.round(+r.price)||0,unit:r.unit||'',image:r.image||'',desc:r.desc||''})).filter(p=>p.id&&p.name);
 
 /* ================= state ================= */
 function resolveBase(){
@@ -434,7 +434,7 @@ function resolveBase(){
 }
 const S={
   base:resolveBase(), online:null, products:[], src:'demo', priceTs:0, etag:store.get('etag',''),
-  cat:'Все', q:'', sort:'pop',
+  cat:'Р’СЃРµ', q:'', sort:'pop',
   cart:store.get('cart',[]), customer:store.get('customer',{name:'',phone:'',comment:''}),
   user:store.get('user',''), dirty:false, sync:'local',
   outbox:store.get('outbox',[]), submitting:false, lastOrder:null, drawer:null, undo:null
@@ -468,10 +468,10 @@ async function checkConnection(){
   try{const r=await api('/api/ping',{},4000);ok=r.ok}catch(e){}
   const was=S.online;S.online=ok;renderConn();
   if(ok&&was!==true){
-    if(was===false)toast('Сервер Shopper подключён');
+    if(was===false)toast('РЎРµСЂРІРµСЂ Shopper РїРѕРґРєР»СЋС‡С‘РЅ');
     fetchPrices();flushOutbox();adoptCart();if(S.dirty)syncCart();
   }
-  if(!ok&&was===true)toast('Сервер недоступен — работаем офлайн','warn');
+  if(!ok&&was===true)toast('РЎРµСЂРІРµСЂ РЅРµРґРѕСЃС‚СѓРїРµРЅ вЂ” СЂР°Р±РѕС‚Р°РµРј РѕС„Р»Р°Р№РЅ','warn');
 }
 async function adoptCart(){
   if(S.cart.length)return;
@@ -482,7 +482,7 @@ async function adoptCart(){
     if(Array.isArray(c.items)&&c.items.length){
       S.cart=c.items.map(i=>({id:i.id,name:i.name,price:+i.price||0,qty:Math.max(1,+i.qty||1),image:i.image||''}));
       if(c.customer){S.customer=Object.assign(S.customer,c.customer);fillCustomer();store.set('customer',S.customer)}
-      saveCart();renderCart();renderAllCtls();toast('Корзина восстановлена с сервера');
+      saveCart();renderCart();renderAllCtls();toast('РљРѕСЂР·РёРЅР° РІРѕСЃСЃС‚Р°РЅРѕРІР»РµРЅР° СЃ СЃРµСЂРІРµСЂР°');
     }
   }catch(e){}
 }
@@ -497,7 +497,7 @@ async function syncCart(){
 }
 const syncSoon=debounce(syncCart,700);
 function payload(status){
-  return {user:S.user,title:S.customer.name||('Гость '+S.user.slice(2)),status,updated:nowIso(),
+  return {user:S.user,title:S.customer.name||('Р“РѕСЃС‚СЊ '+S.user.slice(2)),status,updated:nowIso(),
     customer:S.customer,items:S.cart.map(i=>({id:i.id,name:i.name,price:i.price,qty:i.qty,image:i.image})),
     total:cartTotal()};
 }
@@ -508,7 +508,7 @@ async function flushOutbox(){
       const r=await api('/api/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(S.outbox[0])});
       if(!r.ok)throw 0;
       const j=await r.json();S.outbox.shift();store.set('outbox',S.outbox);renderQueue();
-      toast('Заказ из очереди отправлен: №'+j.orderNo);
+      toast('Р—Р°РєР°Р· РёР· РѕС‡РµСЂРµРґРё РѕС‚РїСЂР°РІР»РµРЅ: в„–'+j.orderNo);
     }catch(e){break}
   }
 }
@@ -516,7 +516,7 @@ async function flushOutbox(){
 /* ================= catalog render ================= */
 function filtered(){
   let ps=S.products.slice();
-  if(S.cat!=='Все')ps=ps.filter(p=>p.category===S.cat);
+  if(S.cat!=='Р’СЃРµ')ps=ps.filter(p=>p.category===S.cat);
   if(S.q){const q=S.q.toLowerCase();ps=ps.filter(p=>(p.name+' '+p.desc+' '+p.category).toLowerCase().includes(q))}
   if(S.sort==='name')ps.sort((a,b)=>a.name.localeCompare(b.name,'ru'));
   if(S.sort==='priceAsc')ps.sort((a,b)=>a.price-b.price);
@@ -526,8 +526,8 @@ function filtered(){
 function inCart(id){return S.cart.find(i=>i.id===id)}
 function ctlHtml(p){
   const e=inCart(p.id);
-  if(!e)return `<button class="add" data-act="add" data-id="${esc(p.id)}">В корзину</button>`;
-  return `<div class="step"><button data-act="dec" data-id="${esc(p.id)}" aria-label="Меньше">?</button><span class="q pop">${e.qty}</span><button data-act="inc" data-id="${esc(p.id)}" aria-label="Больше">+</button></div>`;
+  if(!e)return `<button class="add" data-act="add" data-id="${esc(p.id)}">Р’ РєРѕСЂР·РёРЅСѓ</button>`;
+  return `<div class="step"><button data-act="dec" data-id="${esc(p.id)}" aria-label="РњРµРЅСЊС€Рµ">?</button><span class="q pop">${e.qty}</span><button data-act="inc" data-id="${esc(p.id)}" aria-label="Р‘РѕР»СЊС€Рµ">+</button></div>`;
 }
 function imgSrc(p){return S.online&&p.image?S.base+'/images/'+encodeURIComponent(p.image):art(p)}
 function renderCatalog(animate){
@@ -550,15 +550,15 @@ function renderCtls(id){
 function renderAllCtls(){S.products.forEach(p=>renderCtls(p.id))}
 function renderCats(){
   const counts={};S.products.forEach(p=>counts[p.category]=(counts[p.category]||0)+1);
-  const cats=['Все'].concat(Object.keys(counts).sort((a,b)=>a.localeCompare(b,'ru')));
-  if(!cats.includes(S.cat))S.cat='Все';
-  $('cats').innerHTML=cats.map(c=>`<button class="cat${c===S.cat?' on':''}" data-act="chip" data-cat="${esc(c)}">${esc(c)}<b>${c==='Все'?S.products.length:counts[c]}</b></button>`).join('');
+  const cats=['Р’СЃРµ'].concat(Object.keys(counts).sort((a,b)=>a.localeCompare(b,'ru')));
+  if(!cats.includes(S.cat))S.cat='Р’СЃРµ';
+  $('cats').innerHTML=cats.map(c=>`<button class="cat${c===S.cat?' on':''}" data-act="chip" data-cat="${esc(c)}">${esc(c)}<b>${c==='Р’СЃРµ'?S.products.length:counts[c]}</b></button>`).join('');
 }
 function renderMeta(){
-  const srcName={server:['сервер',''],cache:['кэш','cache'],demo:['демо-прайс','demo']}[S.src];
-  const t=S.priceTs?new Date(S.priceTs).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—';
-  $('meta').innerHTML=`Прайс: <b>goods.csv</b> · источник: <span class="src ${srcName[1]}">${srcName[0]}</span> · ${S.products.length} позиций · обновлён ${t}`+
-    (S.src==='demo'?` · <span style="color:var(--danger);font-weight:700">заказ уйдёт в очередь и отправится при подключении</span>`:'');
+  const srcName={server:['СЃРµСЂРІРµСЂ',''],cache:['РєСЌС€','cache'],demo:['РґРµРјРѕ-РїСЂР°Р№СЃ','demo']}[S.src];
+  const t=S.priceTs?new Date(S.priceTs).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'вЂ”';
+  $('meta').innerHTML=`РџСЂР°Р№СЃ: <b>goods.csv</b> В· РёСЃС‚РѕС‡РЅРёРє: <span class="src ${srcName[1]}">${srcName[0]}</span> В· ${S.products.length} РїРѕР·РёС†РёР№ В· РѕР±РЅРѕРІР»С‘РЅ ${t}`+
+    (S.src==='demo'?` В· <span style="color:var(--danger);font-weight:700">Р·Р°РєР°Р· СѓР№РґС‘С‚ РІ РѕС‡РµСЂРµРґСЊ Рё РѕС‚РїСЂР°РІРёС‚СЃСЏ РїСЂРё РїРѕРґРєР»СЋС‡РµРЅРёРё</span>`:'');
 }
 
 /* ================= cart ================= */
@@ -585,13 +585,13 @@ function removeItem(id){
   S.undo={entry:S.cart[idx],index:idx};
   const name=S.cart[idx].name;
   S.cart.splice(idx,1);mutate();renderCtls(id);bumpBadges();
-  toast('Удалено: '+name,'warn',{label:'Вернуть',act:'undo'});
+  toast('РЈРґР°Р»РµРЅРѕ: '+name,'warn',{label:'Р’РµСЂРЅСѓС‚СЊ',act:'undo'});
 }
 function clearCart(){
   if(!S.cart.length)return;
   S.undo={all:S.cart.slice()};
   S.cart=[];mutate();renderAllCtls();bumpBadges();
-  toast('Корзина очищена','warn',{label:'Вернуть',act:'undo'});
+  toast('РљРѕСЂР·РёРЅР° РѕС‡РёС‰РµРЅР°','warn',{label:'Р’РµСЂРЅСѓС‚СЊ',act:'undo'});
 }
 function doUndo(){
   if(!S.undo)return;
@@ -607,7 +607,7 @@ function renderCart(){
     return `<div class="citem"><img data-pid="${esc(i.id)}" src="${esc(S.online&&i.image?S.base+'/images/'+encodeURIComponent(i.image):art(p))}" alt="">
       <div class="ci"><b>${esc(i.name)}</b><span>${money(i.price*i.qty)}</span></div>
       <div class="cstep"><button data-act="dec" data-id="${esc(i.id)}">?</button><span class="q">${i.qty}</span><button data-act="inc" data-id="${esc(i.id)}">+</button></div>
-      <button class="crm" data-act="rm" data-id="${esc(i.id)}" aria-label="Удалить">?</button></div>`;
+      <button class="crm" data-act="rm" data-id="${esc(i.id)}" aria-label="РЈРґР°Р»РёС‚СЊ">?</button></div>`;
   }).join('');
   $('cartFoot').style.display=S.lastOrder?'none':(has?'block':'none');
   $('sumCount').textContent=cartCount()+' '+plural(cartCount());
@@ -615,7 +615,7 @@ function renderCart(){
   $('submitBtn').disabled=!has||S.submitting;
   renderSuccess();bumpBadges();
 }
-function plural(n){const a=n%10,b=n%100;if(a===1&&b!==11)return 'товар';if(a>=2&&a<=4&&(b<12||b>14))return 'товара';return 'товаров'}
+function plural(n){const a=n%10,b=n%100;if(a===1&&b!==11)return 'С‚РѕРІР°СЂ';if(a>=2&&a<=4&&(b<12||b>14))return 'С‚РѕРІР°СЂР°';return 'С‚РѕРІР°СЂРѕРІ'}
 function bumpBadges(){
   const n=cartCount();
   [['cartBtnN',n],['barN',n]].forEach(([id,v])=>{const el=$(id);el.textContent=v;el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump')});
@@ -624,17 +624,17 @@ function bumpBadges(){
 function setSync(s){
   S.sync=s;const el=$('syncChip');
   el.className=s;
-  el.textContent={saved:'? На сервере',saving:'… Отправка',local:'? Локально'}[s];
+  el.textContent={saved:'вњ… РќР° СЃРµСЂРІРµСЂРµ',saving:'вЂ¦ РћС‚РїСЂР°РІРєР°',local:'рџ”’ Р›РѕРєР°Р»СЊРЅРѕ'}[s];
 }
 function renderSuccess(){
   const o=S.lastOrder;const box=$('success');
   if(!o){box.style.display='none';return}
   box.style.display='block';box.classList.toggle('queued',!o.sent);
-  $('sucTitle').textContent=o.sent?'Заказ принят!':'Заказ в очереди';
-  $('sucNo').textContent=o.sent?'№ '+o.no:o.count+' '+plural(o.count)+' · '+money(o.total);
+  $('sucTitle').textContent=o.sent?'Р—Р°РєР°Р· РїСЂРёРЅСЏС‚!':'Р—Р°РєР°Р· РІ РѕС‡РµСЂРµРґРё';
+  $('sucNo').textContent=o.sent?'в„– '+o.no:o.count+' '+plural(o.count)+' В· '+money(o.total);
   $('sucText').textContent=o.sent
-    ?'Shopper получил ваш заказ — он уже виден в приложении на компьютере магазина.'
-    :'Сервер сейчас недоступен. Заказ сохранён и будет отправлен автоматически при подключении.';
+    ?'Shopper РїРѕР»СѓС‡РёР» РІР°С€ Р·Р°РєР°Р· вЂ” РѕРЅ СѓР¶Рµ РІРёРґРµРЅ РІ РїСЂРёР»РѕР¶РµРЅРёРё РЅР° РєРѕРјРїСЊСЋС‚РµСЂРµ РјР°РіР°Р·РёРЅР°.'
+    :'вљ  РЎРµСЂРІРµСЂ СЃРµР№С‡Р°СЃ РЅРµРґРѕСЃС‚СѓРїРµРЅ. Р—Р°РєР°Р· СЃРѕС…СЂР°РЅС‘РЅ Рё Р±СѓРґРµС‚ РѕС‚РїСЂР°РІР»РµРЅ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё РїСЂРё РїРѕРґРєР»СЋС‡РµРЅРёРё.';
 }
 function fillCustomer(){
   $('cname').value=S.customer.name||'';$('cphone').value=S.customer.phone||'';$('ccomment').value=S.customer.comment||'';
@@ -644,10 +644,10 @@ function fillCustomer(){
 async function submitOrder(){
   if(S.submitting||!S.cart.length)return;
   const name=$('cname').value.trim();
-  if(!name){const el=$('cname');el.classList.add('err');el.focus();setTimeout(()=>el.classList.remove('err'),600);toast('Укажите имя — оно появится у Shopper','err');return}
+  if(!name){const el=$('cname');el.classList.add('err');el.focus();setTimeout(()=>el.classList.remove('err'),600);toast('РЈРєР°Р¶РёС‚Рµ РёРјСЏ вЂ” РѕРЅРѕ РїРѕСЏРІРёС‚СЃСЏ Сѓ Shopper','err');return}
   S.customer={name,phone:$('cphone').value.trim(),comment:$('ccomment').value.trim()};
   store.set('customer',S.customer);
-  S.submitting=true;$('submitBtn').disabled=true;$('submitBtn').textContent='Отправка…';
+  S.submitting=true;$('submitBtn').disabled=true;$('submitBtn').textContent='РћС‚РїСЂР°РІРєР°вЂ¦';
   const p=payload('draft');
   try{
     if(!S.online)throw 0;
@@ -660,7 +660,7 @@ async function submitOrder(){
     S.lastOrder={no:null,sent:false,count:cartCount(),total:cartTotal()};
   }
   S.cart=[];S.dirty=false;saveCart();setSync(S.online?'saved':'local');
-  S.submitting=false;$('submitBtn').textContent='Отправить заказ';
+  S.submitting=false;$('submitBtn').textContent='РћС‚РїСЂР°РІРёС‚СЊ Р·Р°РєР°Р·';
   renderCart();renderAllCtls();
 }
 function renderQueue(){
@@ -691,15 +691,15 @@ function lock(on){document.body.style.overflow=on?'hidden':''}
 function renderConn(){
   const d=$('connDot'),t=$('connText');
   d.className='dot'+(S.online===true?' on':S.online===false?' off':'');
-  t.textContent=S.online===true?'Онлайн':S.online===false?'Офлайн':'Проверка…';
+  t.textContent=S.online===true?'РћРЅР»Р°Р№РЅ':S.online===false?'РћС„Р»Р°Р№РЅ':'РџСЂРѕРІРµСЂРєР°вЂ¦';
   $('srvLabel').textContent=S.base.replace(/^https?:\/\//,'');
 }
 function applyServer(v){
   v=v.trim().replace(/\/+$/,'');
   if(v&&!/^https?:\/\//.test(v))v='http://'+v;
-  if(!/^https?:\/\/[\w.\-]+(:\d+)?$/.test(v)){toast('Неверный адрес. Пример: 192.168.1.10:3000','err');return}
+  if(!/^https?:\/\/[\w.\-]+(:\d+)?$/.test(v)){toast('РќРµРІРµСЂРЅС‹Р№ Р°РґСЂРµСЃ. РџСЂРёРјРµСЂ: 192.168.1.10:3000','err');return}
   S.base=v;store.set('server',v);S.online=null;renderConn();
-  $('srvPop').hidden=true;toast('Подключение к '+v.replace(/^https?:\/\//,''));
+  $('srvPop').hidden=true;toast('РџРѕРґРєР»СЋС‡РµРЅРёРµ Рє '+v.replace(/^https?:\/\//,''));
   checkConnection();
 }
 
@@ -733,11 +733,11 @@ document.addEventListener('click',e=>{
     case 'cart-open':openCart();break;
     case 'cart-close':closeCart();break;
     case 'drawer-close':closeDrawer();break;
-    case 'reset-filters':S.q='';S.cat='Все';$('q').value='';renderCats();renderCatalog(true);break;
+    case 'reset-filters':S.q='';S.cat='Р’СЃРµ';$('q').value='';renderCats();renderCatalog(true);break;
     case 'server-toggle':{const p=$('srvPop');p.hidden=!p.hidden;if(!p.hidden){$('srvInput').value=S.base.replace(/^https?:\/\//,'');$('srvInput').focus()}break}
     case 'server-apply':applyServer($('srvInput').value);break;
     case 'server-reset':store.del('server');applyServer(/^https?:$/.test(location.protocol)&&location.host?location.origin:'127.0.0.1:3000');break;
-    case 'queue-flush':if(S.online){flushOutbox()}else toast('Нет связи с сервером — очередь отправится автоматически','warn');break;
+    case 'queue-flush':if(S.online){flushOutbox()}else toast('РќРµС‚ СЃРІСЏР·Рё СЃ СЃРµСЂРІРµСЂРѕРј вЂ” РѕС‡РµСЂРµРґСЊ РѕС‚РїСЂР°РІРёС‚СЃСЏ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё','warn');break;
   }
 });
 /* image fallback: server jpg missing -> generated SVG art (capture: error doesn't bubble) */

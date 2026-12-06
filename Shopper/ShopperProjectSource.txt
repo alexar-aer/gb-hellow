@@ -1,37 +1,53 @@
 //******************************************************************************
 //-------------------------- Project: ShopperProject  --------------------------
 //  Main    : ShopperProject.dpr                                               |
-//  Date    : ??, 05.12.2026 15:36:40                                          |
-//  Root    : C:\DEV\Projects\Shopper\                                         |
-//  Files   : 03                                                               |
+//  Date    : ??, 05.12.2026 21:22:49                                          |
+//  Root    : C:\DEV\Projects\gb-hellow\Shopper\                               |
+//  Files   : 06                                                               |
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 
 // ------------------------------------------------------------------------------
 // File: ShopperProject.dpr  [ASCII]  ShopperProject.dpr                       |
-// Stats: lines=14 code=0 procs=0 consts=0 types=0 globals=0 uses=8            |
+// Stats: lines=22 code=0 procs=0 consts=0 types=0 globals=0 uses=12           |
+//******************************************************************************
+//-------------------------- Project: ShopperProject  --------------------------
+//  Main    : ShopperProject.dpr                                               |
+//  Root    : C:\DEV\Projects\Shopper\                                         |
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 program ShopperProject;
 
 uses
   Forms,
-  uShopperForm in 'uShopperForm.pas' {ShopperForm};
+  uShopperForm in 'uShopperForm.pas' {ShopperForm},
+  uShopperTools in 'uShopperTools.pas',
+  uShopperJson in 'uShopperJson.pas',
+  uShopperServer in 'uShopperServer.pas';
 
 {$R *.res}
 
 begin
   Application.Initialize;
+  Application.Title := 'Shopper';
   Application.CreateForm(TShopperForm, ShopperForm);
   Application.Run;
 end.
 
-
 // ------------------------------------------------------------------------------
-// File: uShopperForm.pas  [ASCII]  uShopperForm.pas                           |
-// Stats: lines=50 code=4 procs=1 consts=0 types=1 globals=2 uses=10           |
+// File: uShopperForm.pas  [OEM-866]  uShopperForm.pas                         |
+// Stats: lines=507 code=156 procs=13 consts=0 types=1 globals=2 uses=16       |
+// Converted: OEM-866 -> ANSI-1251, lost=09                                    |
+/// Implements TShopperForm: carts left, items right, product image center
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+//      ShopperProject v. 2026.12.05.1                                //
+//      Copyright (C) 2026 Home Computers Inc.                        //
+//      _330 lines, _12 procs, __ consts, __ types, _1 globals.       //
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 unit uShopperForm;
 
 interface
 
 uses
+    /// Common uses: 13
     Windows,
     Messages,
     SysUtils,
@@ -41,34 +57,485 @@ uses
     Controls,
     Forms,
     Dialogs,
-    ExtCtrls;
+    StdCtrls,
+    ExtCtrls,
+    ShellAPI,
+    Jpeg,
+
+    /// Project uses: 3
+    uShopperTools,
+    uShopperJson,
+    uShopperServer;
 
 type
     TShopperForm = class(TForm)
+
+        /// Control panels: 6
         pnlUp: TPanel;
         pnlBottom: TPanel;
         pnlCenter: TPanel;
         pnlLeft: TPanel;
         pnlRight: TPanel;
+        pnlMain: TPanel;
+
+        /// Splitters: 4
         splLeft: TSplitter;
         splRight: TSplitter;
         splTop: TSplitter;
         splBottom: TSplitter;
-        pnlMain: TPanel;
+
+        /// Work area: 1
         pbMain: TPaintBox;
+
+        /// Lists: 2
+        lstCarts: TListBox;
+        lstItems: TListBox;
+
+        /// Static text: 4
+        lblHeader: TLabel;
+        lblServer: TLabel;
+        lblCarts: TLabel;
+        lblItems: TLabel;
+        lblStatus: TLabel;
+
+        /// Buttons: 1
+        btnShop: TButton;
+
+        /// Operational: 1
+        tmrShopper: TTimer;
+
+        /// 2 Setters
+        procedure FormCreate(Sender: TObject);
+        procedure FormDestroy(Sender: TObject);
+
+        /// 6 proc UX
         procedure FormKeyPress(Sender: TObject; var Key: Char);
+        procedure tmrShopperTimer(Sender: TObject);
+        procedure lstCartsClick(Sender: TObject);
+        procedure lstItemsClick(Sender: TObject);
+        procedure lstCartsDrawItem(Control: TWinControl; Index: Integer;
+            Rect: TRect; State: TOwnerDrawState);
+        procedure lstItemsDrawItem(Control: TWinControl; Index: Integer;
+            Rect: TRect; State: TOwnerDrawState);
+        procedure pbMainPaint(Sender: TObject);
+        procedure btnShopClick(Sender: TObject);
+
+        ///
     private
         { Private declarations }
+        FServer              : TShopperServer;
+        FCfg                 : TShopperConfig;
+        FPicture             : TPicture;
+        FImgKey              : string;
+        FCarts               : TList;   /// owned TJsonNode per cart file
+        FItems               : TList;   /// refs into current cart (not owned)
+        FSig                 : string;
+        FLastTry             : TDateTime;
+        FSelName             : string;
+        FSelInfo             : string;
+        FLogBuf              : TStringList;
+
+        procedure RefreshCarts(AForce: Boolean);
+        procedure LoadImage(const AKey: string);
+        function UrlLabel: string;
     public
         { Public declarations }
     end;
 
 var
-    ShopperForm                : TShopperForm;
+    ShopperForm              : TShopperForm;
 
 implementation
 
 {$R *.dfm}
+
+{ TShopperForm }
+
+procedure TShopperForm.FormCreate(Sender: TObject);
+begin
+    DoubleBuffered := True;
+    pnlMain.DoubleBuffered := True;
+
+    FCfg := LoadShopperConfig(AppRoot);
+    FPicture := TPicture.Create;
+    FCarts := TList.Create;
+    FItems := TList.Create;
+    FLogBuf := TStringList.Create;
+
+    FServer := TShopperServer.Create(FCfg);
+    FServer.Start;
+    FLastTry := Now;
+    lblServer.Caption := UrlLabel;
+    lblStatus.Caption := 'Ready. Carts folder: ' + FCfg.CartsDir;
+
+    RefreshCarts(True);
+end;
+
+procedure TShopperForm.FormDestroy(Sender: TObject);
+var
+    i                    : Integer;
+begin
+    tmrShopper.Enabled := False;
+    FServer.Free;
+    for i := 0 to FCarts.Count - 1 do
+        TJsonNode(FCarts[i]).Free;
+    FCarts.Free;
+    FItems.Free;
+    FPicture.Free;
+    FLogBuf.Free;
+end;
+
+function TShopperForm.UrlLabel: string;
+var
+    ip                   : string;
+begin
+    ip := FCfg.Ip;
+    if ip = '0.0.0.0' then ip := '127.0.0.1';
+    Result := 'http://' + ip + ':' + IntToStr(FCfg.Port);
+    if FServer.Active then
+        Result := Result + '  ?  ON'
+    else
+        Result := Result + '  ?  OFF';
+end;                                    //func
+
+// ==== ==== ==== ==== Carts ==== ==== ==== ====
+
+procedure TShopperForm.RefreshCarts(AForce: Boolean);
+var
+    sig, savedFile       : string;
+    names                : TStringList;
+    sr                   : TSearchRec;
+    i, idx, savedItem    : Integer;
+    node, items          : TJsonNode;
+    title                : string;
+begin
+    sig := DirSignature(FCfg.CartsDir, '*.json');
+    if not AForce and (sig = FSig) then Exit;
+    FSig := sig;
+
+    savedFile := '';
+    if (lstCarts.ItemIndex >= 0)
+        and (lstCarts.ItemIndex < FCarts.Count) then
+        savedFile := TJsonNode(FCarts[lstCarts.ItemIndex]).Name;
+    savedItem := lstItems.ItemIndex;
+
+    for i := 0 to FCarts.Count - 1 do
+        TJsonNode(FCarts[i]).Free;
+    FCarts.Clear;
+    FItems.Clear;
+    lstCarts.Items.BeginUpdate;
+    lstCarts.Items.Clear;
+
+    names := TStringList.Create;
+    try
+        names.Sorted := True;
+        if FindFirst(FCfg.CartsDir + '*.json', faAnyFile, sr) = 0 then begin
+            repeat
+                if (sr.Attr and faDirectory) = 0 then
+                    names.Add(sr.Name);
+            until FindNext(sr) <> 0;
+            FindClose(sr);
+        end;
+
+        for i := 0 to names.Count - 1 do begin
+            node := JsonParseUtf8(
+                ReadFileRaw(FCfg.CartsDir + names[i]));
+            if node = nil then Continue;  /// file mid-write: skip this tick
+            node.Name := names[i];
+            FCarts.Add(node);
+
+            title := node.Str('title').AsString;
+            if title = '' then title := node.Str('user').AsString;
+            items := node.Child('items');
+            idx := 0;
+            if items <> nil then idx := items.Count;
+            lstCarts.Items.Add(title + ' ? ' + IntToStr(idx) + ' it ? '
+                + IntToStr(node.Int('total')) + ' r');
+        end;
+    finally
+        names.Free;
+    end;
+    lstCarts.Items.EndUpdate;
+    lblCarts.Caption := '  CARTS ? ' + IntToStr(FCarts.Count);
+
+    /// Restore selection
+    idx := -1;
+    for i := 0 to FCarts.Count - 1 do
+        if TJsonNode(FCarts[i]).Name = savedFile then idx := i;
+    if (idx < 0) and (lstCarts.Items.Count > 0) then idx := 0;
+    lstCarts.ItemIndex := idx;
+    lstCartsClick(nil);
+    if (savedItem >= 0) and (savedItem < lstItems.Items.Count) then begin
+        lstItems.ItemIndex := savedItem;
+        lstItemsClick(nil);
+    end;
+end;                                    //proc
+
+procedure TShopperForm.lstCartsClick(Sender: TObject);
+var
+    node, items, k       : TJsonNode;
+    i                    : Integer;
+    cust                 : string;
+begin
+    FItems.Clear;
+    lstItems.Items.BeginUpdate;
+    lstItems.Items.Clear;
+    FSelName := '';
+    FSelInfo := '';
+
+    if (lstCarts.ItemIndex >= 0)
+        and (lstCarts.ItemIndex < FCarts.Count) then begin
+        node := TJsonNode(FCarts[lstCarts.ItemIndex]);
+        items := node.Child('items');
+        if items <> nil then
+            for i := 0 to items.Count - 1 do begin
+                k := items.Item(i);
+                FItems.Add(k);
+                lstItems.Items.Add(k.Str('name').AsString);
+            end;
+
+        cust := node.Child('customer') <> nil
+            ? '' : '';                  /// placeholder removed below
+        cust := '';
+        if node.Child('customer') <> nil then
+            cust := node.Child('customer').Str('name').AsString + '  '
+                + node.Child('customer').Str('phone').AsString;
+        lblStatus.Caption := '  ' + node.Str('status').AsString
+            + '  ?  ' + cust + '  ?  total: '
+            + IntToStr(node.Int('total')) + ' r.'
+            + '  ?  ' + node.Name;
+        lblItems.Caption := '  CART ITEMS ? ' + IntToStr(FItems.Count);
+
+        if lstItems.Items.Count > 0 then begin
+            lstItems.ItemIndex := 0;
+            lstItemsClick(nil);
+        end else
+            pbMain.Invalidate;
+    end else begin
+        lblItems.Caption := '  CART ITEMS';
+        pbMain.Invalidate;
+    end;
+    lstItems.Items.EndUpdate;
+end;
+
+procedure TShopperForm.lstItemsClick(Sender: TObject);
+var
+    k                    : TJsonNode;
+    img                  : string;
+    qty, price           : Integer;
+begin
+    if (lstItems.ItemIndex >= 0)
+        and (lstItems.ItemIndex < FItems.Count) then begin
+        k := TJsonNode(FItems[lstItems.ItemIndex]);
+        img := k.Str('image').AsString;
+        if img = '' then img := k.Str('id').AsString + '.jpg';
+        qty := k.Int('qty', 1);
+        price := k.Int('price');
+        FSelName := k.Str('name').AsString;
+        FSelInfo := Format('%d x %d r. = %d r.', [qty, price, qty * price]);
+        LoadImage(img);
+    end;
+    pbMain.Invalidate;
+end;
+
+procedure TShopperForm.LoadImage(const AKey: string);
+var
+    path                 : string;
+begin
+    if AKey = FImgKey then Exit;
+    FImgKey := AKey;
+    FPicture.Assign(nil);
+    path := FCfg.ImagesDir + SafeFile(AKey);
+    if FileExists(path) then
+        try
+            FPicture.LoadFromFile(path);
+        except
+            FPicture.Assign(nil);       /// broken file: draw placeholder
+        end;
+end;                                    //proc
+
+// ==== ==== ==== ==== Drawing ==== ==== ==== ====
+
+procedure TShopperForm.lstCartsDrawItem(Control: TWinControl;
+    Index: Integer; Rect: TRect; State: TOwnerDrawState);
+var
+    node                 : TJsonNode;
+    s                    : string;
+    dot                  : TColor;
+begin
+    with lstCarts.Canvas do begin
+        if odSelected in State then
+            Brush.Color := $00C9E3BF    /// mint selection
+        else
+            Brush.Color := clWindow;
+        Pen.Color := Brush.Color;
+        FillRect(Rect);
+        if Index >= FCarts.Count then Exit;
+        node := TJsonNode(FCarts[Index]);
+        if node.Str('status') = 'sent' then
+            dot := clGreen
+        else
+            dot := $0024A5F5;           /// amber = draft
+        Brush.Color := dot;
+        Pen.Color := dot;
+        Ellipse(Rect.Left + 8, Rect.Top + 9,
+            Rect.Left + 16, Rect.Top + 17);
+        Font.Name := 'Tahoma';
+        Font.Size := 9;
+        Font.Color := clBlack;
+        s := lstCarts.Items[Index];
+        Windows.ExtTextOut(Handle, Rect.Left + 22, Rect.Top + 5,
+            ETO_CLIPPED, @Rect, PChar(s), Length(s), nil);
+    end;
+end;                                    //proc
+
+procedure TShopperForm.lstItemsDrawItem(Control: TWinControl;
+    Index: Integer; Rect: TRect; State: TOwnerDrawState);
+var
+    k                    : TJsonNode;
+    s, sum               : string;
+    r2                   : TRect;
+begin
+    with lstItems.Canvas do begin
+        if odSelected in State then
+            Brush.Color := $00C9E3BF
+        else
+            Brush.Color := clWindow;
+        Pen.Color := Brush.Color;
+        FillRect(Rect);
+        if Index >= FItems.Count then Exit;
+        k := TJsonNode(FItems[Index]);
+        Font.Name := 'Tahoma';
+        Font.Size := 9;
+        Font.Color := clBlack;
+
+        /// qty chip
+        Brush.Color := $002E3D0F;
+        Pen.Color := $002E3D0F;
+        RoundRect(Rect.Left + 4, Rect.Top + 4,
+            Rect.Left + 34, Rect.Bottom - 4, 6, 6);
+        Font.Color := clWhite;
+        s := 'x' + IntToStr(k.Int('qty', 1));
+        TextOut(Rect.Left + 9, Rect.Top + 4, s);
+
+        /// name (clipped) + sum (right)
+        Font.Color := clBlack;
+        sum := IntToStr(k.Int('qty', 1) * k.Int('price')) + ' r';
+        r2 := Rect;
+        Inc(r2.Left, 40);
+        Dec(r2.Right, TextWidth(sum) + 10);
+        s := k.Str('name').AsString;
+        Windows.ExtTextOut(Handle, r2.Left, Rect.Top + 4,
+            ETO_CLIPPED, @r2, PChar(s), Length(s), nil);
+        TextOut(Rect.Right - TextWidth(sum) - 6, Rect.Top + 4, sum);
+    end;
+end;                                    //proc
+
+procedure TShopperForm.pbMainPaint(Sender: TObject);
+var
+    C                    : TCanvas;
+    R, avail, band       : TRect;
+    iw, ih, dw, dh       : Integer;
+    dx, dy, rad          : Integer;
+    scale                : Double;
+    initials             : string;
+begin
+    C := pbMain.Canvas;
+    R := pbMain.ClientRect;
+    C.Brush.Color := $00201B16;
+    C.Pen.Color := $00201B16;
+    C.FillRect(R);
+
+    if (FPicture.Graphic <> nil) and (FPicture.Width > 0)
+        and (FPicture.Height > 0) then begin
+        avail := Rect(R.Left + 16, R.Top + 16, R.Right - 16, R.Bottom - 64);
+        iw := FPicture.Width;
+        ih := FPicture.Height;
+        scale := (avail.Right - avail.Left) / iw;
+        if (avail.Bottom - avail.Top) / ih < scale then
+            scale := (avail.Bottom - avail.Top) / ih;
+        dw := Round(iw * scale);
+        dh := Round(ih * scale);
+        dx := avail.Left + ((avail.Right - avail.Left) - dw) div 2;
+        dy := avail.Top + ((avail.Bottom - avail.Top) - dh) div 2;
+        C.Brush.Color := clBlack;
+        C.Pen.Color := clBlack;
+        C.Rectangle(dx + 5, dy + 5, dx + dw + 5, dy + dh + 5);
+        C.StretchDraw(Rect(dx, dy, dx + dw, dy + dh), FPicture.Graphic);
+    end else if FSelName <> '' then begin
+        /// Placeholder: colored circle + initials
+        rad := (R.Bottom - R.Top) div 5;
+        if rad > 70 then rad := 70;
+        dx := (R.Left + R.Right) div 2;
+        dy := (R.Top + R.Bottom - 48) div 2;
+        C.Brush.Color := $004F6B2E;
+        C.Pen.Color := $004F6B2E;
+        C.Ellipse(dx - rad, dy - rad, dx + rad, dy + rad);
+        initials := AnsiUpperCase(Copy(FSelName, 1, 2));
+        C.Font.Name := 'Tahoma';
+        C.Font.Size := 24;
+        C.Font.Style := [fsBold];
+        C.Font.Color := clWhite;
+        C.Brush.Style := bsClear;
+        C.TextOut(dx - C.TextWidth(initials) div 2,
+            dy - C.TextHeight(initials) div 2, initials);
+        C.Font.Size := 8;
+        C.Font.Style := [];
+        C.Font.Color := clSilver;
+        C.TextOut(dx - C.TextWidth('no image file') div 2,
+            dy + rad + 8, 'no image file');
+        C.Brush.Style := bsSolid;
+    end;
+
+    /// Caption band
+    band := Rect(R.Left, R.Bottom - 48, R.Right, R.Bottom);
+    C.Brush.Color := $00141110;
+    C.Pen.Color := $00141110;
+    C.FillRect(band);
+    C.Brush.Style := bsClear;
+    C.Font.Name := 'Tahoma';
+    C.Font.Size := 10;
+    C.Font.Style := [fsBold];
+    C.Font.Color := clWhite;
+    C.TextOut(12, R.Bottom - 42, FSelName);
+    C.Font.Size := 8;
+    C.Font.Style := [];
+    C.Font.Color := clSilver;
+    C.TextOut(12, R.Bottom - 22, FSelInfo);
+    C.Brush.Style := bsSolid;
+end;                                    //proc
+
+// ==== ==== ==== ==== UX ==== ==== ==== ====
+
+procedure TShopperForm.tmrShopperTimer(Sender: TObject);
+begin
+    /// Retry server start every 10 s (port was busy etc.)
+    if not FServer.Active then
+        if Now - FLastTry > 10 / SecsPerDay then begin
+            FServer.Start;
+            FLastTry := Now;
+            lblServer.Caption := UrlLabel;
+        end;
+
+    FServer.DrainLog(FLogBuf);
+    if FLogBuf.Count > 0 then begin
+        lblStatus.Caption := '  ' + FLogBuf[FLogBuf.Count - 1];
+        FLogBuf.Clear;
+    end;
+
+    RefreshCarts(False);
+end;
+
+procedure TShopperForm.btnShopClick(Sender: TObject);
+var
+    ip                   : string;
+begin
+    ip := FCfg.Ip;
+    if ip = '0.0.0.0' then ip := '127.0.0.1';
+    ShellExecute(0, 'open',
+        PChar('http://' + ip + ':' + IntToStr(FCfg.Port) + '/'),
+        nil, nil, SW_SHOWNORMAL);
+end;
 
 procedure TShopperForm.FormKeyPress(Sender: TObject; var Key: Char);
 begin
@@ -77,16 +544,1085 @@ end;
 
 end.
 
+// ------------------------------------------------------------------------------
+// File: uShopperTools.pas  [ASCII]  uShopperTools.pas                         |
+// Stats: lines=206 code=68 procs=10 consts=0 types=1 globals=1 uses=4         |
+/// Common utilities: config, files, safe names
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+//      ShopperProject v. 2026.12.05.1                                //
+//      Copyright (C) 2026 Home Computers Inc.                        //
+//      _140 lines, _10 procs, __ consts, _1 types, __ globals.       //
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uShopperTools;
+
+interface
+
+uses
+    Windows,
+    SysUtils,
+    Classes,
+    IniFiles;
+
+type
+    TShopperConfig = record
+        Ip          : string;
+        Port        : Integer;
+        Root        : string;
+        PricesDir   : string;
+        ImagesDir   : string;
+        CartsDir    : string;
+        CommentsDir : string;
+        WebDir      : string;
+    end;
+
+/// 2 Config
+function AppRoot: string;
+function LoadShopperConfig(const ARoot: string): TShopperConfig;
+
+/// 4 Files
+function ReadFileRaw(const APath: string): AnsiString;
+procedure WriteFileAtomic(const APath: string; const AData: AnsiString);
+function FileETag(const APath: string): string;
+function DirSignature(const ADir, AMask: string): string;
+
+/// 4 Strings
+function SafeId(const S: string): string;
+function SafeFile(const S: string): string;
+function UrlDecode(const S: string): string;
+function NowIso: string;
+
+implementation // ==== ==== ==== ==== IMPLEMENTATION ==== ==== ==== ====
+
+function AppRoot: string;
+begin
+    Result := ExtractFilePath(ParamStr(0));
+end;                                    //func
+
+function LoadShopperConfig(const ARoot: string): TShopperConfig;
+var
+    ini                  : TIniFile;
+begin
+    Result.Root := ARoot;
+    ini := TIniFile.Create(ARoot + 'shopper.ini');
+    try
+        Result.Ip   := ini.ReadString('Server', 'IP', '127.0.0.1');
+        Result.Port := ini.ReadInteger('Server', 'Port', 3000);
+
+        Result.PricesDir   := ARoot + ini.ReadString('Paths', 'Prices',   'prices')   + '\';
+        Result.ImagesDir   := ARoot + ini.ReadString('Paths', 'Images',   'images')   + '\';
+        Result.CartsDir    := ARoot + ini.ReadString('Paths', 'Carts',    'carts')    + '\';
+        Result.CommentsDir := ARoot + ini.ReadString('Paths', 'Comments', 'comments') + '\';
+        Result.WebDir      := ARoot + ini.ReadString('Paths', 'Web',      'web')      + '\';
+
+        /// Persist working values back (shopper.ini is the source of truth)
+        ini.WriteString('Server', 'IP', Result.Ip);
+        ini.WriteInteger('Server', 'Port', Result.Port);
+    finally
+        ini.Free;
+    end;
+
+    ForceDirectories(Result.PricesDir);
+    ForceDirectories(Result.ImagesDir);
+    ForceDirectories(Result.CartsDir);
+    ForceDirectories(Result.CommentsDir);
+    ForceDirectories(Result.WebDir);
+end;                                    //func
+
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+
+function ReadFileRaw(const APath: string): AnsiString;
+var
+    fs                   : TFileStream;
+begin
+    Result := '';
+    if not FileExists(APath) then Exit;
+    fs := TFileStream.Create(APath, fmOpenRead or fmShareDenyNone);
+    try
+        if fs.Size > 0 then begin
+            SetLength(Result, fs.Size);
+            fs.ReadBuffer(Result[1], fs.Size);
+        end;
+    finally
+        fs.Free;
+    end;
+end;                                    //func
+
+procedure WriteFileAtomic(const APath: string; const AData: AnsiString);
+var
+    fs                   : TFileStream;
+    tmp                  : string;
+begin
+    tmp := APath + '.tmp';
+    fs := TFileStream.Create(tmp, fmCreate);
+    try
+        if Length(AData) > 0 then
+            fs.WriteBuffer(AData[1], Length(AData));
+    finally
+        fs.Free;
+    end;
+    /// Atomic replace: readers never see a half-written cart
+    if not MoveFileEx(PChar(tmp), PChar(APath),
+        MOVEFILE_REPLACE_EXISTING or MOVEFILE_WRITE_THROUGH) then
+        DeleteFile(PChar(tmp));
+end;                                    //proc
+
+function FileETag(const APath: string): string;
+var
+    sr                   : TSearchRec;
+begin
+    Result := '';
+    if FindFirst(APath, faAnyFile, sr) = 0 then begin
+        Result := '"' + IntToStr(sr.Size) + '-' + IntToStr(sr.Time) + '"';
+        FindClose(sr);
+    end;
+end;                                    //func
+
+function DirSignature(const ADir, AMask: string): string;
+var
+    sr                   : TSearchRec;
+begin
+    Result := '';
+    if FindFirst(ADir + AMask, faAnyFile, sr) = 0 then begin
+        repeat
+            if (sr.Attr and faDirectory) = 0 then
+                Result := Result + sr.Name + ':' + IntToStr(sr.Size)
+                    + ':' + IntToStr(sr.Time) + ';';
+        until FindNext(sr) <> 0;
+        FindClose(sr);
+    end;
+end;                                    //func
+
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+
+function SafeId(const S: string): string;
+var
+    i                    : Integer;
+    c                    : Char;
+begin
+    Result := '';
+    for i := 1 to Length(S) do begin
+        c := S[i];
+        if c in ['a'..'z', 'A'..'Z', '0'..'9', '_', '-'] then
+            Result := Result + c;
+        if Length(Result) >= 40 then Break;
+    end;
+end;                                    //func
+
+function SafeFile(const S: string): string;
+var
+    i                    : Integer;
+    c                    : Char;
+begin
+    Result := '';
+    for i := 1 to Length(S) do begin
+        c := S[i];
+        if c in ['a'..'z', 'A'..'Z', '0'..'9', '_', '-', '.'] then
+            Result := Result + c;
+        if Length(Result) >= 60 then Break;
+    end;
+    /// Block traversal and hidden files
+    if (Pos('..', Result) > 0) or (Result = '') then
+        Result := '';
+    while (Result <> '') and (Result[1] = '.') do
+        Delete(Result, 1, 1);
+end;                                    //func
+
+function UrlDecode(const S: string): string;
+var
+    i                    : Integer;
+begin
+    Result := '';
+    i := 1;
+    while i <= Length(S) do begin
+        if (S[i] = '%') and (i + 2 <= Length(S)) then begin
+            Result := Result + Chr(StrToIntDef('$' + Copy(S, i + 1, 2), 32));
+            Inc(i, 3);
+        end else if S[i] = '+' then begin
+            Result := Result + ' ';
+            Inc(i);
+        end else begin
+            Result := Result + S[i];
+            Inc(i);
+        end;
+    end;
+end;                                    //func
+
+function NowIso: string;
+begin
+    Result := FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now);
+end;                                    //func
+
+end. // ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
+
+// ------------------------------------------------------------------------------
+// File: uShopperJson.pas  [ASCII]  uShopperJson.pas                           |
+// Stats: lines=393 code=127 procs=26 consts=0 types=2 globals=1 uses=2        |
+/// Minimal JSON parser / writer (UTF-8 <-> WideString), zero dependencies
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+//      ShopperProject v. 2026.12.05.1                                //
+//      Copyright (C) 2026 Home Computers Inc.                        //
+//      _260 lines, _16 procs, __ consts, _2 types, __ globals.       //
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uShopperJson;
+
+interface
+
+uses
+    SysUtils,
+    Classes;
+
+type
+    TJsonKind = (jkNull, jkBool, jkNumber, jkString, jkArray, jkObject);
+
+    TJsonNode = class
+    public
+        Kind                 : TJsonKind;
+        Name                 : WideString;   /// key inside parent object
+        Text                 : WideString;   /// jkString value
+        Num                  : Double;       /// jkNumber value
+        Bool                 : Boolean;      /// jkBool value
+        Kids                 : TList;        /// of TJsonNode
+
+        constructor Create(AKind: TJsonKind);
+        destructor Destroy; override;
+
+        /// 6 Accessors
+        function Child(const AName: WideString): TJsonNode;
+        function Str(const AName: WideString;
+            const ADef: WideString = ''): WideString;
+        function Int(const AName: WideString; ADef: Integer = 0): Integer;
+        function Item(AIndex: Integer): TJsonNode;
+        function Count: Integer;
+        function AsString: string;           /// ANSI for VCL captions
+
+        /// 1 Mutator
+        procedure SetStr(const AName, AValue: WideString);
+    end;
+
+/// 2 Public tools
+function JsonParseUtf8(const AData: AnsiString): TJsonNode; /// nil on error
+function JsonWriteUtf8(ANode: TJsonNode): AnsiString;
+
+implementation // ==== ==== ==== ==== IMPLEMENTATION ==== ==== ==== ====
+
+{ TJsonNode }
+
+constructor TJsonNode.Create(AKind: TJsonKind);
+begin
+    inherited Create;
+    Kind := AKind;
+    Kids := TList.Create;
+end;
+
+destructor TJsonNode.Destroy;
+var
+    i                    : Integer;
+begin
+    for i := 0 to Kids.Count - 1 do
+        TJsonNode(Kids[i]).Free;
+    Kids.Free;
+    inherited;
+end;
+
+function TJsonNode.Child(const AName: WideString): TJsonNode;
+var
+    i                    : Integer;
+begin
+    Result := nil;
+    for i := 0 to Kids.Count - 1 do
+        if TJsonNode(Kids[i]).Name = AName then begin
+            Result := TJsonNode(Kids[i]);
+            Exit;
+        end;
+end;                                    //func
+
+function TJsonNode.Str(const AName, ADef: WideString): WideString;
+var
+    n                    : TJsonNode;
+begin
+    n := Child(AName);
+    if (n <> nil) and (n.Kind = jkString) then
+        Result := n.Text
+    else
+        Result := ADef;
+end;                                    //func
+
+function TJsonNode.Int(const AName: WideString; ADef: Integer): Integer;
+var
+    n                    : TJsonNode;
+begin
+    n := Child(AName);
+    if (n <> nil) and (n.Kind = jkNumber) then
+        Result := Trunc(n.Num)
+    else
+        Result := ADef;
+end;                                    //func
+
+function TJsonNode.Item(AIndex: Integer): TJsonNode;
+begin
+    if (AIndex >= 0) and (AIndex < Kids.Count) then
+        Result := TJsonNode(Kids[AIndex])
+    else
+        Result := nil;
+end;                                    //func
+
+function TJsonNode.Count: Integer;
+begin
+    Result := Kids.Count;
+end;                                    //func
+
+function TJsonNode.AsString: string;
+begin
+    Result := Text;                     /// WideString -> ANSI (locale)
+end;                                    //func
+
+procedure TJsonNode.SetStr(const AName, AValue: WideString);
+var
+    n                    : TJsonNode;
+begin
+    n := Child(AName);
+    if n = nil then begin
+        n := TJsonNode.Create(jkString);
+        n.Name := AName;
+        Kids.Add(n);
+    end;
+    n.Kind := jkString;
+    n.Text := AValue;
+end;                                    //proc
+
+// ==== ==== ==== ==== Parser ==== ==== ==== ====
+
+type
+    TJsonParser = class
+    private
+        W                    : WideString;
+        P                    : Integer;
+        FAll                 : TList;    /// every node created, for cleanup
+        procedure Skip;
+        function Ch: WideChar;
+        procedure Need(C: WideChar);
+        function Make(AKind: TJsonKind): TJsonNode;
+        function StrRaw: WideString;
+        function Val: TJsonNode;
+    public
+        function Run(const S: WideString): TJsonNode;
+    end;
+
+procedure TJsonParser.Skip;
+begin
+    while (P <= Length(W)) and (W[P] <= #32) do Inc(P);
+end;
+
+function TJsonParser.Ch: WideChar;
+begin
+    if P <= Length(W) then Result := W[P] else Result := #0;
+end;
+
+procedure TJsonParser.Need(C: WideChar);
+begin
+    Skip;
+    if Ch <> C then
+        raise Exception.Create('JSON: expected "' + C + '"');
+    Inc(P);
+end;
+
+function TJsonParser.Make(AKind: TJsonKind): TJsonNode;
+begin
+    Result := TJsonNode.Create(AKind);
+    FAll.Add(Result);
+end;
+
+function TJsonParser.StrRaw: WideString;
+var
+    c                    : WideChar;
+    code                 : Integer;
+begin
+    Need('"');
+    Result := '';
+    while True do begin
+        c := Ch;
+        if c = #0 then
+            raise Exception.Create('JSON: unterminated string');
+        Inc(P);
+        if c = '"' then Break;
+        if c = '\' then begin
+            c := Ch;
+            Inc(P);
+            case c of
+                '"': Result := Result + '"';
+                '\': Result := Result + '\';
+                '/': Result := Result + '/';
+                'b': Result := Result + #8;
+                'f': Result := Result + #12;
+                'n': Result := Result + #10;
+                'r': Result := Result + #13;
+                't': Result := Result + #9;
+                'u': begin
+                    code := StrToIntDef('$' + string(Copy(W, P, 4)), -1);
+                    if code < 0 then
+                        raise Exception.Create('JSON: bad \u escape');
+                    Result := Result + WideChar(code);
+                    Inc(P, 4);
+                end;
+                else raise Exception.Create('JSON: bad escape');
+            end;
+        end else
+            Result := Result + c;
+    end;
+end;                                    //func
+
+function TJsonParser.Val: TJsonNode;
+var
+    c                    : WideChar;
+    nm                   : WideString;
+    kid                  : TJsonNode;
+    start                : Integer;
+    s                    : string;
+begin
+    Skip;
+    c := Ch;
+    if c = '{' then begin
+        Result := Make(jkObject);
+        Inc(P);
+        Skip;
+        if Ch = '}' then begin Inc(P); Exit; end;
+        while True do begin
+            nm := StrRaw;
+            Need(':');
+            kid := Val;
+            kid.Name := nm;
+            Result.Kids.Add(kid);
+            Skip;
+            if Ch = ',' then begin Inc(P); Continue; end;
+            Need('}');
+            Break;
+        end;
+    end else if c = '[' then begin
+        Result := Make(jkArray);
+        Inc(P);
+        Skip;
+        if Ch = ']' then begin Inc(P); Exit; end;
+        while True do begin
+            kid := Val;
+            Result.Kids.Add(kid);
+            Skip;
+            if Ch = ',' then begin Inc(P); Continue; end;
+            Need(']');
+            Break;
+        end;
+    end else if c = '"' then begin
+        Result := Make(jkString);
+        Result.Text := StrRaw;
+    end else if (c = '-') or ((c >= '0') and (c <= '9')) then begin
+        start := P;
+        while (P <= Length(W))
+            and (Pos(string(W[P]), '-+.eE0123456789') > 0) do Inc(P);
+        s := string(Copy(W, start, P - start));
+        Result := Make(jkNumber);
+        Result.Num := StrToFloatDef(
+            StringReplace(s, '.', DecimalSeparator, [rfReplaceAll]), 0);
+    end else if Copy(W, P, 4) = 'true' then begin
+        Result := Make(jkBool);
+        Result.Bool := True;
+        Inc(P, 4);
+    end else if Copy(W, P, 5) = 'false' then begin
+        Result := Make(jkBool);
+        Result.Bool := False;
+        Inc(P, 5);
+    end else if Copy(W, P, 4) = 'null' then begin
+        Result := Make(jkNull);
+        Inc(P, 4);
+    end else
+        raise Exception.Create('JSON: unexpected token');
+end;                                    //func
+
+function TJsonParser.Run(const S: WideString): TJsonNode;
+var
+    i                    : Integer;
+begin
+    W := S;
+    P := 1;
+    FAll := TList.Create;
+    try
+        try
+            Result := Val;
+        except
+            /// Free every partially-built node, return nil
+            for i := 0 to FAll.Count - 1 do
+                TJsonNode(FAll[i]).Free;
+            Result := nil;
+        end;
+    finally
+        FAll.Free;
+    end;
+end;                                    //func
+
+// ==== ==== ==== ==== Writer ==== ==== ==== ====
+
+function EscW(const W: WideString): WideString;
+var
+    i                    : Integer;
+    c                    : WideChar;
+begin
+    Result := '';
+    for i := 1 to Length(W) do begin
+        c := W[i];
+        case c of
+            '"': Result := Result + '\"';
+            '\': Result := Result + '\\';
+            #8:  Result := Result + '\b';
+            #9:  Result := Result + '\t';
+            #10: Result := Result + '\n';
+            #12: Result := Result + '\f';
+            #13: Result := Result + '\r';
+            else
+                if c < #32 then
+                    Result := Result + '\u' + IntToHex(Ord(c), 4)
+                else
+                    Result := Result + c;
+        end;
+    end;
+end;                                    //func
+
+procedure BuildJson(N: TJsonNode; var O: WideString);
+var
+    i                    : Integer;
+    k                    : TJsonNode;
+    num                  : string;
+begin
+    if N = nil then begin O := O + 'null'; Exit; end;
+    case N.Kind of
+        jkNull: O := O + 'null';
+        jkBool: if N.Bool then O := O + 'true' else O := O + 'false';
+        jkString: O := O + '"' + EscW(N.Text) + '"';
+        jkNumber: begin
+            if Abs(N.Num - Trunc(N.Num)) < 0.0000001 then
+                num := Format('%.0f', [N.Num])
+            else begin
+                num := FloatToStr(N.Num);
+                num := StringReplace(num, DecimalSeparator, '.',
+                    [rfReplaceAll]);
+            end;
+            O := O + num;
+        end;
+        jkArray: begin
+            O := O + '[';
+            for i := 0 to N.Kids.Count - 1 do begin
+                if i > 0 then O := O + ',';
+                BuildJson(TJsonNode(N.Kids[i]), O);
+            end;
+            O := O + ']';
+        end;
+        jkObject: begin
+            O := O + '{';
+            for i := 0 to N.Kids.Count - 1 do begin
+                if i > 0 then O := O + ',';
+                k := TJsonNode(N.Kids[i]);
+                O := O + '"' + EscW(k.Name) + '":';
+                BuildJson(k, O);
+            end;
+            O := O + '}';
+        end;
+    end;
+end;                                    //proc
+
+// ==== ==== ==== ==== Public ==== ==== ==== ====
+
+function JsonParseUtf8(const AData: AnsiString): TJsonNode;
+var
+    parser               : TJsonParser;
+begin
+    parser := TJsonParser.Create;
+    try
+        Result := parser.Run(UTF8Decode(AData));
+    finally
+        parser.Free;
+    end;
+end;                                    //func
+
+function JsonWriteUtf8(ANode: TJsonNode): AnsiString;
+var
+    w                    : WideString;
+begin
+    w := '';
+    BuildJson(ANode, w);
+    Result := UTF8Encode(w);
+end;                                    //func
+
+end. // ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
+
+// ------------------------------------------------------------------------------
+// File: uShopperServer.pas  [ASCII]  uShopperServer.pas                       |
+// Stats: lines=459 code=124 procs=17 consts=0 types=1 globals=0 uses=13       |
+/// HTTP server: serves shop.html + prices + images, receives carts/orders
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+//      ShopperProject v. 2026.12.05.1                                //
+//      Copyright (C) 2026 Home Computers Inc.                        //
+//      _330 lines, _12 procs, __ consts, _1 types, __ globals.       //
+//                                                                    //
+//      Delphi 7 ships Indy 9 (default). For Indy 10 uncomment        //
+//      the INDY10 define below.                                      //
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uShopperServer;
+
+{.$DEFINE INDY10}
+
+interface
+
+uses
+    Windows,
+    SysUtils,
+    Classes,
+    SyncObjs,
+
+    {$IFDEF INDY10}
+    IdContext,
+    IdCustomHTTPServer,
+    IdHTTPServer,
+    {$ELSE}
+    IdBaseComponent,
+    IdComponent,
+    IdTCPServer,
+    IdCustomHTTPServer,
+    IdHTTPServer,
+    IdThread,
+    {$ENDIF}
+
+    uShopperTools,
+    uShopperJson;
+
+type
+    TShopperServer = class
+    private
+        FHttp                : TIdHTTPServer;
+        FCfg                 : TShopperConfig;
+        FLog                 : TStringList;
+        FLock                : TCriticalSection;
+        FOrders              : Integer;
+
+        procedure CmdGet(
+            {$IFDEF INDY10}AContext: TIdContext{$ELSE}AThread: TIdPeerThread{$ENDIF};
+            ARequestInfo: TIdHTTPRequestInfo;
+            AResponseInfo: TIdHTTPResponseInfo);
+
+        procedure Log(const S: string);
+        function PricesFile: string;
+        procedure DoCartPost(AReq: TIdHTTPRequestInfo;
+            AResp: TIdHTTPResponseInfo);
+        procedure DoOrderPost(AReq: TIdHTTPRequestInfo;
+            AResp: TIdHTTPResponseInfo);
+    public
+        constructor Create(const ACfg: TShopperConfig);
+        destructor Destroy; override;
+
+        /// 4 Control
+        function Start: Boolean;
+        procedure Stop;
+        function Active: Boolean;
+        procedure DrainLog(AOut: TStrings);
+
+        property Config: TShopperConfig read FCfg;
+        property Orders: Integer read FOrders;
+    end;                                //TShopperServer = class
+
+implementation // ==== ==== ==== ==== IMPLEMENTATION ==== ==== ==== ====
+
+/// ---- Local helpers ----
+
+procedure Cors(R: TIdHTTPResponseInfo);
+begin
+    R.CustomHeaders.Add('Access-Control-Allow-Origin: *');
+    R.CustomHeaders.Add('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+    R.CustomHeaders.Add('Access-Control-Allow-Headers: Content-Type, If-None-Match');
+    R.CustomHeaders.Add('Access-Control-Expose-Headers: ETag');
+    R.CustomHeaders.Add('Access-Control-Max-Age: 86400');
+end;                                    //proc
+
+procedure SendJson(R: TIdHTTPResponseInfo; const ABody: AnsiString;
+    ACode: Integer = 200);
+begin
+    R.ResponseNo := ACode;
+    R.ContentType := 'application/json; charset=utf-8';
+    R.ContentText := ABody;
+end;                                    //proc
+
+procedure SendFile(R: TIdHTTPResponseInfo; const APath, AMime: string);
+var
+    ms                   : TMemoryStream;
+begin
+    if not FileExists(APath) then begin
+        SendJson(R, '{"ok":false,"error":"file not found"}', 404);
+        Exit;
+    end;
+    ms := TMemoryStream.Create;
+    ms.LoadFromFile(APath);
+    R.ContentType := AMime;
+    R.ContentStream := ms;
+    R.FreeContentStream := True;        /// server frees the stream
+end;                                    //proc
+
+function ReadBody(Req: TIdHTTPRequestInfo): AnsiString;
+var
+    st                   : TStream;
+begin
+    Result := '';
+    st := Req.PostStream;
+    if (st <> nil) and (st.Size > 0) then begin
+        st.Position := 0;
+        SetLength(Result, st.Size);
+        st.ReadBuffer(Result[1], st.Size);
+    end else
+        Result := Req.UnparsedParams;
+end;                                    //func
+
+function Query(Req: TIdHTTPRequestInfo; const AName: string): string;
+var
+    raw, pair, key       : string;
+    i                    : Integer;
+begin
+    Result := Req.Params.Values[AName];
+    if Result <> '' then Exit;
+
+    /// Fallback: parse query manually (Indy 9/10 differences)
+    raw := Req.UnparsedParams;
+    i := Pos('?', Req.Document);
+    if i > 0 then raw := Copy(Req.Document, i + 1, MaxInt);
+    while raw <> '' do begin
+        i := Pos('&', raw);
+        if i > 0 then begin
+            pair := Copy(raw, 1, i - 1);
+            Delete(raw, 1, i);
+        end else begin
+            pair := raw;
+            raw := '';
+        end;
+        i := Pos('=', pair);
+        if i > 0 then begin
+            key := Copy(pair, 1, i - 1);
+            if SameText(key, AName) then begin
+                Result := UrlDecode(Copy(pair, i + 1, MaxInt));
+                Exit;
+            end;
+        end;
+    end;
+end;                                    //func
+
+function ImageMime(const AExt: string): string;
+begin
+    if (AExt = '.jpg') or (AExt = '.jpeg') then Result := 'image/jpeg'
+    else if AExt = '.png'  then Result := 'image/png'
+    else if AExt = '.svg'  then Result := 'image/svg+xml'
+    else if AExt = '.webp' then Result := 'image/webp'
+    else if AExt = '.gif'  then Result := 'image/gif'
+    else Result := '';
+end;                                    //func
+
+{ TShopperServer }
+
+constructor TShopperServer.Create(const ACfg: TShopperConfig);
+begin
+    inherited Create;
+    FCfg := ACfg;
+    FLog := TStringList.Create;
+    FLock := TCriticalSection.Create;
+    FHttp := TIdHTTPServer.Create(nil);
+    FHttp.OnCommandGet := CmdGet;
+    FHttp.ServerSoftware := 'Shopper/1.0';
+end;
+
+destructor TShopperServer.Destroy;
+begin
+    Stop;
+    FHttp.Free;
+    FLog.Free;
+    FLock.Free;
+    inherited;
+end;
+
+function TShopperServer.Start: Boolean;
+begin
+    Result := False;
+    try
+        FHttp.Active := False;
+        FHttp.Bindings.Clear;
+        with FHttp.Bindings.Add do begin
+            IP := FCfg.Ip;              /// 0.0.0.0 = listen on all interfaces
+            Port := FCfg.Port;
+        end;
+        FHttp.DefaultPort := FCfg.Port;
+        FHttp.Active := True;
+        Log('server ON  http://' + FCfg.Ip + ':' + IntToStr(FCfg.Port));
+        Result := True;
+    except
+        on E: Exception do
+            Log('server OFF: ' + E.Message);
+    end;
+end;                                    //func
+
+procedure TShopperServer.Stop;
+begin
+    if FHttp.Active then FHttp.Active := False;
+end;
+
+function TShopperServer.Active: Boolean;
+begin
+    Result := FHttp.Active;
+end;
+
+procedure TShopperServer.Log(const S: string);
+begin
+    FLock.Enter;
+    try
+        FLog.Add(FormatDateTime('hh:nn:ss', Now) + '  ' + S);
+    finally
+        FLock.Leave;
+    end;
+end;                                    //proc
+
+procedure TShopperServer.DrainLog(AOut: TStrings);
+begin
+    FLock.Enter;
+    try
+        AOut.AddStrings(FLog);
+        FLog.Clear;
+    finally
+        FLock.Leave;
+    end;
+end;                                    //proc
+
+function TShopperServer.PricesFile: string;
+var
+    sr                   : TSearchRec;
+    best                 : TDateTime;
+    cur                  : TDateTime;
+begin
+    Result := '';
+    best := 0;
+    if FindFirst(FCfg.PricesDir + '*.csv', faAnyFile, sr) = 0 then begin
+        repeat
+            if (sr.Attr and faDirectory) = 0 then begin
+                cur := FileDateToDateTime(sr.Time);
+                if cur >= best then begin
+                    best := cur;
+                    Result := FCfg.PricesDir + sr.Name;
+                end;
+            end;
+        until FindNext(sr) <> 0;
+        FindClose(sr);
+    end;
+end;                                    //func
+
+// ==== ==== ==== ==== Routing ==== ==== ==== ====
+
+procedure TShopperServer.CmdGet(
+    {$IFDEF INDY10}AContext: TIdContext{$ELSE}AThread: TIdPeerThread{$ENDIF};
+    ARequestInfo: TIdHTTPRequestInfo;
+    AResponseInfo: TIdHTTPResponseInfo);
+var
+    doc, rawDoc, cmd     : string;
+    fname, tag, mime     : string;
+begin
+    Cors(AResponseInfo);
+    cmd := UpperCase(ARequestInfo.Command);
+    rawDoc := ARequestInfo.Document;
+    doc := rawDoc;
+    if Pos('?', doc) > 0 then
+        doc := Copy(doc, 1, Pos('?', doc) - 1);
+    doc := LowerCase(doc);
+
+    if cmd = 'OPTIONS' then begin       /// CORS preflight
+        AResponseInfo.ResponseNo := 204;
+        AResponseInfo.ContentLength := 0;
+        Exit;
+    end;
+
+    try
+        /// -- Static: shop.html --
+        if (doc = '/') or (doc = '/shop.html') or (doc = '/index.html') then begin
+            SendFile(AResponseInfo, FCfg.WebDir + 'shop.html',
+                'text/html; charset=utf-8');
+            Exit;
+        end;
+        if doc = '/favicon.ico' then begin
+            AResponseInfo.ResponseNo := 204;
+            Exit;
+        end;
+
+        /// -- API: ping / config --
+        if doc = '/api/ping' then begin
+            SendJson(AResponseInfo, '{"ok":true,"server":"Shopper","orders":'
+                + IntToStr(FOrders) + '}');
+            Exit;
+        end;
+        if doc = '/api/config' then begin
+            SendJson(AResponseInfo, '{"ok":true,"ip":"' + FCfg.Ip
+                + '","port":' + IntToStr(FCfg.Port) + ',"prices":"'
+                + ExtractFileName(PricesFile) + '"}');
+            Exit;
+        end;
+
+        /// -- API: prices (ETag / 304 = client-side cache friendly) --
+        if doc = '/api/prices' then begin
+            fname := PricesFile;
+            if fname = '' then begin
+                SendJson(AResponseInfo,
+                    '{"ok":false,"error":"no csv in prices"}', 404);
+                Exit;
+            end;
+            tag := FileETag(fname);
+            AResponseInfo.CustomHeaders.Add('ETag: ' + tag);
+            if SameText(ARequestInfo.RawHeaders.Values['If-None-Match'], tag)
+                then begin
+                AResponseInfo.ResponseNo := 304;
+                AResponseInfo.ContentLength := 0;
+                Exit;
+            end;
+            AResponseInfo.ContentType := 'text/csv; charset=utf-8';
+            AResponseInfo.ContentText := ReadFileRaw(fname);
+            Exit;
+        end;
+
+        /// -- API: comment text --
+        if doc = '/api/comment' then begin
+            fname := FCfg.CommentsDir
+                + SafeId(Query(ARequestInfo, 'id')) + '.txt';
+            if FileExists(fname) then begin
+                AResponseInfo.ContentType := 'text/plain; charset=utf-8';
+                AResponseInfo.ContentText := ReadFileRaw(fname);
+            end else
+                SendJson(AResponseInfo, '{"ok":false}', 404);
+            Exit;
+        end;
+
+        /// -- Images --
+        if Copy(doc, 1, 8) = '/images/' then begin
+            fname := rawDoc;
+            if Pos('?', fname) > 0 then
+                fname := Copy(fname, 1, Pos('?', fname) - 1);
+            fname := SafeFile(Copy(fname, 9, MaxInt));
+            mime := ImageMime(LowerCase(ExtractFileExt(fname)));
+            if (fname <> '') and (mime <> '') then
+                SendFile(AResponseInfo, FCfg.ImagesDir + fname, mime)
+            else
+                SendJson(AResponseInfo, '{"ok":false}', 404);
+            Exit;
+        end;
+
+        /// -- API: cart (draft, synced from shop.html) --
+        if doc = '/api/cart' then begin
+            if cmd = 'POST' then
+                DoCartPost(ARequestInfo, AResponseInfo)
+            else begin
+                fname := FCfg.CartsDir
+                    + SafeId(Query(ARequestInfo, 'user')) + '.json';
+                if FileExists(fname) then begin
+                    AResponseInfo.ContentType :=
+                        'application/json; charset=utf-8';
+                    AResponseInfo.ContentText := ReadFileRaw(fname);
+                end else
+                    SendJson(AResponseInfo,
+                        '{"ok":false,"error":"no cart"}', 404);
+            end;
+            Exit;
+        end;
+
+        /// -- API: order (finalize -> archive cart) --
+        if (doc = '/api/order') and (cmd = 'POST') then begin
+            DoOrderPost(ARequestInfo, AResponseInfo);
+            Exit;
+        end;
+
+        SendJson(AResponseInfo, '{"ok":false,"error":"not found"}', 404);
+    except
+        on E: Exception do begin
+            Log('ERR ' + E.Message);
+            SendJson(AResponseInfo, '{"ok":false,"error":"server error"}', 500);
+        end;
+    end;
+end;                                    //proc
+
+procedure TShopperServer.DoCartPost(AReq: TIdHTTPRequestInfo;
+    AResp: TIdHTTPResponseInfo);
+var
+    node                 : TJsonNode;
+    user                 : string;
+    items                : TJsonNode;
+    n                    : Integer;
+begin
+    node := JsonParseUtf8(ReadBody(AReq));
+    if node = nil then begin
+        SendJson(AResp, '{"ok":false,"error":"bad json"}', 400);
+        Exit;
+    end;
+    try
+        user := SafeId(node.Str('user'));
+        if user = '' then begin
+            SendJson(AResp, '{"ok":false,"error":"user required"}', 400);
+            Exit;
+        end;
+        node.SetStr('status', 'draft');
+        if node.Str('updated') = '' then
+            node.SetStr('updated', NowIso);
+        WriteFileAtomic(FCfg.CartsDir + user + '.json', JsonWriteUtf8(node));
+        items := node.Child('items');
+        n := 0;
+        if items <> nil then n := items.Count;
+        Log('cart: ' + user + ' (' + IntToStr(n) + ' items)');
+        SendJson(AResp, '{"ok":true}');
+    finally
+        node.Free;
+    end;
+end;                                    //proc
+
+procedure TShopperServer.DoOrderPost(AReq: TIdHTTPRequestInfo;
+    AResp: TIdHTTPResponseInfo);
+var
+    node, items          : TJsonNode;
+    user, orderNo        : string;
+begin
+    node := JsonParseUtf8(ReadBody(AReq));
+    if node = nil then begin
+        SendJson(AResp, '{"ok":false,"error":"bad json"}', 400);
+        Exit;
+    end;
+    try
+        user := SafeId(node.Str('user'));
+        items := node.Child('items');
+        if (user = '') or (items = nil) or (items.Count = 0) then begin
+            SendJson(AResp, '{"ok":false,"error":"empty order"}', 400);
+            Exit;
+        end;
+
+        orderNo := FormatDateTime('yymmdd-hhnnss', Now);
+        node.SetStr('status', 'sent');
+        node.SetStr('orderNo', orderNo);
+        node.SetStr('sentAt', NowIso);
+
+        /// Archive as user_orderNo.json, remove the live draft
+        WriteFileAtomic(FCfg.CartsDir + user + '_' + orderNo + '.json',
+            JsonWriteUtf8(node));
+        Windows.DeleteFile(PChar(FCfg.CartsDir + user + '.json'));
+
+        Inc(FOrders);
+        Log('ORDER ' + orderNo + '  ' + user + '  '
+            + IntToStr(node.Int('total')) + ' r.');
+        SendJson(AResp, '{"ok":true,"orderNo":"' + orderNo + '"}');
+    finally
+        node.Free;
+    end;
+end;                                    //proc
+
+end. // ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
 
 // ------------------------------------------------------------------------------
 // File: uShopperForm.dfm  [ASCII]  uShopperForm.dfm                           |
-// Stats: lines=124 code=0 procs=0 consts=0 types=0 globals=0 uses=0           |
+// Stats: lines=245 code=0 procs=0 consts=0 types=0 globals=0 uses=0           |
 object ShopperForm: TShopperForm
-  Left = 418
-  Top = 233
+  Left = 680
+  Top = 218
   Width = 980
   Height = 562
-  Caption = 'ShopperForm'
+  Caption = 'Shopper'
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
@@ -95,6 +1631,8 @@ object ShopperForm: TShopperForm
   Font.Style = []
   KeyPreview = True
   OldCreateOrder = False
+  OnCreate = FormCreate
+  OnDestroy = FormDestroy
   OnKeyPress = FormKeyPress
   PixelsPerInch = 96
   TextHeight = 13
@@ -124,9 +1662,49 @@ object ShopperForm: TShopperForm
     Width = 964
     Height = 40
     Align = alTop
-    Caption = 'pnlUp'
+    BevelOuter = bvNone
+    Color = 3030287
     Constraints.MinHeight = 40
     TabOrder = 0
+    DesignSize = (
+      964
+      40)
+    object lblHeader: TLabel
+      Left = 12
+      Top = 11
+      Width = 67
+      Height = 19
+      Caption = 'Shopper'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWhite
+      Font.Height = -16
+      Font.Name = 'Tahoma'
+      Font.Style = [fsBold]
+      ParentFont = False
+    end
+    object lblServer: TLabel
+      Left = 110
+      Top = 14
+      Width = 31
+      Height = 13
+      Caption = 'server'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = 13231039
+      Font.Height = -11
+      Font.Name = 'Tahoma'
+      Font.Style = []
+      ParentFont = False
+    end
+    object btnShop: TButton
+      Left = 836
+      Top = 8
+      Width = 118
+      Height = 25
+      Anchors = [akTop, akRight]
+      Caption = 'Open shop.html'
+      TabOrder = 0
+      OnClick = btnShopClick
+    end
   end
   object pnlBottom: TPanel
     Left = 0
@@ -134,9 +1712,20 @@ object ShopperForm: TShopperForm
     Width = 964
     Height = 40
     Align = alBottom
-    Caption = 'pnlBottom'
+    BevelOuter = bvNone
     Constraints.MinHeight = 40
     TabOrder = 1
+    object lblStatus: TLabel
+      Left = 0
+      Top = 0
+      Width = 964
+      Height = 40
+      Align = alClient
+      AutoSize = False
+      Caption = '  Ready'
+      Layout = tlCenter
+      WordWrap = True
+    end
   end
   object pnlCenter: TPanel
     Left = 0
@@ -144,66 +1733,134 @@ object ShopperForm: TShopperForm
     Width = 964
     Height = 423
     Align = alClient
+    BevelOuter = bvNone
     TabOrder = 2
     object splLeft: TSplitter
       Left = 181
-      Top = 1
+      Top = 0
       Width = 10
-      Height = 421
+      Height = 423
       Color = clScrollBar
       ParentColor = False
     end
     object splRight: TSplitter
-      Left = 773
-      Top = 1
+      Left = 774
+      Top = 0
       Width = 10
-      Height = 421
+      Height = 423
       Align = alRight
       Color = clScrollBar
       ParentColor = False
     end
     object pnlLeft: TPanel
-      Left = 1
-      Top = 1
-      Width = 180
-      Height = 421
+      Left = 0
+      Top = 0
+      Width = 181
+      Height = 423
       Align = alLeft
-      Caption = 'pnlLeft'
+      BevelOuter = bvNone
       Constraints.MinHeight = 40
       Constraints.MinWidth = 180
       TabOrder = 0
+      object lblCarts: TLabel
+        Left = 0
+        Top = 0
+        Width = 181
+        Height = 22
+        Align = alTop
+        AutoSize = False
+        Caption = '  CARTS'
+        Color = clBtnFace
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -11
+        Font.Name = 'Tahoma'
+        Font.Style = [fsBold]
+        ParentColor = False
+        ParentFont = False
+        Layout = tlCenter
+      end
+      object lstCarts: TListBox
+        Left = 0
+        Top = 22
+        Width = 181
+        Height = 401
+        Style = lbOwnerDrawFixed
+        Align = alClient
+        BorderStyle = bsNone
+        ItemHeight = 26
+        TabOrder = 0
+        OnClick = lstCartsClick
+        OnDrawItem = lstCartsDrawItem
+      end
     end
     object pnlRight: TPanel
-      Left = 783
-      Top = 1
+      Left = 784
+      Top = 0
       Width = 180
-      Height = 421
+      Height = 423
       Align = alRight
-      Caption = 'pnlRight'
+      BevelOuter = bvNone
       Constraints.MinHeight = 40
       Constraints.MinWidth = 180
       TabOrder = 1
+      object lblItems: TLabel
+        Left = 0
+        Top = 0
+        Width = 180
+        Height = 22
+        Align = alTop
+        AutoSize = False
+        Caption = '  CART ITEMS'
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -11
+        Font.Name = 'Tahoma'
+        Font.Style = [fsBold]
+        ParentFont = False
+        Layout = tlCenter
+      end
+      object lstItems: TListBox
+        Left = 0
+        Top = 22
+        Width = 180
+        Height = 401
+        Style = lbOwnerDrawFixed
+        Align = alClient
+        BorderStyle = bsNone
+        ItemHeight = 24
+        TabOrder = 0
+        OnClick = lstItemsClick
+        OnDrawItem = lstItemsDrawItem
+      end
     end
     object pnlMain: TPanel
       Left = 191
-      Top = 1
-      Width = 582
-      Height = 421
+      Top = 0
+      Width = 583
+      Height = 423
       Align = alClient
-      Caption = 'pnlMain'
+      BevelOuter = bvNone
+      Color = 2104086
       Constraints.MinHeight = 40
       Constraints.MinWidth = 40
       TabOrder = 2
       object pbMain: TPaintBox
-        Left = 1
-        Top = 1
-        Width = 580
-        Height = 419
+        Left = 0
+        Top = 0
+        Width = 583
+        Height = 423
         Align = alClient
         Constraints.MinHeight = 40
+        OnPaint = pbMainPaint
       end
     end
   end
+  object tmrShopper: TTimer
+    OnTimer = tmrShopperTimer
+    Left = 8
+    Top = 8
+  end
 end
 
-// TOTAL ShopperProject: files=3 lines=64 code=4 procs=1 consts=0 types=1 globals=2 uses=18 comment=5 blank=13
+// TOTAL ShopperProject: files=6 lines=1587 code=475 procs=66 consts=0 types=5 globals=4 uses=47 comment=163 blank=160

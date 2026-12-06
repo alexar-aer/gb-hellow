@@ -1,14 +1,14 @@
 //******************************************************************************
 //------------------------------ Project: CSVTool ------------------------------
 //  Main    : CSVTool.dpr                                                      |
-//  Date    : ??, 05.12.2026 15:05:41                                          |
-//  Root    : C:\DEV\Projects\AmwayShop\                                       |
-//  Files   : 04                                                               |
+//  Date    : ??, 06.12.2026 01:49:16                                          |
+//  Root    : C:\DEV\Projects\gb-hellow\AmwayShop\                             |
+//  Files   : 25                                                               |
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 
 // ------------------------------------------------------------------------------
 // File: CSVTool.dpr  [ANSI-1251]  Tools\CSVTool.dpr                           |
-// Stats: lines=218 code=40 procs=0 consts=0 types=0 globals=0 uses=12         |
+// Stats: lines=177 code=71 procs=0 consts=0 types=0 globals=0 uses=26         |
 ///CSVTool /cart "client=7022786528&0001=2&0002=1&delivery=250" /sign
 //CSVTool /price 0001
 //CSVTool /price 0001 3 /goods price_2026.csv /sign
@@ -20,431 +20,359 @@
 //CSVTool /edit "Home;0001;LOC 1L;1000;1200;900;1100,50;2,50;1234567890123;https://kz.amway.com/p/0001;Pack=12" /client 7022786528
 //CSVTool /edit "article=0001&name=LOC+1L&retail=1200&buy=900&wholesale=1100,50&pv=2,50&weight=1000" /client 7022786528
 program CSVTool;
-
 {$APPTYPE CONSOLE}
-
 uses
-  SysUtils,
-  Classes,
-  Dialogs,
-  uTypes in '..\utypes.pas',
-  uTools in '..\utools.pas',
-  uConsts in '..\uconsts.pas',
-  uCSVdriver in '..\ucsvdriver.pas',
-  uConfig in '..\uconfig.pas',
-  uRichTools in '..\uRichTools.pas',
-  uToolsStr in '..\..\Shared\utoolsstr.pas',
-  uToolsNum in '..\..\Shared\utoolsnum.pas',
-  uToolsSys in '..\..\Shared\utoolssys.pas';
+  SysUtils, Classes,
+  uTypes      in '..\..\Shared\utypes.pas',
+  uConsts     in '..\..\Shared\uconsts.pas',
+  uToolsNum   in '..\..\Shared\utoolsnum.pas',
+  uToolsStr   in '..\..\Shared\utoolsstr.pas',
+  uToolsSys   in '..\..\Shared\utoolssys.pas',
+  uPaths      in '..\..\Shared\upaths.pas',
+  uDict       in '..\..\Shared\udict.pas',
+  uSrcConsts  in '..\..\Shared\usrcconsts.pas',
+  uSrcTypes   in '..\..\Shared\usrctypes.pas',
+  uSrcTools   in '..\..\Shared\usrctools.pas',
+  uProgress   in '..\..\Shared\uprogress.pas',
+  uConfig     in '..\..\Shared\uconfig.pas',
+  uCalc       in '..\..\Shared\ucalc.pas',
+  uCSVparse   in '..\..\Shared\ucsvparse.pas',
+  uCSVdriver  in '..\..\Shared\ucsvdriver.pas',
+  uHash       in '..\..\Shared\uhash.pas',
+  uPriceList  in '..\..\Shared\upricelist.pas',
+  uGoodsCache in '..\..\Shared\ugoodscache.pas',
+  uIni        in '..\..\Shared\uini.pas',
+  uHttpCode   in '..\..\Shared\uhttpcode.pas',
+  uApi        in '..\..\Shared\uapi.pas',
+  uCart       in '..\..\Shared\ucart.pas',
+  uClients    in '..\..\Shared\uclients.pas',
+  uCli        in '..\..\Shared\ucli.pas';
 
-procedure PrintHeaders(AHeaders: TStringList);
+function IsArticleParam(const S: string): Boolean;
 var
-    i                    : Integer;
+  i: Integer;
 begin
-    WriteLn('=== Заголовки файла ===');
-    for i := 0 to AHeaders.Count - 1 do
-        WriteLn(Format(' [%d] %s', [i, AHeaders[i]]));
-end;                                    //proc
+  Result := False;
+  if (S = '') or (Length(S) > C_StringMaxLen) then Exit;
+  if S[1] in ['/', '-'] then Exit;
+  i := 1;
+  while i <= Length(S) do begin
+    if not (S[i] in ['0'..'9', 'A'..'Z', 'a'..'z']) then Exit;
+    Inc(i);
+  end;
+  Result := True;
+end;
 
-procedure PrintProductFields;
+function BaseGoods: string;
 begin
-    Writeln;
-    Writeln('=== Поля товара (введите их индексы через точку с запятой) ===');
-    Writeln('  0: Group (Группа)');
-    Writeln('  1: Article (Артикул)');
-    Writeln('  2: Barcode (Штрихкод)');
-    Writeln('  3: Name (Название)');
-    Writeln('  4: PackValue100 (PV * 100, запятая игнорируется)');
-    Writeln('  5: PackQty (Штук в упаковке)');
-    Writeln('  6: Weight (Вес/Объем)');
-    Writeln('  7: PriceBuy (Закупка)');
-    Writeln('  8: PriceRetail (Розница)');
-    Writeln('  9: PriceWholesale (Опт)');
-    Writeln('  10: URL (Ссылка)');
-    Writeln('Используйте -1 или пропустите (;;), если поля нет в CSV.');
-end;                                    //proc
+  if (Pos(':', Config.FileName) > 0) or (Copy(Config.FileName, 1, 2) = '\\') then
+    Result := Config.FileName
+  else
+    Result := Config.PathBase + Config.FileName;
+end;
 
-procedure PrintMappedProduct(const Pr: TProduct);
+function Ask(const ACaption, ADef: string): string;
+var
+  s: string;
 begin
-    Writeln(Spaces(50, '-'));
-    Writeln(' 0: Group:            ', Pr.GroupName);
-    Writeln(' 1: Article:          ', Pr.Article);
-    Writeln(' 2: Barcode:          ', Pr.Barcode);
-    Writeln(' 3: Name:             ', Pr.Name);
-    Writeln(' 4: PV*100:           ', Pr.PackValue100);
-    Writeln(' 5: PackQty:          ', Pr.PackQty);
-    Writeln(' 6: Weight:           ', Pr.Weight);
-    Writeln(' 7: PriceBuy:         ', Pr.PriceBuy);
-    Writeln(' 8: PriceRetail:      ', Pr.PriceRetail);
-    Writeln(' 9: PriceWholesale100:', Pr.PriceWholesale100);
-    Writeln('10: URL:              ', Pr.URL);
-    Writeln('-------------------------------------------------');
-end;                                    //proc
+  Write(ACaption + ' [' + ADef + ']: ');
+  ReadLn(s);
+  s := Trim(s);
+  if s = '' then Result := ADef else Result := s;
+end;
+
+function AskInt(const ACaption: string; ADef: Int64): Int64;
+begin
+  Result := SI0(Ask(ACaption, LZ(ADef, 1)), ADef);
+end;
+
+function Ask100(const ACaption: string; ADef: Int64): Int64;
+begin
+  Result := SI100(Ask(ACaption, LZ100(ADef)));
+end;
+
+/// Интерактивное редактирование товара: Enter = оставить текущее значение
+procedure EditInteractive(const ACode: string; AClient: Int64);
+var
+  cache: TGoodsCache;
+  list: TProductDynArray;
+  Pr: TProduct;
+  target, cliFile: string;
+  client: Int64;
+begin
+  LoadIni;
+  client := AClient;
+  if client <= 0 then client := AskInt('Client number (0 = base price)', 0);
+  cliFile := '';
+  if client > 0 then cliFile := ClientGoodsPath(client);
+
+  cache := TGoodsCache.Create;
+  try
+    cache.Refresh(BaseGoods, cliFile);   /// наследующий прайс: база + клиент
+    Pr := cache.Product(ACode);
+  finally
+    cache.Free;
+  end;
+  if Pr.Article = '' then begin
+    Pr := EmptyProduct;
+    Pr.Article := ACode;
+    WriteLn('New article: ' + ACode);
+  end;
+
+  if client > 0 then target := cliFile else target := BaseGoods;
+  LoadGoods(target, list);
+
+  WriteLn('');
+  WriteLn('Editing ' + Pr.Article + '  ->  ' + ExtractFileName(target));
+  WriteLn('Empty input keeps current value.');
+  WriteLn('');
+  Pr.GroupName         := Ask('Group', Pr.GroupName);
+  Pr.Article           := Ask('Article', Pr.Article);
+  Pr.Name              := Ask('Name', Pr.Name);
+  Pr.Weight            := Ask('Weight', Pr.Weight);
+  Pr.PriceRetail       := AskInt('Retail KZ', Pr.PriceRetail);
+  Pr.PriceBuy          := AskInt('Buy KZ', Pr.PriceBuy);
+  Pr.PriceWholesale100 := Ask100('Turnover', Pr.PriceWholesale100);
+  Pr.PackValue100      := Ask100('PV', Pr.PackValue100);
+  Pr.Barcode           := Ask('Barcode', Pr.Barcode);
+  Pr.URL               := Ask('URL', Pr.URL);
+  Pr.PackQty           := AskInt('Pack', Pr.PackQty);
+  Pr.Comment           := Ask('Comment', CommentText(Pr.Comment));
+
+  if Pr.Barcode = '' then Pr.Barcode := Pr.Article + CSV_BARCODE_SUFFIX;
+  if Pr.URL = '' then Pr.URL := CSV_URL_PREFIX + Pr.Article;
+
+  if (client <= 0) and (LowerCase(Ask('Write to BASE price? (y/N)', 'N')) <> 'y') then begin
+    WriteLn('Cancelled.');
+    Exit;
+  end;
+
+  UpsertProduct(list, Pr);
+  SaveGoods(target, list);
+  WriteLn('');
+  WriteLn('Saved: ' + ExtractFileName(target) + '  rows=' + LZ(Length(list), 1));
+  WriteLn(FormatProduct(Pr));
+  WriteLn('Total RUB=' + LZ(ProductTotalRUR(Pr,
+    EffectiveRate(Config.RatePer10000, Config.FeeComission), Config.Delivery), 1));
+end;
 
 var
-    CSVReader            : TCSVReader;
-    CSVFileName          : string;
-    Products             : TProductDynArray;
-    i                    : Integer;
-    IsOEM                : Boolean;
-    SingleRow            : TStringList;
-    Mapping              : TFieldMapping;
-    MappingStr, Answer   : string;
-    Prod                 : TProduct;
-
+  i: Integer;
+  s, k, code: string;
+  client: Int64;
 begin
-    SetupConsole(1251);
-    RunCli;
-Exit;
-    CSVFileName := '..\' //+ ExtractFilePath(ParamStr(0))
-    + CSV_FILE_NAME;
-    if not FileExists(CSVFileName) then begin
-        Writeln('File "' + CSVFileName + '" not exists!');
-        ReadLn;
-        Exit;
-    end;
-
-    SingleRow := TStringList.Create;
-    singleRow.Delimiter := CSV_SEPARATOR;
-    CSVReader := TCSVReader.Create(CSVFileName);
-    try
-        try
-            // 1. Автоопределение кодировки и настройка консоли
-            IsOEM := not
-                TCSVReader.DetectAnsiEncoding(CSVFileName);
-            if not IsOEM then begin
-                SetupConsole;
-                WriteLn('Кодировка файла ' + CSVFileName +
-                    ': ANSI Windows-1251');
-            end;
-
-            // 2. Чтение заголовков и первой строки данных
-            SingleRow := TCSVReader.GetSingleRow(CSVFileName, 1,
-                IsOEM);
-            if SingleRow.Count = 0 then begin
-                Writeln('No headers!');
-                ReadLn;
-                Exit;
-            end else
-                WriteLn(SingleRow.DelimitedText);
-            PrintHeaders(SingleRow);
-            PrintProductFields;
-
-            SingleRow := TCSVReader.GetSingleRow(CSVFileName, 2,
-                IsOEM);
-            if SingleRow.Count = 0 then begin
-                Writeln('No data lines!');
-                Readln;
-                Exit;
-            end else
-                WriteLn(SingleRow.CommaText);
-
-            // 3. Цикл интерактивного маппинга
-            MappingStr := COL_DEFAULT_MAP;
-            while True do begin
-                Writeln;
-                Writeln('=== Маппинг полей (например: 0;1;-1;2;7;-1;-1;4;5;6;-1) ===');
-                Write(MappingStr);
-                Write(' >');
-                Readln(Answer);
-                MappingStr := IfThen(Answer <> '', Answer,
-                    MappingStr);
-
-                ParseMappingString(MappingStr, Mapping);
-                Prod := CSVReader.MapAndCreateProduct(SingleRow, Mapping);
-                WriteLn(GetRowProduct(Prod));
-                PrintMappedProduct(Prod);
-
-                Write('Всё правильно? (y/д - да, n/н - нет): ');
-                Readln(Answer);
-                Answer := LowerCase(Trim(Answer));
-                if (Answer = 'y') or (Answer = 'yes') or (Answer =
-                    'д')
-                    or (Answer
-                    = 'да') then Break;
-            end;
-
-            // 4. Загрузка всех данных с подтверждённым маппингом
-            Writeln;
-            Writeln('Загрузка всех товаров...');
-            //CSVReader.AnsiCoding := not IsOEM;
-            CSVReader.Mapping := Mapping;
-            if CSVReader.Load(Products) then begin
-                SingleRow.Clear;
-                Msg('Всего товаров', LZ(Length(Products)));
-                Writeln('--- Первые 3 и один последний товар ---');
-                i := 0;
-                while i < High(Products) do begin
-                    Prod := Products[i];
-                    if i < 3 then Writeln(FormatProduct(Prod, i + 1));
-                    SingleRow.Add(GetRowProduct(Prod));
-                    Inc(i);
-                end;
-                Writeln('...');
-                Prod := Products[i];
-                Writeln(FormatProduct(Prod, i + 1));
-                SingleRow.Add(GetRowProduct(Prod));
-            end else
-                Writeln('Ошибка загрузки данных.');
-
-            // 5. Вывод итоговой строки для константы
-            MappingStr := '';
-            for i := Low(Mapping) to High(Mapping) do begin
-                MappingStr := MappingStr + (IntToStr(Mapping[i]));
-                if i < High(Mapping) then
-                    MappingStr := MappingStr + ';';
-            end;
-            Writeln;
-            Writeln('=== ИТОГОВАЯ СТРОКА МАППИНГА ===');
-            Writeln('Скопируйте её и вставьте в параметры основной программы:');
-            Writeln('MAPPING_STRING = ' + MappingStr);
-
-            Write('Сохранить отформатированные данные? (y/д - да, n/н - нет): ');
-            Readln(Answer);
-            Answer := LowerCase(Trim(Answer));
-            if (Answer = 'y') or (Answer = 'yes') or (Answer =
-                'д')
-                or (Answer
-                = 'да') then begin
-                Answer := '';
-                Write('Enter file name (default: "AMWAY_' +
-                    CSV_FILE_NAME + '") >');
-                Readln(Answer);
-                if Answer = '' then
-                    Answer := 'AMWAY_' + CSV_FILE_NAME;
-                SingleRow.SaveToFile(Answer);
-            end;                        //if Answer=YES
-        except
-            on E: Exception do
-                Writeln(E.ClassName, ': ', E.Message);
+  SetupConsole(1251);
+  code := '';
+  client := 0;
+  i := 1;
+  while i <= ParamCount do begin
+    s := ParamStr(i);
+    if (s <> '') and (s[1] in ['/', '-']) then begin
+      k := LowerCase(Copy(s, 2, Length(s)));
+      if k = 'client' then begin
+        if i < ParamCount then begin
+          Inc(i);
+          client := SI0(ParamStr(i));
         end;
-        Writeln;
-        Write('Press ENTER to exit.');
-        Readln;
-    finally
-        SingleRow.Free;
-        CSVReader.Free;
+      end;
+    end
+    else if code = '' then code := s;
+    Inc(i);
+  end;
+
+  if (code <> '') and IsArticleParam(code) then
+    EditInteractive(code, client)
+  else
+    RunCli;
+  ReadLn;  
+end.
+
+// ------------------------------------------------------------------------------
+// File: utypes.pas  [ANSI-1251]  ..\Shared\utypes.pas                         |
+// Stats: lines=79 code=14 procs=2 consts=0 types=8 globals=0 uses=3           |
+/// Common types (shared D7/FPC)
+/// Common types (shared D7/FPC)
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+//      ProjectShop v. 2026.11.29  Shared                             //
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uTypes;
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+interface
+uses
+    Classes,
+    SysUtils,
+    uConsts;
+
+type
+    TFileEnc = (feUTF8, feANSI, feOEM);
+    TFieldMapping = array[0..CSV_MAX_FIELDS_COUNT - 1] of Integer;
+
+    TProduct = record
+        GroupName, Article, Name, Weight: string;
+        PriceRetail, PriceBuy: Int64;
+        PriceWholesale100, PackValue100: Int64;
+        Barcode, URL: string;
+        Comment: string;// колонка 10 до конца строки
+        PackQty: Int64;// разбирается из Comment
     end;
+
+    TCartItem = record
+        ProductIndex, Qty: Integer;
+    end;
+
+    TCartTotal = record
+        Names, Quantity,
+            PackValue100, Weight, Delivery,
+            PriceBuy, PriceRetail,
+            PriceWholesale100: Cardinal;
+    end;
+
+    TCartDynArray = array of TCartItem;
+    TProductDynArray = array of TProduct;
+    TIntegerDynArray = array of Integer;
+
+function EmptyProduct: TProduct;
+function DemoProduct: TProduct;
+
+implementation
+
+function EmptyProduct: TProduct;
+begin
+    Result.Article := '254013';         //'254014'
+    Result.Barcode := '254013';         //'254014'
+    Result.GroupName := 'AUXILIARY';
+    Result.Name := 'Standart-Renewal';  //Late-Renewal
+    Result.Weight := '0';
+    Result.URL := 'https://www.kz.amway.com/servisnyj-sbor/p/254013';
+    Result.PackValue100 := 0;
+    Result.PackQty := 1;
+    Result.PriceBuy := 2800;
+    Result.PriceRetail := 2800;
+    Result.PriceWholesale100 := 0;
+end;
+
+function DemoProduct: TProduct;
+begin
+    with Result do begin
+        Article := '0001';
+        Barcode := '00001';
+        GroupName := 'AMWAY HOME';
+        Name := 'LOC 1L';
+        Weight := '1000ml';
+        URL := 'https://kz.amway.com/p/0001';
+        PackValue100 := 502;            //5,02 PV
+        PackQty := 12;
+        PriceBuy := 5015;
+        PriceRetail := 5090;
+        PriceWholesale100 := 391638;
+    end;                                //with Result
+end;                                    //func DemoProduct
 end.
 
 
 // ------------------------------------------------------------------------------
-// File: utoolsstr.pas  [OEM-866]  ..\Shared\utoolsstr.pas                     |
-// Stats: lines=216 code=100 procs=17 consts=0 types=0 globals=5 uses=6        |
-/// String helpers (shared)
+// File: uconsts.pas  [ANSI-1251]  ..\Shared\uconsts.pas                       |
+// Stats: lines=102 code=0 procs=0 consts=58 types=0 globals=2 uses=2          |
+/// Common constants (shared D7/FPC, ASCII-only literals)
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
-unit uToolsStr;
+unit uConsts;
 {$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
 interface
 uses
-    /// 1 Commons uses:
-    SysUtils,
+    Classes,
+    SysUtils;
 
-    ///а3 Project uses:
-    uConsts,
-    uTypes,
-    uToolsNum;
+const
+    DEBUG                : Boolean = False;
+	IS_CONTROLLER        : Boolean = True;
+    C_WhiteSpace         = [#0..' '];
+    C_DecimalSeparators  = [',', '.'];
+    C_StringMaxLen       = 20;
+    C_ZERO               = 0;
+    C_DEFAULT            = -1;
+    CRLF                 = #13#10;
+	
+    STRING_SEPARATOR     = CRLF;
+    CSV_SEPARATOR        = ';';
+    CSV_FILE_NAME        = 'goods.csv';
+    CART_FILE_NAME       = 'cart.txt';
+    CART_ImageExt        = '.jpg';
+    CART_ImageMask       = '*.jpg';
+    CSV_URL_PREFIX       = 'https://kz.amway.com/p/';
+    CSV_BARCODE_SUFFIX   = 'RU';
+    C_FOLDER_IMAGES      = 'Images';
+    C_FOLDER_COMMENTS    = 'Comments';
+    C_RATE_10000TENGE    = 2000; //05.12.2026 = 1825,41
+    C_FEE_COMISSION      = 10;
+    C_DELIVERY           = 250; // RUR Delivery of 1000g from Almaty to SPb
+    C_RATE_WHOLESALE_PV  = 780;  //Rate by PV
+    CSV_MAX_FIELDS_COUNT = 100;
+    CSV_CHECK_INTERVAL   = 30;
+    C_Timer_Interval     = 100;
 
-function LZ(const V: Integer; const Width: Word = 2): string;
-function LZ100(const V: Integer): string;
-function SI0(const S: string; const DefVal: Integer = 0): Integer;
-function SI100(const S: string; MaxDecimals: Word = 2): Integer;
-function Trim(const S: string): string;
-function TrimLeft(const S: string): string;
-function TrimRight(const S: string): string;
-function Spaces(const Count: Integer = 10; const Spc: string = ' '):
-    string;
-function MaxSymbols(const S: string; MaxLen: Word = C_StringMaxLen):
-    string;
-function IfThen(const What: Boolean; const IfTrue, IfFalse: string):
-    string; overload;
-function IfThen(const What: Boolean; const IfTrue, IfFalse: Integer):
-    Integer; overload;
-function TENGE(const Sum: Integer = 0): string;
-function RUR(const Sum: Integer = 0): string;
-function EUR(const Sum: Integer = 0): string;
-function FilterSafeURL(const S: string): string;
-function AtRate(const ARatePer10000: Integer): string;
-function FormatProduct(const AProduct: TProduct;
-    const AIndex: Integer = 0): string;
+    COL_GROUP            = 0;
+    COL_ARTICLE          = 1;
+    COL_NAME             = 2;
+    COL_WEIGHT           = 3;
+    COL_RETAIL           = 4;   /// до регистрации
+    COL_BUY              = 5;   /// после регистрации
+    COL_WHOLESALE        = 6;   /// величина оборота, N100
+    COL_PV               = 7;   /// баллы, N100
+    COL_BARCODE          = 8;
+    COL_URL              = 9;
+    COL_COMMENT          = 10;
+    CSV_FIELDS_COUNT     = 11;
+    COL_DEFAULT_MAP      = '0;1;2;3;4;5;6;7;8;9;10';
+
+    /// ключи доп. значений в комментарии
+    C_X_PACK             = 'Pack';
+    C_X_RATE             = 'Rate';
+    C_X_RUB_RETAIL       = 'RUBr';
+    C_X_RUB_BUY          = 'RUBb';
+    C_X_RUB_WHOLESALE    = 'RUBw';
+
+    C_APP_VERSION        = '2026.12.05';
+    C_SECRETS_FILE       = '..\_SECRETS\secrets.ini';
+    /// Currency / header literals: byte-escapes per target codepage
+{$IFDEF FPC}
+    C_RUR                = #$D1#$80#$D1#$83#$D0#$B1; /// 'руб' UTF-8
+    C_TG                 = #$D1#$82#$D0#$B3; /// 'тг'  UTF-8
+    C_EUR                = #$D0#$B5#$D0#$B2#$D1#$80#$D0#$BE;  /// 'евро' UTF-8
+    C_CSV_HEADER         =
+        #$D0#$90#$D1#$80#$D1#$82#$D0#$B8#$D0#$BA#$D1#$83#$D0#$BB#$D1#$8C;
+    C_DELIV              = #$D0#$B4#$D0#$BE#$D1#$81#$D1#$82;  /// 'дост' UTF-8
+{$ELSE}
+    C_RUR                = #240#243#225; /// 'руб' ANSI-1251
+    C_TG                 = #242#227;    /// 'тг'  ANSI-1251
+    C_EUR                = #229#226#240#238; /// 'евро' ANSI-1251
+    C_CSV_HEADER         = #192#240#242#232#234#243#235;  /// 'Артикул' ANSI-1251
+    C_DELIV              = #228#238#241#242; /// 'дост' ANSI-1251
+{$ENDIF}
+
+    C_JOURNAL_FILE       = 'CartJournal.txt';
+    C_CART_PREFIX        = 'Cart_';
+    C_CLIENT_DIGITS      = 10;
+    C_RENEW_ARTICLE      = '254013';
+    C_RENEW_KZ           = 2800;
+
+{$IFDEF FPC}
+    C_CLIENT             =
+        #$D0#$9A#$D0#$BB#$D0#$B8#$D0#$B5#$D0#$BD#$D1#$82; /// Клиент
+    C_RENEW              = #$D0#$9D#$D0#$B5#$D0#$BE#$D0#$B1#$D1#$85#$D0#$BE#$D0#$B4#$D0#$B8#$D0#$BC#$D0#$BE#$20
+        + #$D0#$BF#$D1#$80#$D0#$BE#$D0#$B4#$D0#$BB#$D0#$B5#$D0#$BD#$D0#$B8#$D0#$B5;  /// Необходимо продление
+    C_FOR                = #$D0#$B7#$D0#$B0; /// за
+    C_YEAR               = #$D0#$B3#$D0#$BE#$D0#$B4; /// год
+    C_MONTH              = #$D0#$BC#$D0#$B5#$D1#$81#$D1#$8F#$D1#$86;  /// месяц
+{$ELSE}
+    C_CLIENT             = #202#235#232#229#237#242;
+    C_RENEW              =
+        #205#229#238#225#245#238#228#232#236#238#32#239#240#238#228#235#229#237#232#229;
+    C_FOR                = #231#224;
+    C_YEAR               = #227#238#228;
+    C_MONTH              = #236#229#241#255#246;
+{$ENDIF}
 implementation
-// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
-uses
-    ucalc,
-    uconfig;
 
-function LZ(const V: Integer; const Width: Word): string;
-begin
-    if V < 0 then Result := '-' + LZ(-V, Max(Width - 1, 1))
-    else begin
-        Result := IntToStr(V);
-        while Length(Result) < Width do Result := '0' + Result;
-    end;
-end;
-
-function LZ100(const V: Integer): string;
-begin
-    Result := LZ(V div 100) + ',' + LZ(V mod 100);
-end;
-
-function SI0(const S: string; const DefVal: Integer): Integer;
-var
-    i, code              : Integer;
-    t                    : string;
-begin
-    t := '';
-    for i := 1 to Length(S) do
-        if S[i] in ['0'..'9'] then t := t + S[i];
-    if t = '' then Result := DefVal
-    else begin
-        Val(t, Result, code);
-        if code <> 0 then Result := DefVal;
-    end;
-end;
-
-function SI100(const S: string; MaxDecimals: Word): Integer;
-var
-    i, code, DecCount    : Integer;
-    t                    : string;
-    SeenDot              : Boolean;
-begin
-    Result := 0;
-    t := '';
-    DecCount := 0;
-    SeenDot := False;
-    i := 1;
-    while (i <= Length(S)) and (DecCount < MaxDecimals) do begin
-        if S[i] in ['0'..'9'] then begin
-            t := t + S[i];
-            if SeenDot then Inc(DecCount);
-        end else if S[i] in C_DecimalSeparators then
-            SeenDot := True;
-        Inc(i);
-    end;
-    while DecCount < MaxDecimals do begin
-        t := t + '0';
-        Inc(DecCount);
-    end;
-    if t <> '' then begin
-        Val(t, Result, code);
-        if code <> 0 then Result := 0;
-    end;
-end;
-
-function Trim(const S: string): string;
-var
-    Ofs, Len             : Integer;
-begin
-    Len := Length(S);
-    while (Len > 0) and (S[Len] in C_WhiteSpace) do Dec(Len);
-    Ofs := 1;
-    while (Ofs <= Len) and (S[Ofs] in C_WhiteSpace) do Inc(Ofs);
-    Result := Copy(S, Ofs, 1 + Len - Ofs);
-end;
-
-function TrimLeft(const S: string): string;
-var
-    i, l                 : Integer;
-begin
-    l := Length(S);
-    i := 1;
-    while (i <= l) and (S[i] in C_WhiteSpace) do Inc(i);
-    Result := Copy(S, i, l);
-end;
-
-function TrimRight(const S: string): string;
-var
-    l                    : Integer;
-begin
-    l := Length(S);
-    while (l > 0) and (S[l] in C_WhiteSpace) do Dec(l);
-    Result := Copy(S, 1, l);
-end;
-
-function Spaces(const Count: Integer; const Spc: string): string;
-var
-    i                    : Integer;
-begin
-    Result := '';
-    for i := 1 to Count do Result := Result + Spc;
-end;
-
-function MaxSymbols(const S: string; MaxLen: Word): string;
-begin
-    if Length(S) > MaxLen then Result := Copy(S, 1, MaxLen) else
-        Result := S;
-end;
-
-function IfThen(const What: Boolean; const IfTrue, IfFalse: string):
-    string;
-begin
-    if What then Result := IfTrue else Result := IfFalse;
-end;
-
-function IfThen(const What: Boolean; const IfTrue, IfFalse: Integer):
-    Integer;
-begin
-    if What then Result := IfTrue else Result := IfFalse;
-end;
-
-function TENGE(const Sum: Integer): string;
-begin
-    Result := C_TG;
-    if Sum <> 0 then Result := LZ(Sum) + Result;
-end;
-
-function RUR(const Sum: Integer): string;
-begin
-    Result := C_RUR;
-    if Sum <> 0 then Result := LZ(Sum) + Result;
-end;
-
-function EUR(const Sum: Integer): string;
-begin
-    Result := C_EUR;
-    if Sum <> 0 then Result := LZ(Sum) + Result;
-end;
-
-function FilterSafeURL(const S: string): string;
-var
-    i                    : Integer;
-    c                    : Char;
-    lowS                 : string;
-begin
-    Result := '';
-    for i := 1 to Length(S) do begin
-        c := S[i];
-        if c in ['A'..'Z', 'a'..'z', '0'..'9', '-', '.', '_', '~',
-            ':',
-            '/', '?', '#', '[', ']', '@', '!', '$', '&', '''', '(',
-            ')',
-            '*', '+', ',', ';', '=', '%'] then
-            Result := Result + c;
-    end;
-    lowS := LowerCase(Trim(Result));
-    if (Pos('http://', lowS) <> 1) and (Pos('https://', lowS) <> 1)
-        then
-        Result := '';
-end;
-
-function AtRate(const ARatePer10000: Integer): string;
-begin
-    Result := '@' + LZ100(InverseRate100(ARatePer10000)) + C_TG;
-end;
-
-function FormatProduct(const AProduct: TProduct; const AIndex: Integer
-    = 0): string;
-begin
-    Result := Format('(%s) %s [%s] | %d %s / %d %s | %s PV',
-        [AProduct.Article, AProduct.Name, AProduct.Weight,
-        AProduct.PriceRetail, C_TG,
-            ProductTotalRUR(AProduct, Config.RatePer10000,
-            Config.Delivery), C_RUR,
-            LZ100(AProduct.PackValue100)]);
-    if AIndex <> 0 then Result := Format('[%d] ', [AIndex]) + Result;
-end;
-
-// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 end.
 
 
@@ -546,6 +474,279 @@ end;
 end.  
 
 // ------------------------------------------------------------------------------
+// File: utoolsstr.pas  [OEM-866]  ..\Shared\utoolsstr.pas                     |
+// Stats: lines=269 code=105 procs=18 consts=0 types=0 globals=5 uses=6        |
+/// String helpers (shared)
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uToolsStr;
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+
+interface
+
+uses
+    /// 1 Commons uses:
+    SysUtils,
+
+    ///а3 Project uses:
+    uConsts,
+    uTypes,
+    uToolsNum;
+
+function LZ(const V: Integer; const Width: Word = 2): string;
+
+function LZ100(const V: Integer): string;
+
+function SI0(const S: string; const DefVal: Integer = 0): Integer;
+
+function SI100(const S: string; MaxDecimals: Word = 2): Integer;
+
+function Trim(const S: string): string;
+
+function TrimLeft(const S: string): string;
+
+function TrimRight(const S: string): string;
+
+function Spaces(const Count: Integer = 10; const Spc: string
+    = ' '): string;
+
+function MaxSymbols(const S: string; MaxLen: Word =
+    C_StringMaxLen): string;
+
+function IfThen(const What: Boolean; const IfTrue, IfFalse:
+    string): string; overload;
+
+function IfThen(const What: Boolean; const IfTrue, IfFalse:
+    Integer): Integer; overload;
+
+function IfThen(const What: Boolean; const IfTrue, IfFalse:
+    Int64): Int64; overload;
+
+function TENGE(const Sum: Integer = 0): string;
+
+function RUR(const Sum: Integer = 0): string;
+
+function EUR(const Sum: Integer = 0): string;
+
+function FilterSafeURL(const S: string): string;
+
+function AtRate(const ARatePer10000: Integer): string;
+
+function FormatProduct(const AProduct: TProduct; const
+    AIndex: Integer = 0): string;
+
+implementation
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+
+uses
+    ucalc,
+    uconfig;
+
+function LZ(const V: Integer; const Width: Word): string;
+begin
+    if V < 0 then
+        Result := '-' + LZ(-V, Max(Width - 1, 1))
+    else begin
+        Result := IntToStr(V);
+        while Length(Result) < Width do
+            Result := '0' + Result;
+    end;
+end;
+
+function LZ100(const V: Integer): string;
+begin
+    Result := LZ(V div 100) + ',' + LZ(V mod 100);
+end;
+
+function SI0(const S: string; const DefVal: Integer): Integer;
+var
+    i, code: Integer;
+    t: string;
+begin
+    t := '';
+    for i := 1 to Length(S) do
+        if S[i] in ['0'..'9'] then
+            t := t + S[i];
+    if t = '' then
+        Result := DefVal
+    else begin
+        Val(t, Result, code);
+        if code <> 0 then
+            Result := DefVal;
+    end;
+end;
+
+function SI100(const S: string; MaxDecimals: Word): Integer;
+var
+    i, code, DecCount: Integer;
+    t: string;
+    SeenDot: Boolean;
+begin
+    Result := 0;
+    t := '';
+    DecCount := 0;
+    SeenDot := False;
+    i := 1;
+    while (i <= Length(S)) and (DecCount < MaxDecimals) do begin
+        if S[i] in ['0'..'9'] then begin
+            t := t + S[i];
+            if SeenDot then
+                Inc(DecCount);
+        end
+        else if S[i] in C_DecimalSeparators then
+            SeenDot := True;
+        Inc(i);
+    end;
+    while DecCount < MaxDecimals do begin
+        t := t + '0';
+        Inc(DecCount);
+    end;
+    if t <> '' then begin
+        Val(t, Result, code);
+        if code <> 0 then
+            Result := 0;
+    end;
+end;
+
+function Trim(const S: string): string;
+var
+    Ofs, Len: Integer;
+begin
+    Len := Length(S);
+    while (Len > 0) and (S[Len] in C_WhiteSpace) do
+        Dec(Len);
+    Ofs := 1;
+    while (Ofs <= Len) and (S[Ofs] in C_WhiteSpace) do
+        Inc(Ofs);
+    Result := Copy(S, Ofs, 1 + Len - Ofs);
+end;
+
+function TrimLeft(const S: string): string;
+var
+    i, l: Integer;
+begin
+    l := Length(S);
+    i := 1;
+    while (i <= l) and (S[i] in C_WhiteSpace) do
+        Inc(i);
+    Result := Copy(S, i, l);
+end;
+
+function TrimRight(const S: string): string;
+var
+    l: Integer;
+begin
+    l := Length(S);
+    while (l > 0) and (S[l] in C_WhiteSpace) do
+        Dec(l);
+    Result := Copy(S, 1, l);
+end;
+
+function Spaces(const Count: Integer; const Spc: string): string;
+var
+    i: Integer;
+begin
+    Result := '';
+    for i := 1 to Count do
+        Result := Result + Spc;
+end;
+
+function MaxSymbols(const S: string; MaxLen: Word): string;
+begin
+    if Length(S) > MaxLen then
+        Result := Copy(S, 1, MaxLen)
+    else
+        Result := S;
+end;
+
+function IfThen(const What: Boolean; const IfTrue, IfFalse:
+    string): string;
+begin
+    if What then
+        Result := IfTrue
+    else
+        Result := IfFalse;
+end;
+
+function IfThen(const What: Boolean; const IfTrue, IfFalse:
+    Integer): Integer;
+begin
+    if What then
+        Result := IfTrue
+    else
+        Result := IfFalse;
+end;
+
+function IfThen(const What: Boolean; const IfTrue, IfFalse:
+    Int64): Int64;
+begin
+    if What then
+        Result := IfTrue
+    else
+        Result := IfFalse;
+end;
+
+function TENGE(const Sum: Integer): string;
+begin
+    Result := C_TG;
+    if Sum <> 0 then
+        Result := LZ(Sum) + Result;
+end;
+
+function RUR(const Sum: Integer): string;
+begin
+    Result := C_RUR;
+    if Sum <> 0 then
+        Result := LZ(Sum) + Result;
+end;
+
+function EUR(const Sum: Integer): string;
+begin
+    Result := C_EUR;
+    if Sum <> 0 then
+        Result := LZ(Sum) + Result;
+end;
+
+function FilterSafeURL(const S: string): string;
+var
+    i: Integer;
+    c: Char;
+    lowS: string;
+begin
+    Result := '';
+    for i := 1 to Length(S) do begin
+        c := S[i];
+        if c in ['A'..'Z', 'a'..'z', '0'..'9', '-', '.', '_',
+            '~', ':', '/', '?', '#', '[', ']', '@', '!', '$',
+            '&', '''', '(', ')', '*', '+', ',', ';', '=', '%'] then
+            Result := Result + c;
+    end;
+    lowS := LowerCase(Trim(Result));
+    if (Pos('http://', lowS) <> 1) and (Pos('https://', lowS)
+        <> 1) then
+        Result := '';
+end;
+
+function AtRate(const ARatePer10000: Integer): string;
+begin
+    Result := '@' + LZ100(InverseRate100(ARatePer10000)) + C_TG;
+end;
+
+function FormatProduct(const AProduct: TProduct; const
+    AIndex: Integer = 0): string;
+begin
+    Result := Format('(%s) %s [%s] | %d %s / %d %s | %s PV',
+        [AProduct.Article, AProduct.Name, AProduct.Weight,
+        AProduct.PriceRetail, C_TG, ProductTotalRUR(AProduct,
+        Config.RatePer10000, Config.Delivery), C_RUR, LZ100(AProduct.PackValue100)]);
+    if AIndex <> 0 then
+        Result := Format('[%d] ', [AIndex]) + Result;
+end;
+
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+end.
+
+
+// ------------------------------------------------------------------------------
 // File: utoolssys.pas  [ASCII]  ..\Shared\utoolssys.pas                       |
 // Stats: lines=77 code=23 procs=5 consts=0 types=0 globals=0 uses=3           |
 /// Encoding / console helpers (shared, MSWINDOWS-guarded)
@@ -626,4 +827,3286 @@ end;
 end.
 
 
-// TOTAL CSVTool: files=4 lines=604 code=200 procs=32 consts=0 types=0 globals=7 uses=23 comment=48 blank=60
+// ------------------------------------------------------------------------------
+// File: upaths.pas  [UTF-8]  ..\Shared\upaths.pas                             |
+// Stats: lines=67 code=16 procs=2 consts=0 types=0 globals=0 uses=4           |
+/// Absolute path helpers (shared D7/FPC)
+unit uPaths;
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+
+interface
+
+uses SysUtils,
+    StrUtils,
+    Types,
+    uSrcTools;
+
+function AbsPath(const APath, ABase: string): string;
+function AbsDir(const APath, ABase: string): string;
+
+implementation
+
+function AbsPath(const APath, ABase: string): string;
+var
+    parts, keep          : TStringDynArray;
+    i, n                 : integer;
+    s, drive             : string;
+    tail                 : boolean;
+begin
+    Result := '';
+    if APath = '' then Exit;
+    s := StringReplace(APath, '/', DirSep, [rfReplaceAll]);
+    /// относительный -> достраиваем от базы ДО любой нормализации
+    if not ((Copy(s, 1, 2) = '\\') or ((Length(s) >= 2) and (s[2] =
+        ':'))) then
+        s := IncludeTrailingPathDelimiter(ABase) + s;
+    s := ExpandFileName(s);
+    if Copy(s, 1, 2) = '\\' then Result := (s)
+    else begin
+        tail := s[Length(s)] = DirSep;
+        drive := '';
+        if (Length(s) >= 2) and (s[2] = ':') then begin
+            drive := Copy(s, 1, 2);
+            s := Copy(s, 3, Length(s));
+        end;
+        keep := nil;
+        n := 0;
+        parts := nil;
+        SplitStr(s, DirSep, parts);
+        for i := 0 to High(parts) do begin
+            if (parts[i] = '') or (parts[i] = '.') then Continue;
+            if parts[i] = '..' then begin
+                if n > 0 then Dec(n);
+                Continue;
+            end;
+            SetLength(keep, n + 1);
+            keep[n] := parts[i];
+            Inc(n);
+        end;
+        Result := drive;
+        for i := 0 to n - 1 do Result := Result + DirSep + keep[i];
+        if Result = '' then Result := DirSep;
+        if tail then Result := IncludeTrailingPathDelimiter(Result);
+    end;                                //else if ='//'
+end;
+
+function AbsDir(const APath, ABase: string): string;
+begin
+    Result := IncludeTrailingPathDelimiter(AbsPath(APath, ABase));
+end;
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: udict.pas  [UTF-8]  ..\Shared\udict.pas                               |
+// Stats: lines=116 code=36 procs=7 consts=0 types=1 globals=0 uses=2          |
+/// Multi-level dictionary with per-branch duplicate policy
+{use TDict:
+Root := TDictNode.Create('ALL', False);          /// глобально уникальные
+Proj := Root.Branch(P.Name, False);              /// уникальные по проекту
+ProjAll := Root.Branch(P.Name + '#all', True);   /// с повторами
+FileN := ProjAll.Branch(F.RelPath, True);        /// повторы внутри файла
+AnalyzeUnit(F.Text, F.Stats, FileN);             /// наполняет FileN
+/// уникальные проектные — только те, что реально собраны:
+for k := 0 to FileN.Keys.Count - 1 do
+  if ProjectHasUnit(P, FileN.Keys[k]) then Proj.Add(FileN.Keys[k]);
+Root.MergeUnique(FileN);                          /// все уникальные
+}
+
+unit uDict;
+{$IFDEF FPC}
+{$MODE objfpc}
+{$H+}
+{$ENDIF}
+
+interface
+
+uses Classes,
+    SysUtils;
+
+type
+
+    { TDictNode }
+
+    TDictNode = class
+    private
+        FName: string;
+        FKeys: TStringList; /// имя -> TDictNode, sorted, case-insensitive
+        FDup: boolean; /// ветвь учитывает повторы
+        FHits: integer; /// всего обращений Add в эту ветвь
+        function GetUnique: integer;
+    public
+        constructor Create(const AName: string; ADup: boolean);
+        destructor Destroy; override;
+        function Branch(const AName: string; ADup: boolean):
+            TDictNode;
+        function Add(const AName: string): TDictNode;
+        function Find(const AName: string): TDictNode;
+        procedure MergeUnique(ASrc: TDictNode);
+        property Name: string read FName;
+        property Hits: integer read FHits; /// с повторами
+        property Unique: integer read GetUnique;  /// без повторов
+        property Keys: TStringList read FKeys;
+    end;
+
+implementation
+
+constructor TDictNode.Create(const AName: string; ADup: boolean);
+begin
+    inherited Create;
+    FName := AName;
+    FDup := ADup;
+    FKeys := TStringList.Create;
+    FKeys.Sorted := True;
+    FKeys.CaseSensitive := False;
+    FKeys.Duplicates := dupIgnore;
+end;
+
+destructor TDictNode.Destroy;
+var
+    i                    : integer;
+begin
+    for i := 0 to FKeys.Count - 1 do FKeys.Objects[i].Free;
+    FKeys.Free;
+    inherited;
+end;
+
+function TDictNode.GetUnique: integer;
+begin
+    Result := FKeys.Count;
+end;
+
+function TDictNode.Find(const AName: string): TDictNode;
+var
+    i                    : integer;
+begin
+    Result := nil;
+    if FKeys.Find(AName, i) then
+        Result := TDictNode(FKeys.Objects[i]);
+end;
+
+function TDictNode.Branch(const AName: string; ADup: boolean):
+    TDictNode;
+begin
+    Result := Find(AName);
+    if Result = nil then begin
+        Result := TDictNode.Create(AName, ADup);
+        FKeys.AddObject(AName, Result);
+    end;
+end;
+
+function TDictNode.Add(const AName: string): TDictNode;
+begin
+    Inc(FHits); /// счётчик обращений ветви
+    Result := Find(AName);
+    if Result = nil then begin
+        Result := TDictNode.Create(AName, FDup);
+        Result.FHits := 1;
+        FKeys.AddObject(AName, Result);
+    end
+    else if FDup then Inc(Result.FHits);
+end;
+
+procedure TDictNode.MergeUnique(ASrc: TDictNode);
+var
+    i                    : integer;
+begin
+    for i := 0 to ASrc.FKeys.Count - 1 do Add(ASrc.FKeys[i]);
+end;
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: usrcconsts.pas  [UTF-8]  ..\Shared\usrcconsts.pas                     |
+// Stats: lines=37 code=0 procs=0 consts=14 types=0 globals=0 uses=0           |
+/// Constants for source collector
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uSrcConsts;
+{$IFDEF FPC}
+{$MODE objfpc}{$H+}
+{$WARN 5091 OFF} //Warning of no intialized vars.
+{$ENDIF}
+interface
+
+const
+    CRLF                 = #13#10;
+    SPC                  = ' ';
+    C_SourceSuffix       = 'Source.txt';
+    C_StructSuffix       = 'FolderStructure.txt';
+    C_MaxFiles           = 4000;
+    C_TreeMid            = '+-- ';
+    C_TreeLast           = '\-- ';
+    C_TreeVert           = '|   ';
+    C_TreeSpace          = '    ';
+    C_PadWidth           = 35;
+    C_FirstLineMax       = 62;
+    /// текстоые (не кодовые) расширения файлов
+    C_TextExts               = '.txt.md.csv.json.xml.html.htm.css.js.ini.cfg.dof.dsk.log.'
+        +
+        'cmd.bat.sh.yml.yaml.sql.dfm.lfm.ion.gitignore.pas.pp.dpr.lpr.inc.dpk.' +
+        'lpi.lps.';
+    /// кодовые расширения (режим папки)
+    C_CodeExts               =
+        '.pas.pp.inc.dpr.lpr.dpk.ino.c.py.h.cmd.bat.ps.js.java.html.php.';
+    /// каталоги, пропускаемые при обходе в режиме папки
+    C_SkipDirs               =
+        '|backup|lib|__history|__recovery|.git|.svn|';
+
+implementation
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: usrctypes.pas  [UTF-8]  ..\Shared\usrctypes.pas                       |
+// Stats: lines=64 code=10 procs=1 consts=0 types=8 globals=0 uses=3           |
+unit uSrcTypes;
+{$IFDEF FPC}
+{$MODE objfpc}{$H+}
+{$WARN 5091 OFF} //Warning of no intialized vars.
+{$ENDIF}
+
+interface
+
+uses
+    Classes,
+    SysUtils,
+    uDict;
+
+type
+    TEncKind = (ekASCII, ekANSI1251, ekOEM866, ekUTF8, ekUTF8BOM,
+        ekUTF16LE, ekUTF16BE);
+    TIntDynArray = array of integer;
+    TByteArray = array of byte;
+    TStringArray = array of string;
+
+    TFileStats = record
+        Lines, Blank, Comments, Code: integer;
+        Procs, Consts, Types, Globals, Useses: integer;
+    end;
+
+    TSourceFile = record
+        AbsPath, RelPath, Kind: string;
+        Enc: TEncKind;
+        Text: string;                   /// уже в CP1251
+        Losses: integer;
+        External: boolean;              //File in Shared
+        Stats: TFileStats;
+    end;
+    TSourceFileArray = array of TSourceFile;
+
+    TProject = record
+        Name, RootDir, MainFile: string;
+        SearchDirs: TStringArray;
+        Files: TSourceFileArray;
+        Dict: TDictNode;                // project file-node
+        UsesProj: TDictNode;            // project uses
+    end;
+
+function EncName(E: TEncKind): string;
+
+implementation
+
+function EncName(E: TEncKind): string;
+begin
+    case E of
+        ekASCII: Result := 'ASCII';
+        ekANSI1251: Result := 'ANSI-1251';
+        ekOEM866: Result := 'OEM-866';
+        ekUTF8: Result := 'UTF-8';
+        ekUTF8BOM: Result := 'UTF-8 BOM';
+        ekUTF16LE: Result := 'UTF-16LE';
+        ekUTF16BE: Result := 'UTF-16BE';
+    else
+        Result := '?';
+    end;
+end;
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: usrctools.pas  [UTF-8]  ..\Shared\usrctools.pas                       |
+// Stats: lines=250 code=98 procs=16 consts=1 types=0 globals=6 uses=6         |
+/// Small helpers (shared)
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uSrcTools;
+{$IFDEF FPC}
+{$MODE objfpc}{$H+}
+{$WARN 5091 OFF} //Warning of no intialized vars.
+{$ENDIF}
+interface
+
+uses
+    /// 3 Common uses:
+    Classes, Types,
+    SysUtils,
+    StrUtils,
+
+    /// 2 Project uses:
+    uSrcConsts,
+    uSrcTypes;
+
+const
+{$IFDEF FPC}
+    DirSep               = DirectorySeparator;
+{$ELSE}
+    DirSep               = '\';         /// D7: PathDelim
+{$ENDIF}
+
+function LZ(const V: integer; const Width: word = 2): string;
+function Spaces(const Len: integer = 10; const S: string = SPC):
+    string;
+function PadR(const S: string; const W: integer): string;
+function PadL(const S: string; const W: integer): string;
+function PadC(const S: string; const Pad: string = SPC; const W:
+    integer = 81): string;
+function NormDir(const D: string): string;
+function IsWordCh(C: char): boolean;
+function FindWord(const LowText, LowWord: string; From: integer):
+    integer;
+procedure SplitStr(const S: string; Sep: char; out Parts:
+    TStringDynArray);
+procedure AddUnique(var Arr: TStringDynArray; const S: string);
+procedure AddUniqueArr(var Arr: TStringDynArray; const AddS:
+    TStringDynArray);
+function ListFiles(const Dir, Ext: string): TStringDynArray;
+function ReadIdent(const S: string; var Idx: integer): string;
+function IfThen(const What: boolean; IfTrue: string; IfFalse: string =
+    ''): string;
+function CountLines(const S: string): integer;
+function NormPath(const P: string): string;
+
+implementation
+
+function LZ(const V: integer; const Width: word): string;
+begin
+    Result := IntToStr(V);
+    while Length(Result) < Width do Result := '0' + Result;
+end;
+
+function Spaces(const Len: integer = 10; const S: string = SPC):
+    string;
+begin
+    Result := S;
+    while Length(Result) < Len do Result := Result + S;
+end;
+
+function PadR(const S: string; const W: integer): string;
+begin
+    Result := S;
+    while Length(Result) < W do Result := Result + ' ';
+end;
+
+function PadL(const S: string; const W: integer): string;
+begin
+    Result := S;
+    while Length(Result) < W do Result := ' ' + Result;
+end;
+
+function PadC(const S: string; const Pad: string = SPC; const W:
+    integer = 81): string;
+var
+    PadLen               : integer;
+begin
+    if Length(S) >= W then Result := S
+    else begin
+        PadLen := (W - Length(S)) div 2;
+        Result := Spaces(PadLen, Pad) + IfThen(PadLen * 2 + Length(S)
+            < W, S + SPC, S) +
+            Spaces(PadLen, Pad);
+        if Length(Result) < W then Result := Result + Pad;
+    end;
+end;
+
+function NormDir(const D: string): string;
+begin
+    Result :=
+        IncludeTrailingPathDelimiter(NormPath(ExpandFileName(D)));
+end;
+
+function IsWordCh(C: char): boolean;
+begin
+    Result := C in ['A'..'Z', 'a'..'z', '0'..'9', '_', '.'];
+end;
+
+function FindWord(const LowText, LowWord: string; From: integer):
+    integer;
+var
+    p, l, n              : integer;
+begin
+    Result := 0;
+    l := Length(LowWord);
+    n := Length(LowText);
+    if (l = 0) or (From < 1) or (From > n) then Exit;
+    p := PosEx(LowWord, LowText, From);
+    while (Result = 0) and (p > 0) do begin
+        if ((p = 1) or not IsWordCh(LowText[p - 1])) and
+            ((p + l > n) or not IsWordCh(LowText[p + l])) then
+            Result := (p)
+        else p := PosEx(LowWord, LowText, p + 1);
+    end;                                //while p
+end;                                    //func
+
+procedure SplitStr(const S: string; Sep: char; out Parts:
+    TStringDynArray);
+var
+    i, start, n          : integer;
+begin
+    Parts := nil;
+    n := 0;
+    start := 1;
+    for i := 1 to Length(S) + 1 do
+        if (i > Length(S)) or (S[i] = Sep) then begin
+            SetLength(Parts, n + 1);
+            Parts[n] := Copy(S, start, i - start);
+            Inc(n);
+            start := i + 1;
+        end;
+end;
+
+procedure AddUnique(var Arr: TStringDynArray; const S: string);
+var
+    i                    : integer;
+begin
+    for i := 0 to High(Arr) do
+        if SameText(Arr[i], S) then Exit;
+    SetLength(Arr, Length(Arr) + 1);
+    Arr[High(Arr)] := S;
+end;
+
+procedure AddUniqueArr(var Arr: TStringDynArray; const AddS:
+    TStringDynArray);
+var
+    i                    : integer;
+begin
+    for i := 0 to High(AddS) do
+        AddUnique(Arr, AddS[i]);
+end;
+
+function ListFiles(const Dir, Ext: string): TStringDynArray;
+var
+    sr                   : TSearchRec;
+begin
+    Result := nil;
+    if FindFirst(NormDir(Dir) + '*' + Ext, faAnyFile, sr) = 0 then
+        repeat
+            if (sr.Attr and faDirectory) = 0 then
+                AddUnique(Result, NormDir(Dir) + sr.Name);
+        until FindNext(sr) <> 0;
+    FindClose(sr);
+end;
+
+function ReadIdent(const S: string; var Idx: integer): string;
+begin
+    Result := '';
+    while (Idx <= Length(S)) and (S[Idx] = ' ') do Inc(Idx);
+    while (Idx <= Length(S)) and IsWordCh(S[Idx]) do begin
+        Result := Result + S[Idx];
+        Inc(Idx);
+    end;
+end;
+
+function IfThen(const What: boolean; IfTrue: string; IfFalse: string):
+    string;
+begin
+    if What then Result := IfTrue
+    else
+        Result := IfFalse;
+end;
+
+function CountLines(const S: string): integer;
+var
+    i                    : integer;
+begin
+    Result := 0;
+    if S = '' then Exit;
+    Result := 1;
+    for i := 1 to Length(S) do begin
+        if S[i] = #10 then Inc(Result)
+        else if S[i] = #13 then begin
+            if (i < Length(S)) and (S[i + 1] = #10) then Continue;  /// #13#10 = одна строка
+            Inc(Result);
+        end;
+    end;
+    if (Length(S) > 0) and (S[Length(S)] in [#10, #13]) then
+        Dec(Result);
+end;
+
+function NormPath(const P: string): string;
+var
+    parts, keep          : TStringDynArray;
+    i, n                 : integer;
+    s, drive             : string;
+    tail                 : boolean;
+begin
+    Result := ('');
+    if P <> '' then begin
+        s := StringReplace(P, '/', DirSep,
+            [rfReplaceAll]);
+        if Copy(s, 1, 2) = '\\' then
+            Result := (s)               //Save comments
+        else begin                      /// UNC не трогаем
+            tail := s[Length(s)] = DirSep;
+            drive := '';
+            if (Length(s) >= 2) and (s[2] = ':') then begin
+                drive := Copy(s, 1, 2);
+                s := Copy(s, 3, Length(s));
+            end;
+            SplitStr(s, DirSep, parts);
+            keep := nil;
+            n := 0;
+            for i := 0 to High(parts) do begin
+                if (parts[i] = '') or (parts[i] = '.') then Continue;
+                if parts[i] = '..' then begin
+                    if n > 0 then Dec(n);
+                    Continue;
+                end;
+                SetLength(keep, n + 1);
+                keep[n] := parts[i];
+                Inc(n);
+            end;
+            Result := drive;
+            for i := 0 to n - 1 do
+                Result := Result + DirSep + keep[i];
+            if Result = '' then Result := DirSep;
+            if tail then
+                Result := IncludeTrailingPathDelimiter(Result);
+        end;                            //else if Copy(s, 1, 2) ='\\'
+    end;                                //if
+end;                                    //func
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: uprogress.pas  [UTF-8]  ..\Shared\uprogress.pas                       |
+// Stats: lines=91 code=44 procs=6 consts=0 types=0 globals=3 uses=4           |
+unit uProgress;
+{$IFDEF FPC}
+{$MODE objfpc}
+{$H+}
+{$ENDIF}
+interface
+{$IFDEF FPC}
+uses
+    SysUtils,
+    uSrcConsts,
+    uSrcTools,
+    uConsole;
+{$ENDIF}
+
+var
+    ShowProgress         : boolean = False;
+
+procedure Progress(const AStage, AName: string; const AInfo: string =
+    ''; APct: integer = -1); overload;
+procedure ProgressReset;
+procedure ProgressStop(const AInfo: string = 'done');
+
+implementation
+{$IFDEF FPC}
+var
+    FCount               : integer = 0;
+    FStart               : QWord = 0;
+    FLast                : QWord = 0;
+
+procedure ProgressReset;
+begin
+    FCount := 0;
+    FStart := GetTickCount64;
+    FLast := 0;
+end;
+
+procedure Progress(const AStage, AName: string; const AInfo: string;
+    APct: integer);
+var
+    t                    : QWord;
+    S                    : string;
+begin
+    if not ShowProgress then Exit;
+    Inc(FCount);
+    t := GetTickCount64;
+    if (FLast <> 0) and (t - FLast < 200) and (APct < 0) then Exit;  // 5 раз/сек
+    FLast := t;
+    S := Format('// Stage: %6d %4ds %-5s %-38s %s',
+        [FCount, Round((t - FStart) / 1000), AStage, Copy(AName, 1,
+            38), AInfo]);
+    if APct >= 0 then S := S + SPC + IntToStr(APct) + '%';
+    Write(PadR(S + #13, C_ConsoleWidth));
+    if APct >= 100 then WriteLn; // 100%: строка переносится.
+    Flush(Output);
+end;
+
+procedure ProgressStop(const AInfo: string = 'done');
+var
+    S                    : string;
+    t                    : QWord;
+begin
+    if not ShowProgress then Exit;
+    t := GetTickCount64;
+    if FStart = 0 then FStart := t;
+    S := PadR(Format('// TOTAL: %6d ops %4ds %s',
+        [FCount, (t - FStart) div 1000, AInfo]), C_ConsoleWidth);
+    WriteLn(S);
+    /// затираем хвост прогресса и переводим строку
+    Flush(Output);
+    FLast := 0;
+end;
+{$ELSE}
+
+procedure Progress(const AStage, AName: string; const AInfo: string =
+    ''; APct: integer = -1); overload;
+begin
+    //
+end;
+
+procedure ProgressReset;
+begin
+    //
+end;
+
+procedure ProgressStop(const AInfo: string = 'done');
+begin
+    //
+end;
+{$ENDIF}
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: uconfig.pas  [ASCII]  ..\Shared\uconfig.pas                           |
+// Stats: lines=118 code=31 procs=3 consts=0 types=1 globals=1 uses=8          |
+/// Global config (shared)
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uConfig;
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+interface
+uses
+    /// 4 Commons uses:
+    Types,
+    Classes,
+    Graphics,
+    SysUtils,
+    Dialogs,
+    Windows,
+
+    /// 2 Project uses:
+    uConsts,
+    uTypes;
+
+type
+    TConfig = class
+    private
+        FCanvas: TCanvas;
+        FLastClientNumber: Int64;
+        FDelivery, FFeeComission, FRatePer10000: Int64;
+        FFileName, FInfo, FSearchFilter, FStatus: string;
+        FWorkRect: TRect;
+        FPathBase, FPathComments, FPathImages: string;
+        FUseImages, FUseComments: Boolean;
+        FCartTotal: TCartTotal;
+        FLastInfoTick: Cardinal;
+
+    public
+        constructor Create;
+
+        procedure SetLastInfoTick(NewLastTick: Cardinal; AController:
+            Boolean = False);
+        procedure SetInfo(const AInfo: string = '';
+            AController: Boolean = False);
+
+        property FileName: string read FFileName write FFileName;
+        property WorkRect: TRect read FWorkRect write FWorkRect;
+        property Canvas: TCanvas read FCanvas write FCanvas;
+        property RatePer10000: Int64 read FRatePer10000 write
+            FRatePer10000;
+        property FeeComission: Int64 read FFeeComission write
+            FFeeComission;
+        property Delivery: Int64 read FDelivery write FDelivery;
+        property Info: string read FInfo;
+        property LastInfoTick: Cardinal read FLastInfoTick;
+        property Status: string read FStatus write FStatus;
+        property SearchFilter: string read FSearchFilter write
+            FSearchFilter;
+        property PathBase: string read FPathBase write FPathBase;
+        property PathComments: string read FPathComments write
+            FPathComments;
+        property PathImages: string read FPathImages write
+            FPathImages;
+        property UseComments: Boolean read FUseComments write
+            FUseComments;
+        property UseImages: Boolean read FUseImages write FUseImages;
+        property CartTotal: TCartTotal read FCartTotal write
+            FCartTotal;
+        property LastClientNumber: Int64 read FLastClientNumber write
+            FLastClientNumber;
+    end;
+
+var
+    Config               : TConfig;
+
+implementation
+
+constructor TConfig.Create;
+begin
+    inherited;
+    FFileName := CSV_FILE_NAME;
+    FWorkRect := Rect(0, 0, 0, 0);
+    FCanvas := nil;
+    FLastClientNumber := 7022786528;
+    FRatePer10000 := C_RATE_10000TENGE;
+    FFeeComission := C_FEE_COMISSION;
+    FDelivery := C_DELIVERY;
+    FInfo := '..';
+    FLastInfoTick := GetTickCount + 10000; // +10 sec
+    FStatus := '...';
+    FSearchFilter := '';
+    FillChar(FCartTotal, SizeOf(FCartTotal), 0);
+    FPathBase := ExtractFilePath(ParamStr(0));
+    FPathComments := IncludeTrailingPathDelimiter(FPathBase +
+        C_FOLDER_COMMENTS);
+    FPathImages := IncludeTrailingPathDelimiter(FPathBase +
+        C_FOLDER_IMAGES);
+    FUseComments := DirectoryExists(FPathComments);
+    FUseImages := DirectoryExists(FPathImages);
+    if Debug then begin
+        if FUseImages then ShowMessage(FPathImages);
+        if FUseComments then ShowMessage(FPathComments);
+    end;                                //if Debug
+end;                                    //Constructor
+
+procedure TConfig.SetInfo(const AInfo: string = '';
+    AController: Boolean = False);
+begin
+    if not AController then FLastInfoTick := GetTickCount + 1000;
+    FInfo := AInfo;
+end;                                    // proc
+
+procedure TConfig.SetLastInfoTick(NewLastTick: Cardinal; AController:
+    Boolean = False);
+begin
+    if AController then FLastInfoTick := NewLastTick;
+end;                                    //proc
+
+initialization
+    Config := TConfig.Create;
+finalization
+    Config.Free;
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: ucalc.pas  [ANSI-1251]  ..\Shared\ucalc.pas                           |
+// Stats: lines=138 code=42 procs=8 consts=0 types=0 globals=5 uses=4          |
+/// Implements price calculations
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+//                                                                    //
+//      ProjectShop v. 2026.12.05   Shared                            //
+//                                                                    //
+//      Copyright (C) 2026 Home Computres Inc.                        //
+//                                                                    //
+//      128 lines, _8 procs, __ consts, __ types, __ globals,         //
+//       _6 uses.                                                     //
+//                                                                    //
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uCalc;
+
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+
+interface
+
+uses
+    /// 4 Project uses:
+    uConsts,
+    uToolsNum,
+    uToolsStr,
+    uTypes;
+
+/// 1 KZT -> RUB (RatePer10000 = курс ?10000)
+function ConvertToRub(const PriceKZ, RatePer10000: Int64): Int64;
+
+/// 1 RUB -> KZT, N100 (тг за 1 руб: 2000 -> 500 = 5,00)
+function InverseRate100(const ARatePer10000: Int64): Int64;
+
+/// 1 Курс с комиссией: Rate ? (100 + Fee%) / 100
+function EffectiveRate(const ARatePer10000, AFeePercent: Int64): Int64;
+
+/// 1 Доставка: граммы ? руб/кг / 1000
+function DeliveryFee(const AWeightGrams, ADeliveryPerKg: Int64): Int64;
+
+/// 1 Оборот по оптовой цене: Wholesale100 ? Qty ? C_RATE_WHOLESALE_PV / 100
+function WholesalePVKZ(const AWholesale100, AQty: Int64): Int64;
+
+/// 1 Стоимость PV по оптовому курсу, N100
+function WholesaleRateByPV(const APV100, ARateWholesalePV: Int64;
+    const APercent: Int64 = 100): Int64;
+
+/// 1 Итог по товару: розница в рублях + доставка по весу
+function ProductTotalRUR(const AProduct: TProduct;
+    const ARatePer10000, ADeliveryPerKg: Int64): Int64;
+
+/// 1 Итог корзины: рубли розницы + доставка; заполняет TCartTotal
+function CartTotalRub(const AProducts: TProductDynArray;
+    const ACart: TCartDynArray;
+    RatePer10000, ADeliveryPerKg: Int64;
+    out CartTotal: TCartTotal): Int64;
+
+implementation
+
+// ==== ==== ==== ==== Rates ==== ==== ==== ==== ==== ==== ==== ==== ====
+
+function ConvertToRub(const PriceKZ, RatePer10000: Int64): Int64;
+begin
+    if (RatePer10000 <= 0) or (PriceKZ <= 0) then Result := 0
+    else Result := PriceKZ * RatePer10000 div 10000;
+end;                                    //func
+
+function InverseRate100(const ARatePer10000: Int64): Int64;
+begin
+    if ARatePer10000 <= 0 then Result := 0
+    else Result := 1000000 div ARatePer10000;   /// 2000 -> 500 = 5,00 тг/руб
+end;                                    //func
+
+function EffectiveRate(const ARatePer10000, AFeePercent: Int64): Int64;
+begin
+    Result := ARatePer10000 * (100 + AFeePercent) div 100;
+end;                                    //func
+
+// ==== ==== ==== ==== Fees ==== ==== ==== ==== ==== ==== ==== ==== ====
+
+function DeliveryFee(const AWeightGrams, ADeliveryPerKg: Int64): Int64;
+begin
+    if (AWeightGrams < 0) or (ADeliveryPerKg < 0) then Result := 0
+    else Result := AWeightGrams * ADeliveryPerKg div 1000;
+end;                                    //func
+
+function WholesalePVKZ(const AWholesale100, AQty: Int64): Int64;
+begin
+    Result := AWholesale100 * AQty * C_RATE_WHOLESALE_PV div 100;
+end;                                    //func
+
+function WholesaleRateByPV(const APV100, ARateWholesalePV: Int64;
+    const APercent: Int64): Int64;
+begin
+    Result := APV100 * ARateWholesalePV * APercent div 100;
+end;                                    //func
+
+function ProductTotalRUR(const AProduct: TProduct;
+    const ARatePer10000, ADeliveryPerKg: Int64): Int64;
+begin
+    Result := ConvertToRub(AProduct.PriceRetail, ARatePer10000)
+        + DeliveryFee(SI0(AProduct.Weight), ADeliveryPerKg);
+end;                                    //func
+
+// ==== ==== ==== ==== Cart ==== ==== ==== ==== ==== ==== ==== ==== ====
+
+function CartTotalRub(const AProducts: TProductDynArray;
+    const ACart: TCartDynArray;
+    RatePer10000, ADeliveryPerKg: Int64;
+    out CartTotal: TCartTotal): Int64;
+var
+    i, Idx               : Integer;     /// индексы остаются Integer
+    Qty                  : Int64;
+    Prod                 : TProduct;
+    Seen                 : array of Boolean;
+begin
+    FillChar(CartTotal, SizeOf(CartTotal), 0);  /// TCartTotal — только числа
+    SetLength(Seen, Length(AProducts));
+    FillDynArray(Seen, False);
+    for i := 0 to High(ACart) do begin
+        Idx := ACart[i].ProductIndex;
+        if not InIndex(Idx, AProducts) then Continue;
+        Seen[Idx] := True;
+        Prod := AProducts[Idx];
+        Qty := ACart[i].Qty;
+        Inc(CartTotal.Quantity, Qty);
+        Inc(CartTotal.PackValue100, Prod.PackValue100 * Qty);
+        Inc(CartTotal.Weight, SI0(Prod.Weight) * Qty);
+        Inc(CartTotal.PriceBuy, Prod.PriceBuy * Qty);
+        Inc(CartTotal.PriceRetail, Prod.PriceRetail * Qty);
+        Inc(CartTotal.PriceWholesale100, Prod.PriceWholesale100 * Qty);
+    end;                                //for cart
+    Qty := 0;
+    for i := 0 to High(Seen) do
+        if Seen[i] then Inc(Qty);
+    CartTotal.Names := Qty;             /// уникальных наименований
+    CartTotal.Delivery := DeliveryFee(CartTotal.Weight, ADeliveryPerKg);
+    Result := ConvertToRub(CartTotal.PriceRetail, RatePer10000)
+        + CartTotal.Delivery;
+end;                                    //func
+
+end.
+
+// ------------------------------------------------------------------------------
+// File: ucsvparse.pas  [ASCII]  ..\Shared\ucsvparse.pas                       |
+// Stats: lines=260 code=103 procs=13 consts=0 types=0 globals=7 uses=8        |
+/// CSV parsing / mapping (shared, pure)
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uCSVparse;
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+interface
+uses
+    /// 2 Common uses:
+    Classes,
+    SysUtils,
+
+    /// 5 Project uses:
+    uConsts,
+    uTypes,
+    uToolsNum,
+    uToolsStr,
+    uConfig,
+    uCalc;
+
+function Explode(const S: string; var List: TStringList;
+    const Delim: Char = ';'): Boolean;
+function ParseMappingString(var S: string; var Mapping:
+    TFieldMapping): Boolean;
+function CreateCSVRow(const List: TStringList): string;
+function GetRowProduct(const Pr: TProduct): string;
+function MapAndCreateProduct(const Cols: TStringList;
+    const Mapping: TFieldMapping): TProduct;
+procedure ExportProductComment(const Pr: TProduct; const Cols:
+    TStringList; const ForcedSave: Boolean = False);
+function CommentText(const AComment: string): string;
+function GetExtra(const AComment, AKey, ADef: string): string;
+function SetExtra(const AComment, AKey, AValue: string): string;
+function BuildComment(const AText: string; const Pr: TProduct; ARate:
+    Int64): string;
+function ProductRow(const Pr: TProduct; ARate: Int64): string;
+
+implementation
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+
+function Explode(const S: string; var List: TStringList; const Delim:
+    Char): Boolean;
+var
+    i, start, len        : Integer;
+begin
+    Result := False;
+    len := Length(S);
+    if (len > 0) and (List <> nil) then begin
+        start := 1;
+        for i := 1 to len do
+            if S[i] = Delim then begin
+                List.Add(Copy(S, start, i - start));
+                start := i + 1;
+            end;
+        List.Add(Copy(S, start, len - start + 1));
+        Result := True;
+    end;
+end;
+
+function ParseMappingString(var S: string; var Mapping:
+    TFieldMapping): Boolean;
+var
+    i, p, code, value    : Integer;
+    tmp, item            : string;
+begin
+    Result := False;
+    FillDynArray(Mapping, -1);
+    tmp := S + ';';
+    i := 0;
+    p := Pos(';', tmp);
+    while (p > 0) and (i < CSV_MAX_FIELDS_COUNT) do begin
+        item := Trim(Copy(tmp, 1, p - 1));
+        if item = '' then value := -1
+        else begin
+            Val(item, value, code);
+            if code <> 0 then value := -1 else Result := True;
+        end;
+        Mapping[i] := value;
+        tmp := Copy(tmp, p + 1, Length(tmp));
+        p := Pos(';', tmp);
+        Inc(i);
+    end;
+end;
+
+function CreateCSVRow(const List: TStringList): string;
+begin
+    Result := '';
+    if (List <> nil) and (List.Count > 0) then begin
+        //List.StrictDelimiter := True;
+        List.Delimiter := CSV_SEPARATOR;
+        Result := List.DelimitedText;
+    end;
+end;
+
+function GetRowProduct(const Pr: TProduct): string;
+
+    procedure AddS(const S: string; Mult: Integer = 1);
+    begin
+        Result := Result + CSV_SEPARATOR + MaxSymbols(S, C_StringMaxLen
+            * Mult);
+    end;
+
+begin
+    Result := MaxSymbols(Pr.Article);
+    AddS(Pr.Barcode);
+    AddS(Pr.Name, 5);
+    AddS(Pr.GroupName, 4);
+    AddS(LZ(Pr.PackValue100, 1));
+    AddS(LZ(Pr.PackQty, 1));
+    AddS(Pr.Weight);
+    AddS(LZ(Pr.PriceBuy, 1));
+    AddS(LZ(Pr.PriceRetail, 1));
+    AddS(LZ(Pr.PriceWholesale100, 1));
+    AddS(Pr.URL, 10);
+end;
+
+function MapAndCreateProduct(const Cols: TStringList;
+    const Mapping: TFieldMapping): TProduct;
+
+    function GetCol(AIdx: Integer): string;
+    begin
+        if (AIdx >= 0) and (AIdx < Cols.Count) then
+            Result := Trim(Cols[AIdx]) else Result := '';
+    end;
+
+begin
+    Result := EmptyProduct;
+    Result.GroupName := MaxSymbols(GetCol(Mapping[COL_GROUP]), 4 *
+        C_StringMaxLen);
+    Result.Article := MaxSymbols(GetCol(Mapping[COL_ARTICLE]));
+    Result.Name := MaxSymbols(GetCol(Mapping[COL_NAME]), 5 *
+        C_StringMaxLen);
+    Result.Weight := MaxSymbols(GetCol(Mapping[COL_WEIGHT]));
+    Result.PriceRetail := SI0(GetCol(Mapping[COL_RETAIL]));
+    Result.PriceBuy := SI0(GetCol(Mapping[COL_BUY]));
+    Result.PriceWholesale100 := SI100(GetCol(Mapping[COL_WHOLESALE]));
+    Result.PackValue100 := SI100(GetCol(Mapping[COL_PV]));
+    Result.Barcode := MaxSymbols(GetCol(Mapping[COL_BARCODE]));
+    if Result.Barcode = '' then
+        Result.Barcode := MaxSymbols(Result.Article +
+            CSV_BARCODE_SUFFIX);
+    Result.URL := MaxSymbols(FilterSafeURL(GetCol(Mapping[COL_URL])),
+        10 * C_StringMaxLen);
+    if Result.URL = '' then
+        Result.URL := MaxSymbols(CSV_URL_PREFIX + Result.Article, 10 *
+            C_StringMaxLen);
+    Result.Comment := GetCol(Mapping[COL_COMMENT]);
+    Result.PackQty := SI0(GetExtra(Result.Comment, C_X_PACK, '1'), 1);
+end;
+
+procedure ExportProductComment(const Pr: TProduct; const Cols:
+    TStringList; const ForcedSave: Boolean = False);
+var
+    sl                   : TStringList;
+    i                    : Integer;
+    fname                : string;
+begin
+    fname := Config.PathComments + Pr.Barcode + '.txt';
+    if ForcedSave or not FileExists(fname) then begin  /// only missing files, not every load
+        sl := TStringList.Create;
+        try
+            sl.Add(FormatProduct(Pr));
+            for i := COL_COMMENT to Cols.Count - 1 do
+            sl.Add(Cols[i]);//Copy comments
+            sl.SaveToFile(fname);
+        finally
+            sl.Free;
+        end;                            //finally try TStringList
+    end;                                //if ForcedSave
+end;
+
+function CommentText(const AComment: string): string;
+var
+    p                    : Integer;
+begin
+    p := Pos(CSV_SEPARATOR, AComment);
+    if p > 0 then Result := Trim(Copy(AComment, 1, p - 1))
+    else Result := Trim(AComment);
+end;
+
+function GetExtra(const AComment, AKey, ADef: string): string;
+var
+    i, p                 : Integer;
+    part, pre            : string;
+begin
+    Result := ADef;
+    pre := LowerCase(AKey) + '=';
+    i := 1;
+    while i <= Length(AComment) do begin
+        p := i;
+        while (p <= Length(AComment)) and (AComment[p] <>
+            CSV_SEPARATOR) do Inc(p);
+        part := Trim(Copy(AComment, i, p - i));
+        if Pos(pre, LowerCase(part)) = 1 then begin
+            Result := Copy(part, Length(pre) + 1, Length(part));
+            Exit;
+        end;
+        i := p + 1;
+    end;
+end;
+
+function SetExtra(const AComment, AKey, AValue: string): string;
+var
+    i, p                 : Integer;
+    part, pre            : string;
+    done                 : Boolean;
+begin
+    Result := '';
+    pre := LowerCase(AKey) + '=';
+    done := False;
+    i := 1;
+    while i <= Length(AComment) do begin
+        p := i;
+        while (p <= Length(AComment)) and (AComment[p] <>
+            CSV_SEPARATOR) do Inc(p);
+        part := Trim(Copy(AComment, i, p - i));
+        if Pos(pre, LowerCase(part)) = 1 then begin
+            part := AKey + '=' + AValue;
+            done := True;
+        end;
+        if part <> '' then begin
+            if Result <> '' then Result := Result + CSV_SEPARATOR;
+            Result := Result + part;
+        end;
+        i := p + 1;
+    end;
+    if not done then begin
+        if Result <> '' then Result := Result + CSV_SEPARATOR;
+        Result := Result + AKey + '=' + AValue;
+    end;
+end;
+
+function BuildComment(const AText: string; const Pr: TProduct; ARate:
+    Int64): string;
+begin
+    Result := AText;
+    Result := SetExtra(Result, C_X_PACK, LZ(Pr.PackQty, 1));
+    Result := SetExtra(Result, C_X_RATE, LZ(ARate, 1));
+    Result := SetExtra(Result, C_X_RUB_RETAIL,
+        LZ(ConvertToRub(Pr.PriceRetail, ARate), 1));
+    Result := SetExtra(Result, C_X_RUB_BUY,
+        LZ(ConvertToRub(Pr.PriceBuy, ARate), 1));
+    Result := SetExtra(Result, C_X_RUB_WHOLESALE,
+        LZ(ConvertToRub(Pr.PriceWholesale100 div 100, ARate), 1));
+end;
+
+function ProductRow(const Pr: TProduct; ARate: Int64): string;
+var
+    S                    : string;
+begin
+    S := CSV_SEPARATOR;
+    Result := Pr.GroupName + S + Pr.Article + S + Pr.Name + S +
+        Pr.Weight + S +
+        LZ(Pr.PriceRetail, 1) + S + LZ(Pr.PriceBuy, 1) + S +
+        LZ100(Pr.PriceWholesale100) + S + LZ100(Pr.PackValue100) + S +
+        Pr.Barcode + S + Pr.URL + S +
+            BuildComment(CommentText(Pr.Comment), Pr, ARate);
+end;
+
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: ucsvdriver.pas  [ASCII]  ..\Shared\ucsvdriver.pas                     |
+// Stats: lines=155 code=34 procs=3 consts=0 types=1 globals=0 uses=10         |
+/// CSV file reader (shared)
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uCSVdriver;
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+interface
+uses
+    /// 2 Commons uses:
+    Classes,
+    SysUtils,
+    Dialogs,
+
+    /// 7 Project uses:
+    uConsts,
+    uTypes,
+    uToolsNum,
+    uToolsStr,
+    uToolsSys,
+    uConfig,
+    uCSVparse;
+
+type
+    TCSVReader = class
+    private
+        FFileName: string;
+        FLastModify: TDateTime;
+        FMapping: TFieldMapping;
+        FFileEnc: TFileEnc;
+    public
+        constructor Create(const AFileName: string);
+        function HasChanged: Boolean;
+        function Load(var AProducts: TProductDynArray): Boolean;
+        class function DetectEncoding(const AFileName: string):
+            TFileEnc;
+        property FileName: string read FFileName write FFileName;
+        property Mapping: TFieldMapping read FMapping write FMapping;
+        property FileEnc: TFileEnc read FFileEnc write FFileEnc;
+    end;
+
+implementation
+
+constructor TCSVReader.Create(const AFileName: string);
+var
+    s                    : string;
+begin
+    inherited Create;
+    FFileName := AFileName;
+    s := COL_DEFAULT_MAP;
+    ParseMappingString(s, FMapping);    /// default mapping, not all -1
+    FFileEnc := feANSI;
+    FLastModify := 0;
+    if FileExists(FFileName) then begin
+        FFileEnc := DetectEncoding(FFileName);
+        FLastModify := FileDateToDateTime(FileAge(FFileName));
+    end;
+end;
+
+class function TCSVReader.DetectEncoding(const AFileName: string):
+    TFileEnc;
+var
+    fs                   : TFileStream;
+    buf                  : array[0..8191] of Byte;
+    n, i, dosCount, ansiCount: Integer;
+begin
+    Result := feANSI;
+    if not FileExists(AFileName) then Exit;
+    fs := TFileStream.Create(AFileName, fmOpenRead or
+        fmShareDenyNone);
+    try
+        n := fs.Read(buf, SizeOf(buf));
+        if (n >= 3) and (buf[0] = $EF) and (buf[1] = $BB) and (buf[2]
+            = $BF) then begin
+            Result := feUTF8;
+            Exit;
+        end;
+        dosCount := 0;
+        ansiCount := 0;
+        for i := 0 to n - 1 do begin
+            if InBound(buf[i], $C0, $FF) then Inc(ansiCount);
+            if InBound(buf[i], $80, $AF) or InBound(buf[i], $E0, $EF)
+                then Inc(dosCount);
+        end;
+        if dosCount > ansiCount then Result := feOEM;
+    finally
+        fs.Free;
+    end;
+end;
+
+function TCSVReader.HasChanged: Boolean;
+var
+    f                    : Integer;
+    m                    : TDateTime;
+begin
+    Result := False;
+    if FileExists(FFileName) then begin
+        f := FileAge(FFileName);
+        if f <> -1 then begin
+            m := FileDateToDateTime(f);
+            if m <> FLastModify then begin
+                FLastModify := m;
+                Result := True;
+            end;
+        end;
+    end else //if not found, then always "new"
+        Result := True;
+end;
+
+function TCSVReader.Load(var AProducts: TProductDynArray): Boolean;
+var
+    sl, cols             : TStringList;
+    i, n                 : Integer;
+    line                 : string;
+    Pr                   : TProduct;
+    tmp                  : TProductDynArray;
+begin
+    Result := False;
+    if FileExists(FFileName) then begin
+        sl := TStringList.Create;
+        cols := TStringList.Create;
+        try
+            sl.LoadFromFile(FFileName);
+            SetLength(tmp, sl.Count);   /// preallocate, trim at end
+            n := 0;
+            for i := 0 to sl.Count - 1 do begin
+                line := Trim(sl[i]);
+                if line = '' then Continue;
+                if (i = 0) and (FFileEnc = feUTF8) then
+                    line := Copy(line, 4, Length(line));  /// strip BOM char
+                line := FileLineToUI(line, FFileEnc);
+                if Pos(C_CSV_HEADER, line) > 0 then Continue;
+                if DEBUG then
+                    ShowMessage(C_CSV_HEADER + #13#10 + line);
+                cols.Clear;
+                Explode(line, cols, CSV_SEPARATOR);
+                if cols.Count = 0 then Continue;
+                Pr := MapAndCreateProduct(cols, FMapping);
+                if Config.UseComments then
+                    ExportProductComment(Pr, cols);
+                tmp[n] := Pr;
+                Inc(n);
+            end;
+            SetLength(tmp, n);
+            if n > 0 then begin
+                AProducts := tmp;
+                Result := True;
+            end;
+        finally
+            SetLength(tmp, 0);
+            cols.Free;
+            sl.Free;
+        end;
+    end;                                //if FileExists
+end;                                    //func
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: uhash.pas  [ANSI-1251]  ..\Shared\uhash.pas                           |
+// Stats: lines=169 code=85 procs=8 consts=0 types=2 globals=0 uses=2          |
+/// Hashing: FNV-1a for cache, SHA-256/HMAC for API (shared)
+unit uHash;
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+{$Q-}{$R-}   /// SHA-256 требует арифметику по модулю 2^32
+interface
+uses
+    Classes, SysUtils;
+
+type
+    TByteArr = array of Byte;
+    TSha256 = array[0..31] of Byte;
+
+function Utf8Bytes(const S: string): TByteArr;
+function Hash32(const S: string): Cardinal;
+function HashHex(const S: string): string;
+procedure Sha256Bytes(const B: TByteArr; out D: TSha256);
+function Sha256Hex(const S: string): string;
+function HmacSha256Hex(const AData, AKey: string): string;
+
+implementation
+
+const
+    C_K: array[0..63] of Cardinal = (
+        $428a2f98, $71374491, $b5c0fbcf, $e9b5dba5, $3956c25b, $59f111f1, $923f82a4, $ab1c5ed5,
+        $d807aa98, $12835b01, $243185be, $550c7dc3, $72be5d74, $80deb1fe, $9bdc06a7, $c19bf174,
+        $e49b69c1, $efbe4786, $0fc19dc6, $240ca1cc, $2de92c6f, $4a7484aa, $5cb0a9dc, $76f988da,
+        $983e5152, $a831c66d, $b00327c8, $bf597fc7, $c6e00bf3, $d5a79147, $06ca6351, $14292967,
+        $27b70a85, $2e1b2138, $4d2c6dfc, $53380d13, $650a7354, $766a0abb, $81c2c92e, $92722c85,
+        $a2bfe8a1, $a81a664b, $c24b8b70, $c76c51a3, $d192e819, $d6990624, $f40e3585, $106aa070,
+        $19a4c116, $1e376c08, $2748774c, $34b0bcb5, $391c0cb3, $4ed8aa4a, $5b9cca4f, $682e6ff3,
+        $748f82ee, $78a5636f, $84c87814, $8cc70208, $90befffa, $a4506ceb, $bef9a3f7, $c67178f2);
+
+function Utf8Bytes(const S: string): TByteArr;
+var
+    src                  : string;
+    i                    : Integer;
+begin
+{$IFDEF FPC}
+    src := S;                          /// LCL/FPC строки уже UTF-8
+{$ELSE}
+    src := UTF8Encode(WideString(S));  /// D7: ANSI -> UTF-8
+{$ENDIF}
+    SetLength(Result, Length(src));
+    for i := 1 to Length(src) do Result[i - 1] := Byte(Ord(src[i]));
+end;
+
+function Hash32(const S: string): Cardinal;
+var
+    b                    : TByteArr;
+    i                    : Integer;
+begin
+    Result := 2166136261;
+    b := Utf8Bytes(S);
+    for i := 0 to High(b) do begin
+        Result := Result xor b[i];
+        Result := Result * 16777619;
+    end;
+end;
+
+function HashHex(const S: string): string;
+begin
+    Result := IntToHex(Hash32(S), 8);
+end;
+
+function RotR(X: Cardinal; N: Byte): Cardinal;
+begin
+    Result := (X shr N) or (X shl (32 - N));
+end;
+
+procedure Sha256Bytes(const B: TByteArr; out D: TSha256);
+var
+    H                    : array[0..7] of Cardinal;
+    W                    : array[0..63] of Cardinal;
+    msg                  : TByteArr;
+    i, j, n, blocks, bl  : Integer;
+    a, b1, c, d1, e, f, g, h1, t1, t2, s0, s1, mj, ch: Cardinal;
+begin
+    H[0] := $6a09e667; H[1] := $bb67ae85; H[2] := $3c6ef372; H[3] := $a54ff53a;
+    H[4] := $510e527f; H[5] := $9b05688c; H[6] := $1f83d9ab; H[7] := $5be0cd19;
+    n := Length(B);
+    blocks := (n + 9 + 63) div 64;
+    SetLength(msg, blocks * 64);
+    for i := 0 to n - 1 do msg[i] := B[i];
+    msg[n] := $80;
+    bl := n * 8;
+    for i := 0 to 7 do msg[blocks * 64 - 1 - i] := Byte(bl shr (8 * i));
+    for j := 0 to blocks - 1 do begin
+        for i := 0 to 15 do
+            W[i] := (Cardinal(msg[j * 64 + i * 4]) shl 24) or
+                (Cardinal(msg[j * 64 + i * 4 + 1]) shl 16) or
+                (Cardinal(msg[j * 64 + i * 4 + 2]) shl 8) or
+                Cardinal(msg[j * 64 + i * 4 + 3]);
+        for i := 16 to 63 do begin
+            s0 := RotR(W[i - 15], 7) xor RotR(W[i - 15], 18) xor (W[i - 15] shr 3);
+            s1 := RotR(W[i - 2], 17) xor RotR(W[i - 2], 19) xor (W[i - 2] shr 10);
+            W[i] := W[i - 16] + s0 + W[i - 7] + s1;
+        end;
+        a := H[0]; b1 := H[1]; c := H[2]; d1 := H[3];
+        e := H[4]; f := H[5]; g := H[6]; h1 := H[7];
+        for i := 0 to 63 do begin
+            s1 := RotR(e, 6) xor RotR(e, 11) xor RotR(e, 25);
+            ch := (e and f) xor ((not e) and g);
+            t1 := h1 + s1 + ch + C_K[i] + W[i];
+            s0 := RotR(a, 2) xor RotR(a, 13) xor RotR(a, 22);
+            mj := (a and b1) xor (a and c) xor (b1 and c);
+            t2 := s0 + mj;
+            h1 := g; g := f; f := e; e := d1 + t1;
+            d1 := c; c := b1; b1 := a; a := t1 + t2;
+        end;
+        H[0] := H[0] + a;  H[1] := H[1] + b1; H[2] := H[2] + c;  H[3] := H[3] + d1;
+        H[4] := H[4] + e;  H[5] := H[5] + f;  H[6] := H[6] + g;  H[7] := H[7] + h1;
+    end;
+    for i := 0 to 7 do begin
+        D[i * 4] := Byte(H[i] shr 24);
+        D[i * 4 + 1] := Byte(H[i] shr 16);
+        D[i * 4 + 2] := Byte(H[i] shr 8);
+        D[i * 4 + 3] := Byte(H[i]);
+    end;
+end;
+
+function DigestHex(const D: TSha256): string;
+var
+    i                    : Integer;
+begin
+    Result := '';
+    for i := 0 to 31 do Result := Result + IntToHex(D[i], 2);
+end;
+
+function Sha256Hex(const S: string): string;
+var
+    D                    : TSha256;
+begin
+    Sha256Bytes(Utf8Bytes(S), D);
+    Result := DigestHex(D);
+end;
+
+function HmacSha256Hex(const AData, AKey: string): string;
+var
+    kb, key, ip, op, inner, outer: TByteArr;
+    D                    : TSha256;
+    i, n                 : Integer;
+begin
+    kb := Utf8Bytes(AKey);
+    SetLength(key, 64);
+    if Length(kb) > 64 then begin
+        Sha256Bytes(kb, D);
+        for i := 0 to 31 do key[i] := D[i];
+    end else
+        for i := 0 to High(kb) do key[i] := kb[i];
+    SetLength(ip, 64);
+    SetLength(op, 64);
+    for i := 0 to 63 do begin
+        ip[i] := key[i] xor $36;
+        op[i] := key[i] xor $5C;
+    end;
+    kb := Utf8Bytes(AData);
+    n := Length(kb);
+    SetLength(inner, 64 + n);
+    for i := 0 to 63 do inner[i] := ip[i];
+    for i := 0 to n - 1 do inner[64 + i] := kb[i];
+    Sha256Bytes(inner, D);
+    SetLength(outer, 96);
+    for i := 0 to 63 do outer[i] := op[i];
+    for i := 0 to 31 do outer[64 + i] := D[i];
+    Sha256Bytes(outer, D);
+    Result := DigestHex(D);
+end;
+
+end.
+
+// ------------------------------------------------------------------------------
+// File: upricelist.pas  [ANSI-1251]  ..\Shared\upricelist.pas                 |
+// Stats: lines=233 code=94 procs=10 consts=0 types=0 globals=6 uses=8         |
+/// Goods load / merge / upsert / row<->product
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+//                                                                    //
+//      ProjectShop v. 2026.12.05   Shared                            //
+//                                                                    //
+//      Copyright (C) 2026 Home Computres Inc.                        //
+//                                                                    //
+//      156 lines, _8 procs, _1 consts, _0 types, _0 globals,         //
+//       _8 uses.                                                     //
+//                                                                    //
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uPriceList;
+
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+
+interface
+
+uses
+    /// 2 Common uses:
+    Classes,
+    SysUtils,
+
+    /// 6 Project uses:
+    uConsts,
+    uTypes,
+    uToolsStr,
+    uConfig,
+    uCSVparse,
+    uCSVdriver;
+
+/// 1 Загрузка прайса в массив (без кеша). Comment-файлы не создаёт.
+function LoadGoods(const AFileName: string;
+    out AProducts: TProductDynArray): Boolean;
+
+/// 1 Поиск по Артикул или Штрихкод; -1 если нет.
+function FindProduct(const AProducts: TProductDynArray;
+    const ACode: string): Integer;
+
+/// 1 Наложение overlay на base по Артикул (наследующий прайс).
+procedure MergeInto(var ABase: TProductDynArray;
+    const AOverlay: TProductDynArray);
+
+/// 1 Замена по Артикул или добавление.
+procedure UpsertProduct(var AProducts: TProductDynArray;
+    const APr: TProduct);
+
+/// 1 Каноническая строка прайса (порядок COL_*), курс для RUB-доп.
+function ProductRow(const APr: TProduct; ARate: Int64): string;
+
+/// 1 Сохранение прайса; AHeader='' -> ASCII-транслит заголовка.
+procedure SaveGoods(const AFileName: string;
+    const AProducts: TProductDynArray; const AHeader: string = '');
+
+/// 1 TProduct из разобранных POST-пар (APairs уже url-decoded).
+function ProductFromPost(const APairs: TStringList;
+    const ABase: TProduct): TProduct;
+
+/// 1 TProduct из одной CSV-строки (позиционный COL_DEFAULT_MAP).
+function ProductFromRow(const ARow: string): TProduct;
+
+implementation
+
+const
+    /// ASCII-заголовок по умолчанию (позиционный маппинг его не требует)
+    C_HDR_DEFAULT        =
+        'GROUP;ARTICLE;PRODUCT;VOLUME;RETAIL;BUY;WHOLESALE;PV;BARCODE;URL;COMMENT';
+
+    // ==== ==== ==== ==== Load / Find / Merge ==== ==== ==== ==== ==== ====
+
+function LoadGoods(const AFileName: string;
+    out AProducts: TProductDynArray): Boolean;
+var
+    rdr                  : TCSVReader;
+    save                 : Boolean;
+begin
+    Result := False;
+    SetLength(AProducts, 0);
+    if not FileExists(AFileName) then Exit;
+    save := Config.UseComments;
+    Config.UseComments := False; /// CLI/кеш не плодит Comments\*.txt
+    try
+        rdr := TCSVReader.Create(AFileName);
+        try
+            Result := rdr.Load(AProducts);
+        finally
+            rdr.Free;
+        end;
+    finally
+        Config.UseComments := save;
+    end;
+end;                                    //func
+
+function FindProduct(const AProducts: TProductDynArray;
+    const ACode: string): Integer;
+var
+    i                    : Integer;
+    s                    : string;
+begin
+    Result := -1;
+    s := Trim(ACode);
+    if s = '' then Exit;
+    i := 0;
+    while (Result = -1) and (i < High(AProducts)) do begin
+        if SameText(AProducts[i].Article, s)
+            or SameText(AProducts[i].Barcode, s) then
+            Result := (i);
+        Inc(i);
+    end;                                //with i
+end;                                    //func
+
+procedure MergeInto(var ABase: TProductDynArray;
+    const AOverlay: TProductDynArray);
+var
+    i, k, n              : Integer;
+begin
+    for i := 0 to High(AOverlay) do begin
+        k := FindProduct(ABase, AOverlay[i].Article);
+        if k >= 0 then ABase[k] := AOverlay[i]  /// своя цена перекрывает базу
+        else begin
+            n := Length(ABase);
+            SetLength(ABase, n + 1);
+            ABase[n] := AOverlay[i];
+        end;
+    end;
+end;                                    //proc
+
+procedure UpsertProduct(var AProducts: TProductDynArray;
+    const APr: TProduct);
+var
+    i, n                 : Integer;
+begin
+    i := FindProduct(AProducts, APr.Article);
+    if i >= 0 then AProducts[i] := APr
+    else begin
+        n := Length(AProducts);
+        SetLength(AProducts, n + 1);
+        AProducts[n] := APr;
+    end;
+end;                                    //proc
+
+// ==== ==== ==== ==== Row / Save ==== ==== ==== ==== ==== ==== ==== ====
+
+function ProductRow(const APr: TProduct; ARate: Int64): string;
+begin
+    /// канон: тот же вызов, что в uCSVparse/uGoodsCache.LineHash
+    Result := uCSVparse.ProductRow(APr, ARate);
+end;                                    //func
+
+procedure SaveGoods(const AFileName: string;
+    const AProducts: TProductDynArray; const AHeader: string);
+var
+    sl                   : TStringList;
+    hdr                  : string;
+    i                    : Integer;
+begin
+    hdr := AHeader;
+    if hdr = '' then hdr := C_HDR_DEFAULT;
+    sl := TStringList.Create;
+    try
+        sl.Add(hdr);
+        for i := 0 to High(AProducts) do
+            sl.Add(ProductRow(AProducts[i], Config.RatePer10000));
+        sl.SaveToFile(AFileName);
+    finally
+        sl.Free;
+    end;
+end;                                    //proc
+
+// ==== ==== ==== ==== POST / CSV row -> product ==== ==== ==== ==== ====
+
+function PVal(const APairs: TStringList; const AKey, ADef: string):
+    string;
+var
+    i                    : Integer;
+begin
+    i := APairs.IndexOfName(LowerCase(AKey));
+    if i < 0 then Result := ADef else
+        Result := APairs.ValueFromIndex[i];
+end;                                    //local
+
+function PInt(const APairs: TStringList; const AKey: string;
+    ADef: Int64): Int64;
+begin
+    Result := SI0(PVal(APairs, AKey, ''), ADef);
+end;                                    //local
+
+function ProductFromPost(const APairs: TStringList;
+    const ABase: TProduct): TProduct;
+begin
+    Result := ABase;
+    Result.GroupName := PVal(APairs, 'group', Result.GroupName);
+    Result.Article := PVal(APairs, 'article', PVal(APairs, 'art',
+        Result.Article));
+    Result.Name := PVal(APairs, 'name', Result.Name);
+    Result.Weight := PVal(APairs, 'weight', Result.Weight);
+    Result.Barcode := PVal(APairs, 'barcode', Result.Barcode);
+    Result.URL := PVal(APairs, 'url', Result.URL);
+    Result.PriceRetail := PInt(APairs, 'retail', Result.PriceRetail);
+    Result.PriceBuy := PInt(APairs, 'buy', Result.PriceBuy);
+    Result.PriceWholesale100 := SI100(PVal(APairs, 'wholesale',
+        LZ100(Result.PriceWholesale100)));
+    Result.PackValue100 := SI100(PVal(APairs, 'pv',
+        LZ100(Result.PackValue100)));
+    Result.PackQty := PInt(APairs, 'pack', Result.PackQty);
+    if Result.Barcode = '' then
+        Result.Barcode := MaxSymbols(Result.Article +
+            CSV_BARCODE_SUFFIX);
+    if Result.URL = '' then
+        Result.URL := MaxSymbols(CSV_URL_PREFIX + Result.Article,
+            10 * C_StringMaxLen);
+end;                                    //func
+
+function ProductFromRow(const ARow: string): TProduct;
+var
+    cols                 : TStringList;
+    map                  : TFieldMapping;
+    s                    : string;
+begin
+    Result := EmptyProduct;
+    cols := TStringList.Create;
+    try
+        s := COL_DEFAULT_MAP;
+        ParseMappingString(s, map);
+        Explode(ARow, cols, CSV_SEPARATOR);
+        if cols.Count > 0 then
+            Result := MapAndCreateProduct(cols, map);
+    finally
+        cols.Free;
+    end;
+end;                                    //func
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: ugoodscache.pas  [ANSI-1251]  ..\Shared\ugoodscache.pas               |
+// Stats: lines=236 code=76 procs=9 consts=0 types=1 globals=0 uses=10         |
+/// Price cache: per-line hashes, fast lookup, inherited (overlay) price
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+//                                                                    //
+//      ProjectShop v. 2026.12.05   Shared                            //
+//                                                                    //
+//      Copyright (C) 2026 Home Computres Inc.                        //
+//                                                                    //
+//      198 lines, _9 procs, __ consts, _1 type, __ globals,          //
+//       _9 uses.                                                     //
+//                                                                    //
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uGoodsCache;
+
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+
+interface
+
+uses
+    /// 2 Common uses:
+    Classes,
+    SysUtils,
+
+    /// 7 Project uses:
+    uConsts,
+    uTypes,
+    uToolsStr,
+    uToolsNum,
+    uConfig,
+    uCSVparse,
+    uHash,
+    uPriceList;
+
+type
+    TGoodsCache = class
+    private
+        /// 5 Data
+        FBaseItems: TProductDynArray;   /// базовый прайс как есть
+        FClientItems: TProductDynArray; /// индивидуальный (overlay)
+        FItems: TProductDynArray;       /// слитый = база + overlay
+        FByArt, FByBar, FLine: TStringList; /// индексы (Sorted)
+        FBaseName, FClientName: string;
+        FBaseSig, FClientSig, FCombined: string;
+
+        /// 2 Internal
+        procedure Reindex;
+        function BuildSig(const AFileName: string): string;
+    function GetCount: Integer;
+    public
+        /// 2 Lifecycle
+        constructor Create;
+        destructor Destroy; override;
+
+        /// 1 Reload only what changed; False = nothing changed
+        function Refresh(const ABaseName, AClientName: string):
+            Boolean;
+
+        /// 3 Lookup
+        function Find(const ACode: string): Integer;
+        function Product(const ACode: string): TProduct;
+        function LineHash(const ACode: string): string;
+
+        /// 4 Properties
+        property Items: TProductDynArray read FItems;
+        property Count: Integer read GetCount;
+        property BaseHash: string read FBaseSig;
+        property ClientHash: string read FClientSig;
+        property CombinedHash: string read FCombined;
+        property BaseFile: string read FBaseName;
+        property ClientFile: string read FClientName;
+    end;                                //TGoodsCache = class
+
+implementation
+
+// ==== ==== ==== ==== ==== ==== Lifecycle ==== ==== ==== ==== ==== ==== ==
+
+constructor TGoodsCache.Create;
+begin
+    inherited Create;
+    FByArt := TStringList.Create;
+    FByArt.Sorted := True;
+    FByArt.Duplicates := dupIgnore; /// первый дубликат Article побеждает
+    FByArt.CaseSensitive := False;
+    FByBar := TStringList.Create;
+    FByBar.Sorted := True;
+    FByBar.Duplicates := dupIgnore;
+    FByBar.CaseSensitive := False;
+    FLine := TStringList.Create;
+    FLine.Sorted := True;
+    FLine.Duplicates := dupIgnore;
+    FLine.CaseSensitive := False;
+    FBaseSig := '';
+    FClientSig := '';
+    FCombined := '';
+end;                                    //constructor
+
+destructor TGoodsCache.Destroy;
+begin
+    FLine.Free;
+    FByBar.Free;
+    FByArt.Free;
+    inherited Destroy;
+end;                                    //destructor
+
+function TGoodsCache.GetCount: Integer;
+begin
+    Result := Length(FItems);
+end;                                    //func
+
+// ==== ==== ==== ==== ==== ==== File signature ==== ==== ==== ==== ==== ==
+
+/// FNV-1a по СЫРЫМ байтам файла (не через string: null-байты в D7 теряются)
+
+function TGoodsCache.BuildSig(const AFileName: string): string;
+var
+    fs                   : TFileStream;
+    b                    : TByteArr;
+    i                    : Integer;
+    h                    : Cardinal;
+begin
+    Result := '';
+    if (AFileName <> '') and FileExists(AFileName) then begin
+        fs := nil;
+        try
+            fs := TFileStream.Create(AFileName, fmOpenRead or
+                fmShareDenyWrite);
+            SetLength(b, fs.Size);
+            if fs.Size > 0 then fs.ReadBuffer(b[0], fs.Size);
+        except
+            if fs <> nil then fs.Free;
+            Exit; /// файл занят/нет доступа -> пустая сигнатура
+        end;                            //try
+        if fs <> nil then fs.Free;
+        h := 2166136261;
+        for i := 0 to High(b) do begin
+            h := h xor b[i];
+            h := h * 16777619;
+        end;                            //for bytes
+        Result := IntToHex(h, 8);
+    end;                                //if <> ''
+end;                                    //func
+
+// ==== ==== ==== ==== ==== ==== Reindex ==== ==== ==== ==== ==== ==== ====
+
+procedure TGoodsCache.Reindex;
+var
+    i                    : Integer;
+begin
+    FByArt.Clear;
+    FByBar.Clear;
+    FLine.Clear;
+    for i := 0 to High(FItems) do begin
+        FByArt.AddObject(UpperCase(FItems[i].Article), TObject(i));
+        if FItems[i].Barcode <> '' then
+            FByBar.AddObject(UpperCase(FItems[i].Barcode),
+                TObject(i));
+        /// каноническая строка прайса = тот же ProductRow, что и при записи
+        FLine.Add(UpperCase(FItems[i].Article) + '=' +
+            HashHex(ProductRow(FItems[i], Config.RatePer10000)));
+    end;                                //for items
+end;                                    //proc
+
+// ==== ==== ==== ==== ==== ==== Refresh ==== ==== ==== ==== ==== ==== ==== ==
+
+function TGoodsCache.Refresh(const ABaseName, AClientName: string):
+    Boolean;
+var
+    bs, cs               : string;
+    baseChanged, cliChanged: Boolean;
+begin
+    Result := False;
+    bs := BuildSig(ABaseName);
+    cs := BuildSig(AClientName); /// '' для пустого имени / отсутствующего файла
+    baseChanged := (ABaseName <> FBaseName) or (bs <> FBaseSig);
+    cliChanged := (AClientName <> FClientName) or (cs <> FClientSig);
+    if not baseChanged and not cliChanged then Exit;  /// ничего не изменилось
+
+    if baseChanged then begin
+        FBaseName := ABaseName;
+        FBaseSig := bs;
+        FBaseItems := nil;
+        LoadGoods(ABaseName, FBaseItems);
+    end;                                //if base
+    if cliChanged then begin
+        FClientName := AClientName;
+        FClientSig := cs;
+        FClientItems := nil;
+        if AClientName <> '' then
+            LoadGoods(AClientName, FClientItems);
+    end;                                //if client
+
+    /// копия базы (records со string -> глубокое присваивание массива)
+    FItems := FBaseItems;
+    MergeInto(FItems, FClientItems); /// overlay: своё перекрывает, чужое наследуется
+    Reindex;
+    FCombined := HashHex(FBaseSig + '|' + FClientSig);
+    Result := True;
+end;                                    //func
+
+// ==== ==== ==== ==== ==== ==== Lookup ==== ==== ==== ==== ==== ==== ==== ==
+
+function TGoodsCache.Find(const ACode: string): Integer;
+var
+    i                    : Integer;
+    s                    : string;
+begin
+    Result := -1;
+    s := UpperCase(Trim(ACode));
+    if s = '' then Exit;
+    if FByArt.Find(s, i) then begin
+        Result := Integer(FByArt.Objects[i]);
+        Exit;
+    end;                                //if art
+    if FByBar.Find(s, i) then
+        Result := Integer(FByBar.Objects[i]);
+end;                                    //func
+
+function TGoodsCache.Product(const ACode: string): TProduct;
+var
+    i                    : Integer;
+begin
+    i := Find(ACode);
+    if i >= 0 then Result := FItems[i]
+    else Result := EmptyProduct;
+end;                                    //func
+
+function TGoodsCache.LineHash(const ACode: string): string;
+var
+    i                    : Integer;
+begin
+    Result := '';
+    i := FLine.IndexOfName(UpperCase(Trim(ACode)));
+    if i >= 0 then Result := FLine.ValueFromIndex[i];
+end;                                    //func
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: uini.pas  [ANSI-1251]  ..\Shared\uini.pas                             |
+// Stats: lines=120 code=40 procs=5 consts=1 types=0 globals=0 uses=5          |
+/// INI-files helper
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+//                                                                    //
+//      ProjectShop v. 2026.12.05   Shared                            //
+//                                                                    //
+//      Copyright (C) 2026 Home Computres Inc.                        //
+//                                                                    //
+//      96 lines, _5 procs, _1 consts, _0 types, _0 globals,          //
+//       _5 uses.                                                     //
+//                                                                    //
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uIni;
+
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+
+interface
+
+uses
+    /// 2 Common uses:
+    SysUtils,
+    IniFiles,
+
+    /// 3 Project uses:
+    uConsts,
+    uToolsStr,
+    uConfig;
+
+const
+    C_INI_FILE           = 'goods.ini';
+
+function IniPath: string;               // Путь к goods.ini рядом с exe
+
+/// goods_<ClientNumber>.csv — индивидуальный прайс
+function ClientGoodsPath(const AClient: Int64): string;
+
+/// Загрузка из ini в Config; отсутствующий файл заполняется uConsts
+procedure LoadIni(const AFileName: string = '');
+
+/// Сохранение Config в ini
+procedure SaveIni(const AFileName: string = '');
+
+implementation
+
+/// Разрешение относительного пути внутри ini против базы exe
+
+function FullPath(const AValue: string): string;
+begin
+    if (Pos(':', AValue) > 0) or (Copy(AValue, 1, 2) = '\\') then
+        Result := AValue
+    else
+        Result := Config.PathBase + AValue;
+end;                                    //func
+
+function IniPath: string;
+begin
+    Result := Config.PathBase + C_INI_FILE;
+end;                                    //func
+
+function ClientGoodsPath(const AClient: Int64): string;
+begin
+    /// дефолт берём из Config.FileName, чтобы goods_7022786528.csv
+    /// совпадал с базовым прайсом независимо от его имени
+    Result := Config.PathBase +
+        ChangeFileExt(ExtractFileName(Config.FileName), '') + '_' +
+        LZ(AClient, C_CLIENT_DIGITS) + '.csv';
+end;                                    //func
+
+procedure SaveIni(const AFileName: string);
+var
+    fn                   : string;
+    ini                  : TIniFile;
+begin
+    fn := AFileName;
+    if fn = '' then fn := IniPath;
+    ini := TIniFile.Create(fn);
+    try
+        ini.WriteInteger('Rate', 'RatePer10000', Config.RatePer10000);
+        ini.WriteInteger('Rate', 'FeeComission', Config.FeeComission);
+        ini.WriteInteger('Rate', 'Delivery', Config.Delivery);
+        ini.WriteString('Files', 'Goods', Config.FileName);
+        ini.WriteString('Paths', 'Images', C_FOLDER_IMAGES);
+        ini.WriteString('Paths', 'Comments', C_FOLDER_COMMENTS);
+    finally
+        ini.Free;
+    end;                                //try ini
+end;                                    //proc
+
+procedure LoadIni(const AFileName: string);
+var
+    fn                   : string;
+    ini                  : TIniFile;
+begin
+    fn := AFileName;
+    if fn = '' then fn := IniPath;
+    if not FileExists(fn) then SaveIni(fn); /// создаём дефолтный
+    ini := TIniFile.Create(fn);
+    try
+        Config.RatePer10000 := ini.ReadInteger('Rate', 'RatePer10000',
+            C_RATE_10000TENGE);
+        Config.FeeComission := ini.ReadInteger('Rate', 'FeeComission',
+            C_FEE_COMISSION);
+        Config.Delivery := ini.ReadInteger('Rate', 'Delivery',
+            C_DELIVERY);
+        Config.FileName := ini.ReadString('Files', 'Goods',
+            CSV_FILE_NAME);
+        Config.PathImages := IncludeTrailingPathDelimiter(
+            FullPath(ini.ReadString('Paths', 'Images',
+            C_FOLDER_IMAGES)));
+        Config.PathComments := IncludeTrailingPathDelimiter(
+            FullPath(ini.ReadString('Paths', 'Comments',
+            C_FOLDER_COMMENTS)));
+        Config.UseImages := DirectoryExists(Config.PathImages);
+        Config.UseComments := DirectoryExists(Config.PathComments);
+    finally
+        ini.Free;
+    end;                                //try ini
+end;                                    //proc
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: uhttpcode.pas  [ANSI-1251]  ..\Shared\uhttpcode.pas                   |
+// Stats: lines=235 code=81 procs=11 consts=0 types=0 globals=3 uses=5         |
+/// URL encoding & HTML POST parsing
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+//                                                                    //
+//      ProjectShop v. 2026.12.05   Shared                            //
+//                                                                    //
+//      Copyright (C) 2026 Home Computres Inc.                        //
+//                                                                    //
+//      158 lines, _9 procs, __ consts, __ types, __ globals,         //
+//       _5 uses.                                                     //
+//                                                                    //
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uHttpCode;
+
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+
+interface
+
+uses
+    /// 2 Common uses:
+    Classes,
+    SysUtils,
+
+    /// 3 Project uses:
+    uTypes,
+    uToolsStr,
+    uToolsSys;
+
+/// 2 Percent-decoding (+ -> space). Вход: application/x-www-form-urlencoded.
+/// Не-ASCII приходит как %XX UTF-8 байты -> результат в кодировке UI.
+function UrlDecode(const S: string): string;
+
+/// 1 Обратная операция: UTF-8 байты -> %XX, пробел -> '+'.
+function UrlEncode(const S: string): string;
+
+/// 1 Разбор тела POST / query-string в пары "name=value".
+/// Имена приводятся к LowerCase (регистронезависимый поиск),
+/// значения сохраняются как есть. Повторяющиеся ключи НЕ схлопываются.
+procedure ParsePost(const S: string; APairs: TStringList);
+
+/// 2 Скаляры
+function PostVal(APairs: TStringList; const AKey, ADef: string): string;
+function PostInt(APairs: TStringList; const AKey: string;
+    ADef: Int64): Int64;
+
+/// 3 Повторяющиеся ключи (item=0001:2&item=0002:1)
+function PostHas(APairs: TStringList; const AKey: string): Boolean;
+function PostKeyCount(APairs: TStringList; const AKey: string): Integer;
+function PostNth(APairs: TStringList; const AKey: string;
+    AIndex: Integer): string;
+
+/// 1 Сборка обратно: пары -> urlencoded строка (для подписи/теста)
+function BuildPost(APairs: TStringList): string;
+
+implementation
+
+const
+    C_Hex                = '0123456789ABCDEF';
+
+/// Символы, не требующие экранирования в query-строке (RFC 3986 unreserved
+/// + подмножество зарезервированных, безопасных в значении поля формы)
+function SafeCh(C: Char): Boolean;
+begin
+    Result := C in ['A'..'Z', 'a'..'z', '0'..'9', '-', '_', '.', '~'];
+end;                                    //func
+
+function HexVal(C: Char): Integer;
+begin
+    case C of
+        '0'..'9': Result := Ord(C) - Ord('0');
+        'A'..'F': Result := Ord(C) - Ord('A') + 10;
+        'a'..'f': Result := Ord(C) - Ord('a') + 10;
+        else Result := -1;
+    end;                                //case
+end;                                    //func
+
+// ==== ==== ==== ==== ==== ==== Codec ==== ==== ==== ==== ==== ==== ====
+
+function UrlDecode(const S: string): string;
+var
+    i, n, h1, h2         : Integer;
+    raw                  : string;
+    had                  : Boolean;
+begin
+    SetLength(raw, Length(S));
+    n := 0;
+    had := False;
+    i := 1;
+    while i <= Length(S) do begin
+        if (S[i] = '%') and (i + 2 <= Length(S)) then begin
+            h1 := HexVal(S[i + 1]);
+            h2 := HexVal(S[i + 2]);
+            if (h1 >= 0) and (h2 >= 0) then begin
+                Inc(n);
+                raw[n] := Chr(h1 * 16 + h2);   /// байт как есть
+                Inc(i, 3);
+                had := True;
+                Continue;
+            end;
+        end;                            //if valid %XX
+        Inc(n);
+        if S[i] = '+' then raw[n] := ' '
+        else raw[n] := S[i];
+        Inc(i);
+    end;                                //while
+    SetLength(raw, n);
+    /// Без %XX строка гарантированно ASCII (браузер обязан экранировать
+    /// не-ASCII), поэтому перекодировка не нужна и была бы вредна.
+    if not had then begin
+        Result := raw;
+        Exit;
+    end;                                //if not had
+    Result := FileLineToUI(raw, feUTF8);
+end;                                    //func
+
+function UrlEncode(const S: string): string;
+var
+    i                    : Integer;
+    src                  : string;
+    c                    : Char;
+begin
+{$IFDEF FPC}
+    src := S;                           /// LCL/FPC строки уже UTF-8
+{$ELSE}
+    src := UTF8Encode(WideString(S));   /// D7: ANSI-1251 -> UTF-8 байты
+{$ENDIF}
+    Result := '';
+    for i := 1 to Length(src) do begin
+        c := src[i];
+        if SafeCh(c) then Result := Result + c
+        else if c = ' ' then Result := Result + '+'
+        else Result := Result + '%' + C_Hex[Ord(c) shr 4]
+            + C_Hex[Ord(c) and 15];
+    end;                                //for
+end;                                    //func
+
+// ==== ==== ==== ==== ==== ==== POST ==== ==== ==== ==== ==== ==== ====
+
+procedure ParsePost(const S: string; APairs: TStringList);
+var
+    i, p                 : Integer;
+    item, nm, vl         : string;
+begin
+    APairs.Clear;
+    i := 1;
+    while i <= Length(S) do begin
+        p := i;
+        while (p <= Length(S)) and (S[p] <> '&') and (S[p] <> ';') do Inc(p);
+        item := Copy(S, i, p - i);
+        i := p + 1;
+        if Trim(item) = '' then Continue;
+        p := Pos('=', item);
+        if p > 0 then begin
+            nm := LowerCase(Trim(Copy(item, 1, p - 1)));
+            vl := UrlDecode(Copy(item, p + 1, Length(item)));
+        end else begin
+            nm := LowerCase(Trim(item));   /// чекбокс/флаг без значения
+            vl := '1';
+        end;                            //if p>0
+        if nm = '' then Continue;
+        APairs.Add(nm + '=' + vl);
+    end;                                //while
+end;                                    //proc
+
+function PostVal(APairs: TStringList; const AKey, ADef: string): string;
+var
+    i                    : Integer;
+begin
+    Result := ADef;
+    if APairs = nil then Exit;
+    i := APairs.IndexOfName(LowerCase(AKey));
+    if i >= 0 then Result := APairs.ValueFromIndex[i];
+end;                                    //func
+
+function PostInt(APairs: TStringList; const AKey: string;
+    ADef: Int64): Int64;
+begin
+    Result := SI0(PostVal(APairs, AKey, ''), ADef);
+end;                                    //func
+
+// ==== ==== ==== ==== ==== ==== Repeated keys ==== ==== ==== ==== ==== ==
+
+function PostHas(APairs: TStringList; const AKey: string): Boolean;
+begin
+    Result := (APairs <> nil) and
+        (APairs.IndexOfName(LowerCase(AKey)) >= 0);
+end;                                    //func
+
+function PostKeyCount(APairs: TStringList; const AKey: string): Integer;
+var
+    i                    : Integer;
+    k                    : string;
+begin
+    Result := 0;
+    if APairs = nil then Exit;
+    k := LowerCase(AKey);
+    for i := 0 to APairs.Count - 1 do
+        if LowerCase(APairs.Names[i]) = k then Inc(Result);
+end;                                    //func
+
+function PostNth(APairs: TStringList; const AKey: string;
+    AIndex: Integer): string;
+var
+    i, n                 : Integer;
+    k                    : string;
+begin
+    Result := '';
+    if APairs = nil then Exit;
+    n := 0;
+    k := LowerCase(AKey);
+    for i := 0 to APairs.Count - 1 do
+        if LowerCase(APairs.Names[i]) = k then begin
+            if n = AIndex then begin
+                Result := APairs.ValueFromIndex[i];
+                Break;
+            end;                        //if n=AIndex
+            Inc(n);
+        end;                            //if match
+end;                                    //func
+
+// ==== ==== ==== ==== ==== ==== Build ==== ==== ==== ==== ==== ==== ====
+
+function BuildPost(APairs: TStringList): string;
+var
+    i                    : Integer;
+begin
+    Result := '';
+    if APairs = nil then Exit;
+    for i := 0 to APairs.Count - 1 do begin
+        if i > 0 then Result := Result + '&';
+        Result := Result + UrlEncode(APairs.Names[i]) + '=' +
+            UrlEncode(APairs.ValueFromIndex[i]);
+    end;                                //for
+end;                                    //func
+
+end.
+
+// ------------------------------------------------------------------------------
+// File: uapi.pas  [ANSI-1251]  ..\Shared\uapi.pas                             |
+// Stats: lines=167 code=63 procs=12 consts=0 types=0 globals=1 uses=10        |
+/// API auth: client password hash, request/response signing (shared)
+unit uApi;
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+interface
+uses
+    Classes,
+    SysUtils,
+    IniFiles,
+    uConsts,
+    uTypes,
+    uToolsStr,
+    uSrcTools,
+    uConfig,
+    uHash,
+    uPaths;
+
+function SecretsPath: string;
+function ApiKey: string;
+function ServerKey: string;
+function ClientPassHash(const AClient: Int64): string;
+procedure SetClientPassword(const AClient: Int64; const APassword:
+    string);
+function CanonicalQuery(APairs: TStringList): string;
+function SignRequest(const APayload, APassHash: string): string;
+function CheckRequest(const APayload, ASig, APassHash: string):
+    Boolean;
+function SignResponse(const ABody: string): string;
+function CheckResponse(const ABody, ASig: string): Boolean;
+
+implementation
+
+function InternalSecretsPath: string;
+var
+    dir                  : string;
+    i                    : Integer;
+begin
+    /// Ручной поиск файла secrets.ini
+    Result := AbsPath(C_SECRETS_FILE, Config.PathBase); /// uPaths
+    if FileExists(Result) then Exit;
+    /// подъём вверх из рабочей папки до трёх уровней
+    dir := Config.PathBase;
+    for i := 1 to 3 do begin
+        dir := AbsPath('..', dir);
+        Result := dir + '_SECRETS' + DirSep +
+            'secrets.ini';
+        if FileExists(Result) then Exit;
+    end;
+    Result := ''; /// не найден: ApiKey='' > подписи отключены
+end;
+
+function SecretsPath: string;
+begin
+    Result := GetEnvironmentVariable('AMWAY_SECRETS');  /// приоритет — переменная окружения
+    if Result = '' then Result := C_SECRETS_FILE;
+    if (Pos(':', Result) = 0) and (Copy(Result, 1, 2) <> '\\') then
+        Result := AbsPath(Result, Config.PathBase);  /// '..\_SECRETS\...' -> полный путь
+    if not FileExists(Result) then Result := InternalSecretsPath;
+end;
+
+function ApiKey: string;
+var
+    ini                  : TIniFile;
+begin
+    Result := '';
+    if not FileExists(SecretsPath) then Exit;
+    ini := TIniFile.Create(SecretsPath);
+    try
+        Result := ini.ReadString('Server', 'ApiKey', '');
+    finally
+        ini.Free;
+    end;
+end;
+
+function ServerKey: string;
+begin
+    Result := C_APP_VERSION + '|' + ApiKey;
+end;
+
+function Sect(const AClient: Int64): string;
+begin
+    Result := LZ(AClient, C_CLIENT_DIGITS);
+end;
+
+function ClientPassHash(const AClient: Int64): string;
+var
+    ini                  : TIniFile;
+begin
+    Result := '';
+    if not FileExists(SecretsPath) then Exit;
+    ini := TIniFile.Create(SecretsPath);
+    try
+        Result := ini.ReadString(Sect(AClient), 'PassHash', '');
+    finally
+        ini.Free;
+    end;
+end;
+
+procedure SetClientPassword(const AClient: Int64; const APassword:
+    string);
+var
+    ini                  : TIniFile;
+    salt                 : string;
+begin
+    salt := Sha256Hex(IntToStr(AClient) + '|' + DateTimeToStr(Now) +
+        '|' + IntToStr(Random(MaxInt)));
+    ini := TIniFile.Create(SecretsPath);
+    try
+        ini.WriteString(Sect(AClient), 'Salt', salt);
+        ini.WriteString(Sect(AClient), 'PassHash', Sha256Hex(salt + '|'
+            + APassword));
+    finally
+        ini.Free;
+    end;
+end;
+
+/// сортировка по ключу, без sig — одинаковая на клиенте и сервере
+
+function CanonicalQuery(APairs: TStringList): string;
+var
+    sl                   : TStringList;
+    i                    : Integer;
+    nm                   : string;
+begin
+    sl := TStringList.Create;
+    try
+        sl.Sorted := True;
+        sl.CaseSensitive := False;
+        sl.Duplicates := dupIgnore;
+        for i := 0 to APairs.Count - 1 do begin
+            nm := LowerCase(APairs.Names[i]);
+            if (nm = '') or (nm = 'sig') then Continue;
+            sl.Add(nm + '=' + APairs.ValueFromIndex[i]);
+        end;
+        Result := '';
+        for i := 0 to sl.Count - 1 do begin
+            if i > 0 then Result := Result + '&';
+            Result := Result + sl[i];
+        end;
+    finally
+        sl.Free;
+    end;
+end;
+
+function SignRequest(const APayload, APassHash: string): string;
+begin
+    Result := HmacSha256Hex(APayload, APassHash);
+end;
+
+function CheckRequest(const APayload, ASig, APassHash: string):
+    Boolean;
+begin
+    Result := (APassHash <> '') and (ASig <> '') and
+        SameText(SignRequest(APayload, APassHash), ASig);
+end;
+
+function SignResponse(const ABody: string): string;
+begin
+    Result := HmacSha256Hex(ABody, ServerKey);
+end;
+
+function CheckResponse(const ABody, ASig: string): Boolean;
+begin
+    Result := (ASig <> '') and SameText(SignResponse(ABody), ASig);
+end;
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: ucart.pas  [ASCII]  ..\Shared\ucart.pas                               |
+// Stats: lines=123 code=24 procs=3 consts=0 types=1 globals=4 uses=8          |
+/// Cart storage / persistence (shared)
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uCart;
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+interface
+uses
+    /// 2 Common uses:
+    Classes,
+    SysUtils,
+
+    /// 6 Project uses:
+    uConsts,
+    uTypes,
+    uToolsNum,
+    uToolsStr,
+    uCalc,
+    uConfig;
+
+type
+    TCart = class
+    private
+        FItems: TCartDynArray;
+    public
+        procedure Add(AProductIndex: Integer);
+        procedure Clear;
+        procedure SaveToFile(const AFileName: string;
+            const AProducts: TProductDynArray; ARate, ADelivery:
+            Int64; out ATotals: TCartTotal);
+        property Items: TCartDynArray read FItems;
+    end;
+
+implementation
+
+procedure TCart.Add(AProductIndex: Integer);
+var
+    i, n                 : Integer;
+begin
+    i := 0;
+    while (i <= High(FItems)) and (FItems[i].ProductIndex <>
+        AProductIndex) do Inc(i);
+    if i <= High(FItems) then Inc(FItems[i].Qty)
+    else begin
+        n := Length(FItems);
+        SetLength(FItems, n + 1);
+        FItems[n].ProductIndex := AProductIndex;
+        FItems[n].Qty := 1;
+    end;
+end;
+
+procedure TCart.Clear;
+begin
+    SetLength(FItems, 0);
+end;
+
+procedure TCart.SaveToFile(const AFileName: string;
+    const AProducts: TProductDynArray; ARate, ADelivery: Int64;
+    out ATotals: TCartTotal);
+var
+    sl                   : TStringList;
+    i, idx               : Integer;
+	qty, sumKZ, pv100, 
+	wsKZ, wsPV, totalRub : Int64;
+    Pr                   : TProduct;
+    S                    : string;
+begin
+    S := CSV_SEPARATOR;
+    sl := TStringList.Create;
+    try
+        sl.Add(C_CLIENT + ' order ' + DateTimeToStr(Now));
+        sl.Add('Rate*10000=' + LZ(Config.RatePer10000, 1) + '  ' +
+            AtRate(Config.RatePer10000) + '  Fee%=' +
+            LZ(Config.FeeComission, 1));
+        sl.Add('Article' + S + 'Qty' + S + 'RetailKZ' + S + 'RetailRUB'
+            + S +
+            'PV' + S + 'Name+Weight' + S + 'SumRetailKZ' + S +
+            'SumRetailRUB' + S +
+            'SumPV' + S + 'BuyKZ' + S + 'SumBuyKZ' + S + 'WholesaleKZ'
+            + S +
+            'SumWholesaleKZ' + S + 'SumWholesalePVKZ' + S +
+            'WholesalePVRUB');
+        for i := 0 to High(FItems) do begin
+            idx := FItems[i].ProductIndex;
+            if not InIndex(idx, AProducts) then Continue;
+            Pr := AProducts[idx];
+            qty := FItems[i].Qty;
+            sumKZ := Pr.PriceRetail * qty;
+            pv100 := Pr.PackValue100 * qty;
+            wsKZ := Pr.PriceWholesale100 * qty;
+            wsPV := WholesalePVKZ(Pr.PriceWholesale100, qty);
+            sl.Add(Pr.Article + S + LZ(qty, 1) + S +
+                LZ(Pr.PriceRetail, 1) + S +
+                LZ(ConvertToRub(Pr.PriceRetail, ARate), 1) + S +
+                LZ100(Pr.PackValue100) + S +
+                Pr.Name + ' ' + Pr.Weight + S +
+                LZ(sumKZ, 1) + S + LZ(ConvertToRub(sumKZ, ARate), 1) +
+                S +
+                LZ100(pv100) + S +
+                LZ(Pr.PriceBuy, 1) + S + LZ(Pr.PriceBuy * qty, 1) + S
+                +
+                LZ100(Pr.PriceWholesale100) + S + LZ100(wsKZ) + S +
+                LZ(wsPV, 1) + S + LZ(ConvertToRub(wsPV, ARate), 1));
+        end;
+        totalRub := CartTotalRub(AProducts, FItems, ARate, ADelivery,
+            ATotals);
+        sl.Add('');
+        sl.Add('TOTAL' + S + LZ(ATotals.Quantity, 1) + S + S + S + S +
+            S +
+            LZ(ATotals.PriceRetail, 1) + S +
+            LZ(ConvertToRub(ATotals.PriceRetail, ARate), 1) + S +
+            LZ100(ATotals.PackValue100) + S + S +
+            LZ(ATotals.PriceBuy, 1) + S + S +
+            LZ100(ATotals.PriceWholesale100));
+        sl.Add('Weight g=' + LZ(ATotals.Weight, 1));
+        sl.Add('Delivery RUB=' + LZ(ATotals.Delivery, 1));
+        sl.Add('Total RUB=' + LZ(totalRub, 1));
+        sl.SaveToFile(AFileName);
+    finally
+        sl.Free;
+    end;
+end;
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: uclients.pas  [ASCII]  ..\Shared\uclients.pas                         |
+// Stats: lines=207 code=105 procs=13 consts=0 types=1 globals=2 uses=8        |
+/// Client journal: codes, cart names, PV totals (shared)
+unit uClients;
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+interface
+uses
+    ///2 Common uses:
+    Classes,
+    SysUtils,
+
+    ///6 Project uses:
+    uConsts,
+    uTypes,
+    uToolsNum,
+    uToolsStr,
+    uCalc,
+    uConfig;
+
+function CartFileName(const AClientNumber, APV100: Int64): string;
+function ParseCartName(const ALine: string; out ACode, AStamp: string;
+    out APV100: Int64): Boolean;
+
+type
+    TClients = class
+    private
+        FCodes, FYear, FMonth: TStringList;
+        FJournal, FYY, FYYMM: string;
+        procedure AddPV(AList: TStringList; const ACode: string;
+            APV100: Int64);
+        function GetPV(AList: TStringList; const ACode: string):
+            Int64;
+        procedure ParseLine(const ALine: string);
+    public
+        constructor Create(const AJournalFile: string);
+        destructor Destroy; override;
+        procedure Reload;
+        procedure Append(const ACartFile: string;
+            ARetailKZ, ABuyKZ, ARate100, ARub, APV100: Int64);
+        function YearPV100(const ACode: string): Int64;
+        function MonthPV100(const ACode: string): Int64;
+        function InfoText(const ACode: string): string;
+        function AfterSaveText(const ACode: string): string;
+        property Codes: TStringList read FCodes;
+    end;
+
+implementation
+
+function CartFileName(const AClientNumber, APV100: Int64): string;
+begin
+    Result := C_CART_PREFIX + LZ(AClientNumber, C_CLIENT_DIGITS) + '_'
+        +
+        FormatDateTime('yyyymmdd-hhnnss', Now) + '_' + LZ100(APV100) +
+        '.TXT';
+end;
+
+function ParseCartName(const ALine: string; out ACode, AStamp: string;
+    out APV100: Int64): Boolean;
+var
+    p, q                 : Integer;
+    s                    : string;
+begin
+    Result := False;
+    ACode := '';
+    AStamp := '';
+    APV100 := 0;
+    p := Pos(C_CART_PREFIX, ALine);
+    if p = 0 then Exit;
+    s := Copy(ALine, p + Length(C_CART_PREFIX), MaxInt);
+    if Length(s) < C_CLIENT_DIGITS + 18 then Exit;
+    ACode := Copy(s, 1, C_CLIENT_DIGITS);
+    AStamp := Copy(s, C_CLIENT_DIGITS + 2, 15);
+    q := Pos('.', s);
+    if q = 0 then q := Length(s) + 1;
+    APV100 := SI100(Copy(s, C_CLIENT_DIGITS + 18, q - (C_CLIENT_DIGITS
+        + 18)));
+    Result := True;
+end;
+
+constructor TClients.Create(const AJournalFile: string);
+begin
+    inherited Create;
+    FJournal := AJournalFile;
+    FCodes := TStringList.Create;
+    FCodes.Sorted := True;
+    FCodes.Duplicates := dupIgnore;
+    FYear := TStringList.Create;
+    FMonth := TStringList.Create;
+    Reload;
+end;
+
+destructor TClients.Destroy;
+begin
+    FMonth.Free;
+    FYear.Free;
+    FCodes.Free;
+    inherited Destroy;
+end;
+
+procedure TClients.AddPV(AList: TStringList; const ACode: string;
+    APV100: Int64);
+var
+    i                    : Integer;
+begin
+    i := AList.IndexOfName(ACode);
+    if i < 0 then AList.Add(ACode + '=' + IntToStr(APV100))
+    else AList[i] := ACode + '=' +
+        IntToStr(SI0(AList.ValueFromIndex[i]) + APV100);
+end;
+
+function TClients.GetPV(AList: TStringList; const ACode: string):
+    Int64;
+var
+    i                    : Integer;
+begin
+    i := AList.IndexOfName(ACode);
+    if i < 0 then Result := 0 else
+        Result := SI0(AList.ValueFromIndex[i]);
+end;
+
+procedure TClients.ParseLine(const ALine: string);
+var
+    code, stamp          : string;
+    pv                   : Int64;
+begin
+    if not ParseCartName(ALine, code, stamp, pv) then Exit;
+    FCodes.Add(code);
+    if Copy(stamp, 1, 4) = FYY then AddPV(FYear, code, pv);
+    if Copy(stamp, 1, 6) = FYYMM then AddPV(FMonth, code, pv);
+end;
+
+procedure TClients.Reload;
+var
+    sl                   : TStringList;
+    i                    : Integer;
+begin
+    FCodes.Clear;
+    FYear.Clear;
+    FMonth.Clear;
+    FYY := FormatDateTime('yyyy', Now);
+    FYYMM := FormatDateTime('yyyymm', Now);
+    if not FileExists(FJournal) then Exit;
+    sl := TStringList.Create;
+    try
+        sl.LoadFromFile(FJournal);
+        for i := 0 to sl.Count - 1 do ParseLine(sl[i]);
+    finally
+        sl.Free;
+    end;
+end;
+
+procedure TClients.Append(const ACartFile: string;
+    ARetailKZ, ABuyKZ, ARate100, ARub, APV100: Int64);
+var
+    sl                   : TStringList;
+    line                 : string;
+begin
+    line := ExtractFileName(ACartFile) + CSV_SEPARATOR +
+        'RetailKZ=' + LZ(ARetailKZ, 1) + CSV_SEPARATOR +
+        'BuyKZ=' + LZ(ABuyKZ, 1) + CSV_SEPARATOR +
+        '@' + LZ100(ARate100) + C_TG + CSV_SEPARATOR +
+        'RUB=' + LZ(ARub, 1) + CSV_SEPARATOR +
+        'PV=' + LZ100(APV100);
+    sl := TStringList.Create;
+    try
+        if FileExists(FJournal) then sl.LoadFromFile(FJournal);
+        sl.Add(line);
+        sl.SaveToFile(FJournal);
+    finally
+        sl.Free;
+    end;
+    ParseLine(line);
+end;
+
+function TClients.YearPV100(const ACode: string): Int64;
+begin
+    Result := GetPV(FYear, ACode);
+end;
+
+function TClients.MonthPV100(const ACode: string): Int64;
+begin
+    Result := GetPV(FMonth, ACode);
+end;
+
+function TClients.InfoText(const ACode: string): string;
+var
+    y, m                 : Integer;
+begin
+    y := YearPV100(ACode);
+    m := MonthPV100(ACode);
+    if y = 0 then
+        Result := LZ(SI0(ACode), 1) + ': ' + C_RENEW + ' ' +
+            C_RENEW_ARTICLE +
+            ' ' + C_FOR + ' ' + TENGE(C_RENEW_KZ) + ' (' +
+            RUR(ConvertToRub(C_RENEW_KZ, Config.RatePer10000)) + ') !'
+    else if m = 0 then Result := 'PV 0,00'
+    else Result := 'PV ' + LZ100(m) + ' / ' + C_YEAR + ' ' + LZ100(y);
+end;
+
+function TClients.AfterSaveText(const ACode: string): string;
+begin
+    Result := C_CLIENT + ' ' + LZ(SI0(ACode), 1) + ': PV ' + C_MONTH +
+        ' ' +
+        LZ100(MonthPV100(ACode)) + ' / ' + C_YEAR + ' ' +
+        LZ100(YearPV100(ACode));
+end;
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: ucli.pas  [ANSI-1251]  ..\Shared\ucli.pas                             |
+// Stats: lines=420 code=75 procs=9 consts=0 types=0 globals=0 uses=17         |
+/// Command line interface: price / cart / edit
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+//                                                                    //
+//      ProjectShop v. 2026.12.05   Shared                            //
+//                                                                    //
+//      Copyright (C) 2026 Home Computres Inc.                        //
+//                                                                    //
+//      248 lines, _9 procs, _3 consts, _0 types, _2 globals,         //
+//       _16 uses.                                                    //
+//                                                                    //
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uCli;
+
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+
+interface
+
+uses
+    /// 2 Common uses:
+    Classes,
+    SysUtils,
+{$IFDEF MSWINDOWS}
+    Windows,
+{$ENDIF}
+
+    /// 14 Project uses:
+    uConsts,
+    uTypes,
+    uToolsNum,
+    uToolsStr,
+    uConfig,
+    uCalc,
+    uCart,
+    uClients,
+    uIni,
+    uHttpCode,
+    uPriceList,
+    uGoodsCache,
+    uApi,
+    uProgress;
+
+/// 1 Признак CLI-режима: первый параметр начинается с '/' или '-'
+function IsCliMode: Boolean;
+
+/// 1 Точка входа: разбор параметров и диспетчеризация
+procedure RunCli;
+
+implementation
+
+const
+    C_VERBS              = '|price|cart|edit|help|';
+    C_FLAGS              = '|utf8|sign|';
+    C_VALUED             = '|client|goods|out|rate|fee|delivery|';
+
+    /// ключи POST, которые НЕ являются позицией товара
+    C_RESERVED           = '|client|rate|fee|delivery|goods|out|utf8|sign|'
+        + 'sig|ts|nonce|item|';
+
+var
+    FUtf8                : Boolean = False;
+    FSign                : Boolean = False;
+    FOut                 : TStringList; /// накапливаем тело ответа
+
+    // ==== ==== ==== ==== ==== ==== Output ==== ==== ==== ==== ==== ==== ====
+
+function ToUtf8(const S: string): string;
+begin
+{$IFDEF FPC}
+    Result := S;                        /// LCL/FPC строки уже UTF-8
+{$ELSE}
+    Result := UTF8Encode(WideString(S)); /// D7: ANSI-1251 -> UTF-8
+{$ENDIF}
+end;                                    //func
+
+procedure ToOut(const AKey, AValue: string);
+begin
+    FOut.Add(AKey + '=' + AValue);
+end;                                    //proc
+
+/// Печать накопленного тела; при FSign дописывается подпись по телу
+
+procedure FlushOut;
+var
+    i                    : Integer;
+    body, sig            : string;
+    line                 : string;
+{$IFDEF MSWINDOWS}
+    h                    : THandle;
+    n                    : DWORD;
+{$ENDIF}
+
+    procedure Raw(const S: string);
+    begin
+{$IFDEF MSWINDOWS}
+        h := GetStdHandle(STD_OUTPUT_HANDLE);
+        if (h <> 0) and (h <> INVALID_HANDLE_VALUE) and (Length(S) > 0)
+            then
+            WriteFile(h, S[1], Length(S), n, nil);
+{$ELSE}
+        Write(S);
+{$ENDIF}
+    end;                                //local
+
+begin
+    body := '';
+    for i := 0 to FOut.Count - 1 do begin
+        if i > 0 then body := body + #10;
+        body := body + FOut[i];
+    end;                                //for build body
+    if FSign and (ApiKey <> '') then begin
+        sig := SignResponse(body);
+        ToOut('Sig', sig); /// подпись НЕ входит в подписываемое тело
+    end;                                //if sign
+    for i := 0 to FOut.Count - 1 do begin
+        line := FOut[i];
+        if FUtf8 then line := ToUtf8(line);
+        Raw(line + #13#10);
+    end;                                //for print
+end;                                    //proc
+
+// ==== ==== ==== ==== ==== ==== Helpers ==== ==== ==== ==== ==== ==== ====
+
+function InSet(const AKey, ASet: string): Boolean;
+begin
+    Result := Pos('|' + AKey + '|', ASet) > 0;
+end;                                    //func
+
+/// Относительное имя -> полный путь внутри PathBase; абсолютное как есть
+
+function ResolveFile(const AName: string): string;
+begin
+    if AName = '' then Result := ''
+    else if (Pos(':', AName) > 0) or (Copy(AName, 1, 2) = '\\') then
+        Result := AName
+    else
+        Result := Config.PathBase + AName;
+end;                                    //func
+
+function IsCliMode: Boolean;
+var
+    s                    : string;
+begin
+    Result := False;
+    if ParamCount = 0 then Exit;
+    s := ParamStr(1);
+    Result := (s <> '') and (s[1] in ['/', '-']);
+end;                                    //func
+
+// ==== ==== ==== ==== ==== ==== Dispatcher ==== ==== ==== ==== ==== ==== ==
+
+procedure RunCli;
+var
+    sw                   : TStringList; /// ключи со значениями
+    posArg               : TStringList; /// позиционные аргументы
+    pairs                : TStringList; /// разобранный POST
+    cache                : TGoodsCache;
+    cart                 : TCart;
+    clients              : TClients;
+    verb, baseName, clientName, outFile, code, data, key, val: string;
+    client, qty, rate, totalRub, kz, rub, dlv: Int64;
+    Pr                   : TProduct;
+    list                 : TProductDynArray;
+    Totals               : TCartTotal;
+    i, idx               : Integer;
+    seenErr              : Boolean;
+
+    procedure NeedClient;
+    begin
+        if client <= 0 then begin
+            ToOut('Error', 'client required');
+            seenErr := True;
+        end;                            //if
+    end;                                //local
+
+begin
+    FUtf8 := False;
+    FSign := False;
+    FOut := TStringList.Create;
+    sw := TStringList.Create;
+    posArg := TStringList.Create;
+    pairs := TStringList.Create;
+    cache := TGoodsCache.Create;
+    cart := TCart.Create;
+    clients := nil;
+    seenErr := False;
+    try
+        LoadIni;                        /// goods.ini -> Config
+
+        // ---- разбор параметров ----
+        verb := '';
+        client := 0;
+        baseName := '';
+        outFile := '';
+        i := 1;
+        while i <= ParamCount do begin
+            data := ParamStr(i);
+            if (data <> '') and (data[1] in ['/', '-']) then begin
+                key := LowerCase(Copy(data, 2, Length(data)));
+                if InSet(key, C_VERBS) and (verb = '') then
+                    verb := key
+                else if InSet(key, C_FLAGS) then begin
+                    if key = 'utf8' then FUtf8 := True
+                    else if key = 'sign' then FSign := True;
+                end else if InSet(key, C_VALUED) then begin
+                    val := '';
+                    if (i < ParamCount) and not ((ParamStr(i + 1) <>
+                        '') and
+                        (ParamStr(i + 1)[1] in ['/', '-'])) then begin
+                        Inc(i);
+                        val := ParamStr(i);
+                    end;                //if value
+                    if key = 'client' then client := SI0(val)
+                    else if key = 'goods' then baseName := val
+                    else if key = 'out' then outFile := val
+                    else if key = 'rate' then
+                        Config.RatePer10000 := SI0(val)
+                    else if key = 'fee' then
+                        Config.FeeComission := SI0(val)
+                    else if key = 'delivery' then
+                        Config.Delivery := SI0(val);
+                end else
+                    sw.Add(key + '=1'); /// неизвестный переключатель = флаг
+            end else
+                posArg.Add(data);
+            Inc(i);
+        end;                            //while params
+
+        // ---- разрешение файлов прайса ----
+        if baseName = '' then
+            baseName := Config.PathBase + Config.FileName
+        else
+            baseName := ResolveFile(baseName);
+        clientName := '';
+        if client > 0 then
+            clientName := ClientGoodsPath(client);
+
+        Progress('load', ExtractFileName(baseName));
+        cache.Refresh(baseName, clientName);  /// наследующий прайс + кеш хешей
+        rate := EffectiveRate(Config.RatePer10000,
+            Config.FeeComission);
+        ToOut('Goods', ExtractFileName(baseName));
+        ToOut('Client', IfThen(client > 0, LZ(client,
+            C_CLIENT_DIGITS),
+            '-'));
+        ToOut('Loaded', LZ(Length(cache.Items), 1));
+        ToOut('BaseHash', cache.BaseHash);
+        ToOut('ClientHash', cache.ClientHash);
+        ToOut('Hash', cache.CombinedHash);
+
+        // ---- /price ----
+        if verb = 'price' then begin
+            if posArg.Count = 0 then begin
+                ToOut('Error', 'article required');
+                seenErr := True;
+            end else begin
+                code := posArg[0];
+                qty := 1;
+                if posArg.Count > 1 then qty := SI0(posArg[1], 1);
+                idx := cache.Find(code);
+                if idx < 0 then begin
+                    ToOut('Error', 'not found: ' + code);
+                    seenErr := True;
+                end else begin
+                    Pr := cache.Items[idx];
+                    kz := Pr.PriceRetail * qty;
+                    rub := ConvertToRub(kz, rate);
+                    dlv := DeliveryFee(SI0(Pr.Weight) * qty,
+                        Config.Delivery);
+                    ToOut('LineHash', cache.LineHash(code));
+                    ToOut('Article', Pr.Article);
+                    ToOut('Name', Pr.Name);
+                    ToOut('Weight', Pr.Weight);
+                    ToOut('Qty', LZ(qty, 1));
+                    ToOut('PriceKZ', LZ(Pr.PriceRetail, 1));
+                    ToOut('PriceBuyKZ', LZ(Pr.PriceBuy, 1));
+                    ToOut('Wholesale', LZ100(Pr.PriceWholesale100));
+                    ToOut('SumKZ', LZ(kz, 1));
+                    ToOut('SumRUB', LZ(rub, 1));
+                    ToOut('DeliveryRUB', LZ(dlv, 1));
+                    ToOut('TotalRUB', LZ(rub + dlv, 1));
+                    ToOut('PV', LZ100(Pr.PackValue100 * qty));
+                    ToOut('Rate', AtRate(Config.RatePer10000));
+                    ToOut('Pack', LZ(Pr.PackQty, 1));
+                end;                    //if found
+            end;                        //if pos
+        end
+
+            // ---- /cart ----
+        else if verb = 'cart' then begin
+            if posArg.Count = 0 then begin
+                ToOut('Error', 'post body required');
+                seenErr := True;
+            end else begin
+                ParsePost(posArg[0], pairs);
+                client := PostInt(pairs, 'client', client);
+                Config.RatePer10000 := PostInt(pairs, 'rate',
+                    Config.RatePer10000);
+                Config.FeeComission := PostInt(pairs, 'fee',
+                    Config.FeeComission);
+                Config.Delivery := PostInt(pairs, 'delivery',
+                    Config.Delivery);
+                rate := EffectiveRate(Config.RatePer10000,
+                    Config.FeeComission);
+                ToOut('Rate', AtRate(Config.RatePer10000));
+                for i := 0 to pairs.Count - 1 do begin
+                    key := LowerCase(pairs.Names[i]);
+                    val := pairs.ValueFromIndex[i];
+                    if InSet(key, C_RESERVED) then Continue;
+                    idx := cache.Find(key);
+                    if idx < 0 then begin
+                        ToOut('Missing', key);
+                        Continue;
+                    end;                //if not found
+                    qty := SI0(val, 1);
+                    while qty > 0 do begin
+                        cart.Add(idx);
+                        dec(qty);
+                    end;
+                end;                    //for pairs
+                totalRub := CartTotalRub(cache.Items, cart.Items,
+                    rate,
+                    Config.Delivery, Totals);
+                if outFile = '' then
+                    outFile := Config.PathBase +
+                        CartFileName(client, Totals.PackValue100);
+                cart.SaveToFile(outFile, cache.Items, rate,
+                    Config.Delivery,
+                    Totals);
+                clients := TClients.Create(Config.PathBase +
+                    C_JOURNAL_FILE);
+                clients.Append(outFile, Totals.PriceRetail,
+                    Totals.PriceBuy,
+                    InverseRate100(Config.RatePer10000), totalRub,
+                    Totals.PackValue100);
+                ToOut('Cart', ExtractFileName(outFile));
+                ToOut('ClientPV', clients.AfterSaveText(
+                    LZ(client, C_CLIENT_DIGITS)));
+                ToOut('Names', LZ(Totals.Names, 1));
+                ToOut('Quantity', LZ(Totals.Quantity, 1));
+                ToOut('Weight', LZ(Totals.Weight, 1));
+                ToOut('SumKZ', LZ(Totals.PriceRetail, 1));
+                ToOut('SumBuyKZ', LZ(Totals.PriceBuy, 1));
+                ToOut('SumWholesale',
+                    LZ100(Totals.PriceWholesale100));
+                ToOut('DeliveryRUB', LZ(Totals.Delivery, 1));
+                ToOut('TotalRUB', LZ(totalRub, 1));
+                ToOut('PV', LZ100(Totals.PackValue100));
+            end;                        //if pos
+        end
+
+            // ---- /edit (индивидуальный прайс) ----
+        else if verb = 'edit' then begin
+            NeedClient;
+            if not seenErr then begin
+                if posArg.Count = 0 then begin
+                    ToOut('Error', 'csv row or post body required');
+                    seenErr := True;
+                end else begin
+                    data := posArg[0];
+                    clientName := ClientGoodsPath(client);
+                    LoadGoods(clientName, list); /// только свой файл
+                    if (Pos('&', data) > 0) and (Pos('=', data) > 0)
+                        then begin
+                        ParsePost(data, pairs);
+                        code := PostVal(pairs, 'article',
+                            PostVal(pairs, 'art', ''));
+                        idx := FindProduct(list, code);
+                        if idx >= 0 then
+                            Pr := ProductFromPost(pairs, list[idx])
+                        else
+                            Pr := ProductFromPost(pairs,
+                                EmptyProduct);
+                    end else
+                        Pr := ProductFromRow(UrlDecode(data));
+                    if Pr.Article = '' then begin
+                        ToOut('Error', 'empty article');
+                        seenErr := True;
+                    end else begin
+                        UpsertProduct(list, Pr);
+                        SaveGoods(clientName, list);
+                        ToOut('File', ExtractFileName(clientName));
+                        ToOut('Article', Pr.Article);
+                        ToOut('PriceKZ', LZ(Pr.PriceRetail, 1));
+                        ToOut('TotalRUB', LZ(ProductTotalRUR(Pr, rate,
+                            Config.Delivery), 1));
+                        ToOut('Rows', LZ(Length(list), 1));
+                    end;                //if article
+                end;                    //if pos
+            end;                        //if needclient
+        end
+
+            // ---- help / unknown ----
+        else begin
+            ToOut('Usage',
+                'CSVTool /price <code> [qty] [/goods f] [/client N]');
+            ToOut('Usage',
+                'CSVTool /cart "client=N&code=qty&..." [/out f]');
+            ToOut('Usage',
+                'CSVTool /edit "<csv-row | post>" /client N');
+            ToOut('Switch', '/rate N /fee N /delivery N /utf8 /sign');
+            if verb <> '' then begin
+                ToOut('Error', 'unknown verb: ' + verb);
+                seenErr := True;
+            end;                        //if verb
+        end;                            //else usage
+
+        FlushOut;                       /// тело + (опц.) Sig
+    finally
+        if clients <> nil then clients.Free;
+        cart.Free;
+        cache.Free;
+        pairs.Free;
+        posArg.Free;
+        sw.Free;
+        FOut.Free;
+    end;                                //finally
+end;                                    //proc
+
+end.
+
+
+// TOTAL CSVTool: files=25 lines=4003 code=1307 procs=174 consts=74 types=24 globals=47 uses=164 comment=517 blank=432

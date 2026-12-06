@@ -9,14 +9,14 @@ uses
 
 const
     DEBUG                : Boolean = False;
-	IS_CONTROLLER        : Boolean = True;
+    IS_CONTROLLER        : Boolean = True;
     C_WhiteSpace         = [#0..' '];
     C_DecimalSeparators  = [',', '.'];
     C_StringMaxLen       = 20;
     C_ZERO               = 0;
     C_DEFAULT            = -1;
-    CLRF                 = #13#10;
-	
+    CRLF                 = #13#10;
+
     STRING_SEPARATOR     = CRLF;
     CSV_SEPARATOR        = ';';
     CSV_FILE_NAME        = 'goods.csv';
@@ -24,34 +24,43 @@ const
     CART_ImageExt        = '.jpg';
     CART_ImageMask       = '*.jpg';
     CSV_URL_PREFIX       = 'https://kz.amway.com/p/';
-    CSV_BARCODE_SUFFIX   = 'RU';
-    C_FOLDER_IMAGES      = 'Images';
-    C_FOLDER_COMMENTS    = 'Comments';
-    C_RATE_10000TENGE    = 2000; //05.12.2026 = 1825,41
-    C_FEE_COMISSION      = 10;
-    C_DELIVERY           = 250; // RUR Delivery of 1000g from Almaty to SPb
-    C_RATE_WHOLESALE_PV  = 780;  //Rate by PV
-    CSV_MAX_FIELDS_COUNT = 100;
-    CSV_CHECK_INTERVAL   = 30;
-    C_Timer_Interval     = 100;
+
+    /// 8 Working folders (все пути — от Root, см. uWorkDirs)
+    C_FOLDER_ROOT        = 'AmwayShop';
+    C_FOLDER_TOOLS       = 'Tools';
+    C_FOLDER_LOGS        = 'Logs';
+    C_FOLDER_WEB         = 'web';
+    C_FOLDER_IMAGES      = 'images';
+    C_FOLDER_COMMENTS    = 'comments';
+    C_FOLDER_PRICES      = 'prices';
+    C_FOLDER_CARTS       = 'carts';
+    C_WEB_GOODS_NAME     = 'Amway_goods.csv';
+    C_RATE_10000TENGE    = 2000;        //05.12.2026 = 1825,41
+    C_FEE_COMISSION      = 10;          // 10%
+    C_DELIVERY           = 0; //250; // RUR Delivery of 1000g from Almaty to SPb
+    C_RATE_WHOLESALE_PV  = 780;         // Rate by PV
+    CSV_MAX_FIELDS_COUNT = 100;         // Comments fields
+    CSV_CHECK_INTERVAL   = 30;          // 30sec
+    C_Timer_Interval     = 100;         // 100ms MainTimer.Interval
 
     COL_GROUP            = 0;
     COL_ARTICLE          = 1;
     COL_NAME             = 2;
     COL_WEIGHT           = 3;
-    COL_RETAIL           = 4;   /// до регистрации
-    COL_BUY              = 5;   /// после регистрации
-    COL_WHOLESALE        = 6;   /// величина оборота, N100
-    COL_PV               = 7;   /// баллы, N100
+    COL_RETAIL           = 4;           /// до регистрации
+    COL_BUY              = 5;           /// после регистрации
+    COL_WHOLESALE        = 6;           /// величина оборота, N100
+    COL_PV               = 7;           /// баллы, N100
     COL_BARCODE          = 8;
     COL_URL              = 9;
     COL_COMMENT          = 10;
-    CSV_FIELDS_COUNT     = 11;
+    CSV_FIELDS_COUNT     = 11;          // minimal 11 fields
     COL_DEFAULT_MAP      = '0;1;2;3;4;5;6;7;8;9;10';
 
     /// ключи доп. значений в комментарии
     C_X_PACK             = 'Pack';
     C_X_RATE             = 'Rate';
+    C_X_STOCK            = 'Stock';
     C_X_RUB_RETAIL       = 'RUBr';
     C_X_RUB_BUY          = 'RUBb';
     C_X_RUB_WHOLESALE    = 'RUBw';
@@ -96,6 +105,22 @@ const
     C_YEAR               = #227#238#228;
     C_MONTH              = #236#229#241#255#246;
 {$ENDIF}
+
+    /// 6 Currency / special symbols: raw UTF-8 bytes (compiler-independent)
+    C_SYM_TG_UTF8        = #$E2#$82#$B8; /// T U+20B8
+    C_SYM_RUB_UTF8       = #$E2#$82#$BD; /// P U+20BD
+    C_SYM_EUR_UTF8       = #$E2#$82#$AC; /// € U+20AC
+    C_SYM_BULLET_UTF8    = #$E2#$80#$A2; /// • U+2022
+    C_SYM_NBSP_UTF8      = #$C2#$A0;    /// неразрывный пробел
+    C_SYM_ARROW_UTF8     = #$E2#$86#$92; /// > U+2192
+
+    /// 6 HTML entities (ASCII-safe, для shop.html и RTF-free вывода)
+    C_SYM_TG_HTML        = '&#x20B8;';
+    C_SYM_RUB_HTML       = '&#x20BD;';
+    C_SYM_EUR_HTML       = '&#x20AC;';
+    C_SYM_BULLET_HTML    = '&#x2022;';
+    C_SYM_NBSP_HTML      = '&#x00A0;';
+    C_SYM_ARROW_HTML     = '&#x2192;';
 implementation
 
 end.

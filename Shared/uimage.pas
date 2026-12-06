@@ -53,7 +53,7 @@ begin
     if SysUtils.FindFirst(Dir + Key + CART_ImageMask, faAnyFile, sr) =
         0 then try
             repeat
-                if (sr.Attr and (faDirectory or faVolumeID)) = 0 then
+                if (sr.Attr and (faDirectory)) = 0 then
                     begin
                     Result := Dir + sr.Name;
                     Break;

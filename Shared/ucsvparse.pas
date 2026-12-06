@@ -32,6 +32,8 @@ function SetExtra(const AComment, AKey, AValue: string): string;
 function BuildComment(const AText: string; const Pr: TProduct; ARate:
     Int64): string;
 function ProductRow(const Pr: TProduct; ARate: Int64): string;
+function GetStock(const Pr: TProduct): Int64;
+procedure SetStock(var Pr: TProduct; const AValue: Int64);
 
 implementation
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
@@ -134,9 +136,7 @@ begin
     Result.PriceWholesale100 := SI100(GetCol(Mapping[COL_WHOLESALE]));
     Result.PackValue100 := SI100(GetCol(Mapping[COL_PV]));
     Result.Barcode := MaxSymbols(GetCol(Mapping[COL_BARCODE]));
-    if Result.Barcode = '' then
-        Result.Barcode := MaxSymbols(Result.Article +
-            CSV_BARCODE_SUFFIX);
+    
     Result.URL := MaxSymbols(FilterSafeURL(GetCol(Mapping[COL_URL])),
         10 * C_StringMaxLen);
     if Result.URL = '' then
@@ -233,6 +233,7 @@ function BuildComment(const AText: string; const Pr: TProduct; ARate:
 begin
     Result := AText;
     Result := SetExtra(Result, C_X_PACK, LZ(Pr.PackQty, 1));
+    Result := SetExtra(Result, C_X_STOCK, LZ(GetStock(Pr), 1));
     Result := SetExtra(Result, C_X_RATE, LZ(ARate, 1));
     Result := SetExtra(Result, C_X_RUB_RETAIL,
         LZ(ConvertToRub(Pr.PriceRetail, ARate), 1));
@@ -255,6 +256,16 @@ begin
             BuildComment(CommentText(Pr.Comment), Pr, ARate);
 end;
 
+function GetStock(const Pr: TProduct): Int64;
+begin
+    Result := SI0(GetExtra(Pr.Comment, C_X_STOCK, '0'), 0);
+end;
+
+procedure SetStock(var Pr: TProduct; const AValue: Int64);
+begin
+    /// SetExtra сохраняет свободный текст и прочие extras
+    Pr.Comment := SetExtra(Pr.Comment, C_X_STOCK, LZ(AValue, 1));
+end;
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 end.
 

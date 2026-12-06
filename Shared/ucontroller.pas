@@ -25,7 +25,8 @@ uses
     uCSVdriver,
     uCart,
     uClients,
-    uViewLink;
+    uViewLink,
+    uWebExport;
 
 type
     TController = class
@@ -39,15 +40,14 @@ type
         FView: TViewLink;
         FTickCount, FCSVCheckCounter: Cardinal;
         FClients: TClients;
-		FInfoReset: Integer;
 
         function GetProduct(const AIndex: Integer): TProduct;
         function GetImageFile: string;
     public
         constructor Create(AForm: TForm);
         destructor Destroy; override;
-        
-		procedure Tick;
+
+        procedure Tick;
         procedure ApplyFilter(const AText: string);
         procedure RebuildFilter;
         procedure AddToCart(AListIndex: Integer);
@@ -57,10 +57,11 @@ type
         procedure RefreshGoods;
         procedure RefreshCart;
 
-		function CartCount: Integer;
+        function CartCount: Integer;
         function LoadProducts(const AFileName: string): Integer;
         function GetSelectedProduct: TProduct;
-        function GetProductByListIndex(const AListIndex: Integer): TProduct;
+        function GetProductByListIndex(const AListIndex: Integer):
+            TProduct;
         function SaveCart(AClientNumber: Int64): string;
         function EffectiveRate: Int64;
 
@@ -108,26 +109,26 @@ end;
 
 function TController.GetProduct(const AIndex: Integer): TProduct;
 begin
-    if InIndex(AIndex, FProducts) then 
-	    Result := FProducts[AIndex]
-    else 
-	    Result := EmptyProduct;
+    if InIndex(AIndex, FProducts) then
+        Result := FProducts[AIndex]
+    else
+        Result := EmptyProduct;
 end;
 
 function TController.EffectiveRate: Int64;
 begin
-    Result := uCalc.EffectiveRate(Config.RatePer10000, 
-	    Config.FeeComission);
+    Result := uCalc.EffectiveRate(Config.RatePer10000,
+        Config.FeeComission);
 end;
 
-function TController.ProductByListIndex(AListIndex: Integer): TProduct;
+function TController.GetProductByListIndex(const AListIndex: Integer):
+    TProduct;
 begin
-    if (AListIndex >= 0) and (AListIndex <= High(FFiltered)) 
-	    and if InIndex(FFiltered[AListIndex], FProducts) 
-	then
+    if (AListIndex >= 0) and (AListIndex <= High(FFiltered))
+        and InIndex(FFiltered[AListIndex], FProducts) then
         Result := FProducts[FFiltered[AListIndex]]
-	else
-        Result := EmptyProduct;	
+    else
+        Result := EmptyProduct;
 end;
 
 function TController.CartCount: Integer;
@@ -149,16 +150,17 @@ begin
     end;
     FCart.Add(prodIdx);
     RefreshCart;
-    Config.SetInfo('Added: ' + FProducts[prodIdx].Name, IS_CONTROLLER);
-    Config.SetLastInfoTick(GetTickCount + 3000, IS_CONTROLLER);   // через 3 сек
+    Config.SetInfo('Added: ' + FProducts[prodIdx].Name,
+        IS_CONTROLLER);
+    Config.SetLastInfoTick(GetTickCount + 3000, IS_CONTROLLER);  // через 3 сек
 end;
 
 procedure TController.Tick;
 begin
     if FTickCount < 100000 then Inc(FTickCount) else FTickCount := 0;
     if Config.LastInfoTick < GetTickCount then begin
-        RefreshCart;   /// вернёт в поле Info итог корзины
-		Config.SetLastInfoTick(GetTickCount + 10000, IS_CONTROLLER);   // через 10 сек
+        RefreshCart; /// вернёт в поле Info итог корзины
+        Config.SetLastInfoTick(GetTickCount + 10000, IS_CONTROLLER);  // через 10 сек
     end;
     if FCSVCheckCounter > 0 then Dec(FCSVCheckCounter);
     if FCSVCheckCounter = 0 then begin
@@ -196,7 +198,7 @@ begin
     Config.SearchFilter := AText;
     RebuildFilter;
     RefreshGoods;
-    RefreshCart;          /// инфо/картинка следуют за новым выделением
+    RefreshCart; /// инфо/картинка следуют за новым выделением
 end;
 
 procedure TController.RefreshGoods;
@@ -219,7 +221,7 @@ procedure TController.ClearCart;
 begin
     FCart.Clear;
     RefreshCart;
-    Config.Info := 'Cart cleared.';
+    Config.SetInfo('Cart cleared.');
 end;
 
 procedure TController.OpenURL(const ALink: string);
@@ -230,9 +232,9 @@ begin
         ShellExecute(0, 'open', PChar(ALink), nil, nil,
             SW_SHOWNORMAL);
 {$ENDIF}
-        Config.Info := 'Opened: ' + ALink;
+        Config.SetInfo('Opened: ' + ALink);
     except
-        Config.Info := 'URL open error';
+        Config.SetInfo('URL open error');
     end;
 end;
 
@@ -250,13 +252,15 @@ begin
     if FileExists(AFileName) then Config.FileName := AFileName;
     FCSV.FileName := AFileName;
     if FCSV.Load(FProducts) then
-        Config.Info := 'Loaded: ' + LZ(Length(FProducts)) + ' goods'
+        Config.SetInfo('Loaded: ' + LZ(Length(FProducts)) + ' goods')
     else begin
-        Config.Info := 'File not found: ' + AFileName;
+        Config.SetInfo('File not found: ' + AFileName);
         if Length(FProducts) = 0 then SetLength(FProducts, 1);
         FProducts[Low(FProducts)] := DemoProduct;
     end;
     FInitialized := Length(FProducts) > 0;
+    /// каталог для web: цены RUB, Stock, Rate уже в комментар-extras
+    ExportWebCatalog(FProducts, WebCatalogFile, EffectiveRate);
     RebuildFilter;
     RefreshGoods;
     FView.SelectFirst;
@@ -278,8 +282,8 @@ begin
     FClients.Append(Result, Totals.PriceRetail, Totals.PriceBuy,
         InverseRate100(Config.RatePer10000), totalRub,
         Totals.PackValue100);
-    Config.Info := FClients.AfterSaveText(LZ(AClientNumber,
-        C_CLIENT_DIGITS));
+    Config.SetInfo(FClients.AfterSaveText(LZ(AClientNumber,
+        C_CLIENT_DIGITS)));
 end;
 
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====

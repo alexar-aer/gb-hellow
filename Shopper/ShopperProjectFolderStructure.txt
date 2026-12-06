@@ -1,23 +1,50 @@
 //==============================================================================
 //  Project : ShopperProject                                                   |
 //  Full folder structure (all files)                                          |
-//  Date    : ??, 05.12.2026 15:36:40                                          |
+//  Date    : ??, 05.12.2026 21:22:49                                          |
 //------------------------------------------------------------------------------
 // FileName  #Changed YYYYmmDD-HHMMSS @Created YYYYmmDD-HHMMSS  FileSize  Info |
 //------------------------------------------------------------------------------
 //==============================================================================
-C:\DEV\Projects\Shopper\
-+-- LazSourceProject.exe            #20261204-172258 @20261205-153639      1,28 МБ    
-+-- ShopperProject.~dpr             #20261205-152146 @20261205-152144       210 Байт  
-+-- ShopperProject.cfg              #20261205-153554 @20261205-152144      1,12 Кбайт -$A8
-+-- ShopperProject.dof              #20261205-153554 @20261205-152144     26,72 Кбайт [FileVersion]
-+-- ShopperProject.dpr              #20261205-153544 @20261205-152144       228 Байт  lines=14 code=0 procs=0 consts=0 types=0 globals=0 uses=8
-+-- ShopperProject.exe              #20261205-153554 @20261205-152145    407,50 Кбайт 
-+-- ShopperProject.res              #20261205-153552 @20261205-152144      1,56 Кбайт 
-+-- uShopperForm.~dfm               #20261205-153106 @20261205-152136      2,49 Кбайт 
-+-- uShopperForm.~pas               #20261205-153058 @20261205-152136       886 Байт  
-+-- uShopperForm.dcu                #20261205-153553 @20261205-152145      4,24 Кбайт 
-+-- uShopperForm.dfm                #20261205-153544 @20261205-152136      2,51 Кбайт lines=124 code=0 procs=0 consts=0 types=0 globals=0 uses=0
-\-- uShopperForm.pas                #20261205-153544 @20261205-152136       910 Байт  lines=50 code=4 procs=1 consts=0 types=1 globals=2 uses=10
+C:\DEV\Projects\gb-hellow\Shopper\
++-- carts\
+|   +-- anna_261205-101500.json     #20261205-173546 @20261205-173546       647 Байт  {
+|   \-- guest-demo.json             #20261205-173546 @20261205-173546       456 Байт  {
++-- comments\
+|   +-- 0001-loc-multi.txt          #20261205-173545 @20261205-173545       173 Байт  Одного колпачка хватает на ведро воды.
+|   +-- art-serum.txt               #20261205-173545 @20261205-173545       118 Байт  Сыворотка лёгкая, впитывается за минуту.
+|   \-- ntr-daily.txt               #20261205-173545 @20261205-173545       163 Байт  Принимаю непрерывно более 18 лет.
++-- images\
+|   \-- README.md                   #20261205-173545 @20261205-173545       267 Байт  # images
++-- prices\
+|   \-- goods.csv                   #20261205-173545 @20261205-173545      1,38 Кбайт id;name;category;price;unit;image;desc
++-- web\
+|   \-- shop.html                   #20261205-173724 @20261205-173724     47,30 Кбайт <!DOCTYPE html>
++-- .gitignore                      #20261205-173545 @20261205-173545        99 Байт  
++-- LazSourceProject.exe            #20261205-173545 @20261205-173545      1,28 МБ    
++-- README.md                       #20261205-173545 @20261205-173545      1,76 Кбайт # Shopper
++-- shopper.ini                     #20261205-173545 @20261205-173545       192 Байт  [Server]
++-- ShopperProject.~dpr             #20261205-173546 @20261205-173546       796 Байт  
++-- ShopperProject.cfg              #20261205-174607 @20261205-173545      1,12 Кбайт -$A8
++-- ShopperProject.dof              #20261205-174607 @20261205-173545     26,72 Кбайт [FileVersion]
++-- ShopperProject.dpr              #20261205-173545 @20261205-173545       796 Байт  lines=22 code=0 procs=0 consts=0 types=0 globals=0 uses=12
++-- ShopperProject.dsk              #20261205-174657 @20261205-174657      6,30 Кбайт [Closed Files]
++-- ShopperProject.exe              #20261205-173546 @20261205-173546    407,50 Кбайт 
++-- ShopperProject.res              #20261205-174048 @20261205-173546      1,56 Кбайт 
++-- ShopperProjectFolderStructure.txt #20261205-173545 @20261205-173545      2,07 Кбайт //============================================================...
++-- ShopperProjectSource.txt        #20261205-173545 @20261205-173545      5,02 Кбайт //************************************************************...
++-- uShopperForm.~ddp               #20261205-173545 @20261205-173545        51 Байт  
++-- uShopperForm.~dfm               #20261205-173545 @20261205-173545      5,35 Кбайт 
++-- uShopperForm.~pas               #20261205-173545 @20261205-173545       910 Байт  
++-- uShopperForm.dcu                #20261205-173545 @20261205-173545      4,24 Кбайт 
++-- uShopperForm.ddp                #20261205-173545 @20261205-173545        51 Байт  
++-- uShopperForm.dfm                #20261205-173545 @20261205-173545      5,35 Кбайт lines=245 code=0 procs=0 consts=0 types=0 globals=0 uses=0
++-- uShopperForm.pas                #20261205-173545 @20261205-173545     15,84 Кбайт lines=507 code=156 procs=13 consts=0 types=1 globals=2 uses=16
++-- uShopperJson.dcu                #20261205-212215 @20261205-212215     11,09 Кбайт 
++-- uShopperJson.pas                #20261205-173545 @20261205-173545     11,70 Кбайт lines=393 code=127 procs=26 consts=0 types=2 globals=1 uses=2
++-- uShopperServer.dcu              #20261205-212215 @20261205-212215     14,62 Кбайт 
++-- uShopperServer.pas              #20261205-173545 @20261205-173545     14,89 Кбайт lines=459 code=124 procs=17 consts=0 types=1 globals=0 uses=13
++-- uShopperTools.dcu               #20261205-212215 @20261205-212215      6,18 Кбайт 
+\-- uShopperTools.pas               #20261205-173546 @20261205-173546      6,62 Кбайт lines=206 code=68 procs=10 consts=0 types=1 globals=1 uses=4
 //==============================================================================
-// TOTAL ShopperProject: files=3 lines=64 code=4 procs=1 consts=0 types=1 globals=2 uses=18 comment=5 blank=13
+// TOTAL ShopperProject: files=6 lines=1587 code=475 procs=66 consts=0 types=5 globals=4 uses=47 comment=163 blank=160

@@ -1,77 +1,65 @@
-/// HTTP server: serves shop.html + prices + images, receives carts/orders
-// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
-//      ShopperProject v. 2026.12.05.1                                //
-//      Copyright (C) 2026 Home Computers Inc.                        //
-//      _330 lines, _12 procs, __ consts, _1 types, __ globals.       //
-//                                                                    //
-//      Delphi 7 ships Indy 9 (default). For Indy 10 uncomment        //
-//      the INDY10 define below.                                      //
-// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+/// HTTP server: serves shop.html + Amway_goods.csv + images,
+/// converts POST /api/order into AmwayShop Cart file in ..\carts
 unit uShopperServer;
-
 {.$DEFINE INDY10}
-
 interface
-
 uses
     Windows,
     SysUtils,
     Classes,
     SyncObjs,
-
-    {$IFDEF INDY10}
+{$IFDEF INDY10}
     IdContext,
     IdCustomHTTPServer,
     IdHTTPServer,
-    {$ELSE}
+{$ELSE}
     IdBaseComponent,
     IdComponent,
     IdTCPServer,
     IdCustomHTTPServer,
     IdHTTPServer,
     IdThread,
-    {$ENDIF}
-
+{$ENDIF}
+    uConsts,
+    uTypes,
+    uToolsStr,
+    uCalc,
+    uCart,
+    uCSVparse,
+    uPriceList,
+    uClients,
+    uApi,
+    uHttpCode,
+    uWebExport,
     uShopperTools,
     uShopperJson;
-
 type
     TShopperServer = class
     private
-        FHttp                : TIdHTTPServer;
-        FCfg                 : TShopperConfig;
-        FLog                 : TStringList;
-        FLock                : TCriticalSection;
-        FOrders              : Integer;
-
+        FHttp: TIdHTTPServer;
+        FCfg: TShopperConfig;
+        FLog: TStringList;
+        FLock: TCriticalSection;
+        FOrders: Integer;
         procedure CmdGet(
-            {$IFDEF INDY10}AContext: TIdContext{$ELSE}AThread: TIdPeerThread{$ENDIF};
+{$IFDEF INDY10}AContext: TIdContext{$ELSE}AThread:
+    TIdPeerThread{$ENDIF};
             ARequestInfo: TIdHTTPRequestInfo;
             AResponseInfo: TIdHTTPResponseInfo);
-
         procedure Log(const S: string);
-        function PricesFile: string;
-        procedure DoCartPost(AReq: TIdHTTPRequestInfo;
-            AResp: TIdHTTPResponseInfo);
         procedure DoOrderPost(AReq: TIdHTTPRequestInfo;
             AResp: TIdHTTPResponseInfo);
     public
         constructor Create(const ACfg: TShopperConfig);
         destructor Destroy; override;
-
-        /// 4 Control
         function Start: Boolean;
         procedure Stop;
         function Active: Boolean;
         procedure DrainLog(AOut: TStrings);
-
         property Config: TShopperConfig read FCfg;
         property Orders: Integer read FOrders;
-    end;                                //TShopperServer = class
-
-implementation // ==== ==== ==== ==== IMPLEMENTATION ==== ==== ==== ====
-
-/// ---- Local helpers ----
+    end;
+implementation
 
 procedure Cors(R: TIdHTTPResponseInfo);
 begin
@@ -79,8 +67,7 @@ begin
     R.CustomHeaders.Add('Access-Control-Allow-Methods: GET, POST, OPTIONS');
     R.CustomHeaders.Add('Access-Control-Allow-Headers: Content-Type, If-None-Match');
     R.CustomHeaders.Add('Access-Control-Expose-Headers: ETag');
-    R.CustomHeaders.Add('Access-Control-Max-Age: 86400');
-end;                                    //proc
+end;
 
 procedure SendJson(R: TIdHTTPResponseInfo; const ABody: AnsiString;
     ACode: Integer = 200);
@@ -88,9 +75,10 @@ begin
     R.ResponseNo := ACode;
     R.ContentType := 'application/json; charset=utf-8';
     R.ContentText := ABody;
-end;                                    //proc
+end;
 
-procedure SendFile(R: TIdHTTPResponseInfo; const APath, AMime: string);
+procedure SendFile(R: TIdHTTPResponseInfo; const APath, AMime:
+    string);
 var
     ms                   : TMemoryStream;
 begin
@@ -102,8 +90,8 @@ begin
     ms.LoadFromFile(APath);
     R.ContentType := AMime;
     R.ContentStream := ms;
-    R.FreeContentStream := True;        /// server frees the stream
-end;                                    //proc
+    R.FreeContentStream := True;
+end;
 
 function ReadBody(Req: TIdHTTPRequestInfo): AnsiString;
 var
@@ -117,50 +105,16 @@ begin
         st.ReadBuffer(Result[1], st.Size);
     end else
         Result := Req.UnparsedParams;
-end;                                    //func
-
-function Query(Req: TIdHTTPRequestInfo; const AName: string): string;
-var
-    raw, pair, key       : string;
-    i                    : Integer;
-begin
-    Result := Req.Params.Values[AName];
-    if Result <> '' then Exit;
-
-    /// Fallback: parse query manually (Indy 9/10 differences)
-    raw := Req.UnparsedParams;
-    i := Pos('?', Req.Document);
-    if i > 0 then raw := Copy(Req.Document, i + 1, MaxInt);
-    while raw <> '' do begin
-        i := Pos('&', raw);
-        if i > 0 then begin
-            pair := Copy(raw, 1, i - 1);
-            Delete(raw, 1, i);
-        end else begin
-            pair := raw;
-            raw := '';
-        end;
-        i := Pos('=', pair);
-        if i > 0 then begin
-            key := Copy(pair, 1, i - 1);
-            if SameText(key, AName) then begin
-                Result := UrlDecode(Copy(pair, i + 1, MaxInt));
-                Exit;
-            end;
-        end;
-    end;
-end;                                    //func
+end;
 
 function ImageMime(const AExt: string): string;
 begin
     if (AExt = '.jpg') or (AExt = '.jpeg') then Result := 'image/jpeg'
-    else if AExt = '.png'  then Result := 'image/png'
-    else if AExt = '.svg'  then Result := 'image/svg+xml'
+    else if AExt = '.png' then Result := 'image/png'
+    else if AExt = '.svg' then Result := 'image/svg+xml'
     else if AExt = '.webp' then Result := 'image/webp'
-    else if AExt = '.gif'  then Result := 'image/gif'
     else Result := '';
-end;                                    //func
-
+end;
 { TShopperServer }
 
 constructor TShopperServer.Create(const ACfg: TShopperConfig);
@@ -171,7 +125,7 @@ begin
     FLock := TCriticalSection.Create;
     FHttp := TIdHTTPServer.Create(nil);
     FHttp.OnCommandGet := CmdGet;
-    FHttp.ServerSoftware := 'Shopper/1.0';
+    FHttp.ServerSoftware := 'Shopper/2.0';
 end;
 
 destructor TShopperServer.Destroy;
@@ -190,18 +144,18 @@ begin
         FHttp.Active := False;
         FHttp.Bindings.Clear;
         with FHttp.Bindings.Add do begin
-            IP := FCfg.Ip;              /// 0.0.0.0 = listen on all interfaces
+            IP := FCfg.Ip;
             Port := FCfg.Port;
         end;
         FHttp.DefaultPort := FCfg.Port;
         FHttp.Active := True;
-        Log('server ON  http://' + FCfg.Ip + ':' + IntToStr(FCfg.Port));
+        Log('server ON  http://' + FCfg.Ip + ':' +
+            IntToStr(FCfg.Port));
         Result := True;
     except
-        on E: Exception do
-            Log('server OFF: ' + E.Message);
+        on E: Exception do Log('server OFF: ' + E.Message);
     end;
-end;                                    //func
+end;
 
 procedure TShopperServer.Stop;
 begin
@@ -221,7 +175,7 @@ begin
     finally
         FLock.Leave;
     end;
-end;                                    //proc
+end;
 
 procedure TShopperServer.DrainLog(AOut: TStrings);
 begin
@@ -232,57 +186,32 @@ begin
     finally
         FLock.Leave;
     end;
-end;                                    //proc
-
-function TShopperServer.PricesFile: string;
-var
-    sr                   : TSearchRec;
-    best                 : TDateTime;
-    cur                  : TDateTime;
-begin
-    Result := '';
-    best := 0;
-    if FindFirst(FCfg.PricesDir + '*.csv', faAnyFile, sr) = 0 then begin
-        repeat
-            if (sr.Attr and faDirectory) = 0 then begin
-                cur := FileDateToDateTime(sr.Time);
-                if cur >= best then begin
-                    best := cur;
-                    Result := FCfg.PricesDir + sr.Name;
-                end;
-            end;
-        until FindNext(sr) <> 0;
-        FindClose(sr);
-    end;
-end;                                    //func
-
-// ==== ==== ==== ==== Routing ==== ==== ==== ====
+end;
+// ==== ==== ==== ==== Routing ==== ==== ==== ==== ==== ==== ==== ====
 
 procedure TShopperServer.CmdGet(
-    {$IFDEF INDY10}AContext: TIdContext{$ELSE}AThread: TIdPeerThread{$ENDIF};
+{$IFDEF INDY10}AContext: TIdContext{$ELSE}AThread:
+    TIdPeerThread{$ENDIF};
     ARequestInfo: TIdHTTPRequestInfo;
     AResponseInfo: TIdHTTPResponseInfo);
 var
-    doc, rawDoc, cmd     : string;
-    fname, tag, mime     : string;
+    doc, rawDoc, cmd, fname, tag, mime: string;
 begin
     Cors(AResponseInfo);
     cmd := UpperCase(ARequestInfo.Command);
     rawDoc := ARequestInfo.Document;
     doc := rawDoc;
-    if Pos('?', doc) > 0 then
-        doc := Copy(doc, 1, Pos('?', doc) - 1);
+    if Pos('?', doc) > 0 then doc := Copy(doc, 1, Pos('?', doc) - 1);
     doc := LowerCase(doc);
-
-    if cmd = 'OPTIONS' then begin       /// CORS preflight
+    if cmd = 'OPTIONS' then begin
         AResponseInfo.ResponseNo := 204;
         AResponseInfo.ContentLength := 0;
         Exit;
     end;
-
     try
-        /// -- Static: shop.html --
-        if (doc = '/') or (doc = '/shop.html') or (doc = '/index.html') then begin
+        /// -- static: shop.html --
+        if (doc = '/') or (doc = '/shop.html') or (doc = '/index.html')
+            then begin
             SendFile(AResponseInfo, FCfg.WebDir + 'shop.html',
                 'text/html; charset=utf-8');
             Exit;
@@ -291,32 +220,26 @@ begin
             AResponseInfo.ResponseNo := 204;
             Exit;
         end;
-
-        /// -- API: ping / config --
+        /// -- api: ping / config --
         if doc = '/api/ping' then begin
-            SendJson(AResponseInfo, '{"ok":true,"server":"Shopper","orders":'
+            SendJson(AResponseInfo,
+                '{"ok":true,"server":"Shopper","orders":'
                 + IntToStr(FOrders) + '}');
             Exit;
         end;
-        if doc = '/api/config' then begin
-            SendJson(AResponseInfo, '{"ok":true,"ip":"' + FCfg.Ip
-                + '","port":' + IntToStr(FCfg.Port) + ',"prices":"'
-                + ExtractFileName(PricesFile) + '"}');
-            Exit;
-        end;
-
-        /// -- API: prices (ETag / 304 = client-side cache friendly) --
+        /// -- api: prices (файл готовит AmwayShop) --
         if doc = '/api/prices' then begin
-            fname := PricesFile;
-            if fname = '' then begin
+            fname := WebCatalogFile;
+            if not FileExists(fname) then begin
                 SendJson(AResponseInfo,
-                    '{"ok":false,"error":"no csv in prices"}', 404);
+                    '{"ok":false,"error":"catalog not ready"}', 404);
                 Exit;
             end;
             tag := FileETag(fname);
             AResponseInfo.CustomHeaders.Add('ETag: ' + tag);
-            if SameText(ARequestInfo.RawHeaders.Values['If-None-Match'], tag)
-                then begin
+            if
+                SameText(ARequestInfo.RawHeaders.Values['If-None-Match'],
+                tag) then begin
                 AResponseInfo.ResponseNo := 304;
                 AResponseInfo.ContentLength := 0;
                 Exit;
@@ -325,25 +248,24 @@ begin
             AResponseInfo.ContentText := ReadFileRaw(fname);
             Exit;
         end;
-
-        /// -- API: comment text --
+        /// -- api: comment text --
         if doc = '/api/comment' then begin
             fname := FCfg.CommentsDir
-                + SafeId(Query(ARequestInfo, 'id')) + '.txt';
+                +
+                    SafeId(uHttpCode.UrlDecode(ARequestInfo.UnparsedParams)) + '.txt';
             if FileExists(fname) then begin
-                AResponseInfo.ContentType := 'text/plain; charset=utf-8';
+                AResponseInfo.ContentType :=
+                    'text/plain; charset=utf-8';
                 AResponseInfo.ContentText := ReadFileRaw(fname);
             end else
                 SendJson(AResponseInfo, '{"ok":false}', 404);
             Exit;
         end;
-
-        /// -- Images --
+        /// -- images (полные пути готовит AmwayShop, здесь только отдача) --
         if Copy(doc, 1, 8) = '/images/' then begin
-            fname := rawDoc;
+            fname := SafeFile(Copy(rawDoc, 9, MaxInt));
             if Pos('?', fname) > 0 then
                 fname := Copy(fname, 1, Pos('?', fname) - 1);
-            fname := SafeFile(Copy(fname, 9, MaxInt));
             mime := ImageMime(LowerCase(ExtractFileExt(fname)));
             if (fname <> '') and (mime <> '') then
                 SendFile(AResponseInfo, FCfg.ImagesDir + fname, mime)
@@ -351,109 +273,117 @@ begin
                 SendJson(AResponseInfo, '{"ok":false}', 404);
             Exit;
         end;
-
-        /// -- API: cart (draft, synced from shop.html) --
-        if doc = '/api/cart' then begin
-            if cmd = 'POST' then
-                DoCartPost(ARequestInfo, AResponseInfo)
-            else begin
-                fname := FCfg.CartsDir
-                    + SafeId(Query(ARequestInfo, 'user')) + '.json';
-                if FileExists(fname) then begin
-                    AResponseInfo.ContentType :=
-                        'application/json; charset=utf-8';
-                    AResponseInfo.ContentText := ReadFileRaw(fname);
-                end else
-                    SendJson(AResponseInfo,
-                        '{"ok":false,"error":"no cart"}', 404);
-            end;
-            Exit;
-        end;
-
-        /// -- API: order (finalize -> archive cart) --
+        /// -- api: order -> Cart file in ..\carts --
         if (doc = '/api/order') and (cmd = 'POST') then begin
             DoOrderPost(ARequestInfo, AResponseInfo);
             Exit;
         end;
-
-        SendJson(AResponseInfo, '{"ok":false,"error":"not found"}', 404);
+        SendJson(AResponseInfo, '{"ok":false,"error":"not found"}',
+            404);
     except
         on E: Exception do begin
             Log('ERR ' + E.Message);
-            SendJson(AResponseInfo, '{"ok":false,"error":"server error"}', 500);
+            SendJson(AResponseInfo,
+                '{"ok":false,"error":"server error"}', 500);
         end;
     end;
-end;                                    //proc
-
-procedure TShopperServer.DoCartPost(AReq: TIdHTTPRequestInfo;
-    AResp: TIdHTTPResponseInfo);
-var
-    node                 : TJsonNode;
-    user                 : string;
-    items                : TJsonNode;
-    n                    : Integer;
-begin
-    node := JsonParseUtf8(ReadBody(AReq));
-    if node = nil then begin
-        SendJson(AResp, '{"ok":false,"error":"bad json"}', 400);
-        Exit;
-    end;
-    try
-        user := SafeId(node.Str('user'));
-        if user = '' then begin
-            SendJson(AResp, '{"ok":false,"error":"user required"}', 400);
-            Exit;
-        end;
-        node.SetStr('status', 'draft');
-        if node.Str('updated') = '' then
-            node.SetStr('updated', NowIso);
-        WriteFileAtomic(FCfg.CartsDir + user + '.json', JsonWriteUtf8(node));
-        items := node.Child('items');
-        n := 0;
-        if items <> nil then n := items.Count;
-        Log('cart: ' + user + ' (' + IntToStr(n) + ' items)');
-        SendJson(AResp, '{"ok":true}');
-    finally
-        node.Free;
-    end;
-end;                                    //proc
+end;
+// ==== ==== ==== ==== Order -> Cart ==== ==== ==== ==== ==== ==== ====
 
 procedure TShopperServer.DoOrderPost(AReq: TIdHTTPRequestInfo;
     AResp: TIdHTTPResponseInfo);
 var
-    node, items          : TJsonNode;
-    user, orderNo        : string;
+    node, items, k       : TJsonNode;
+    user, id, fname, payload, sig: string;
+    client, rate, totalRub, qty: Int64;
+    products             : TProductDynArray;
+    cart                 : TCart;
+    Totals               : TCartTotal;
+    i, q, idx            : Integer;
 begin
     node := JsonParseUtf8(ReadBody(AReq));
     if node = nil then begin
         SendJson(AResp, '{"ok":false,"error":"bad json"}', 400);
         Exit;
     end;
+    cart := nil;
     try
         user := SafeId(node.Str('user'));
-        items := node.Child('items');
-        if (user = '') or (items = nil) or (items.Count = 0) then begin
-            SendJson(AResp, '{"ok":false,"error":"empty order"}', 400);
+        if user = '' then user := SafeId(node.Str('client'));
+        client := SI0(user);
+        if client <= 0 then begin
+            SendJson(AResp, '{"ok":false,"error":"client required"}',
+                400);
             Exit;
         end;
-
-        orderNo := FormatDateTime('yymmdd-hhnnss', Now);
-        node.SetStr('status', 'sent');
-        node.SetStr('orderNo', orderNo);
-        node.SetStr('sentAt', NowIso);
-
-        /// Archive as user_orderNo.json, remove the live draft
-        WriteFileAtomic(FCfg.CartsDir + user + '_' + orderNo + '.json',
-            JsonWriteUtf8(node));
-        Windows.DeleteFile(PChar(FCfg.CartsDir + user + '.json'));
-
+        items := node.Child('items');
+        if (items = nil) or (items.Count = 0) then begin
+            SendJson(AResp, '{"ok":false,"error":"empty order"}',
+                400);
+            Exit;
+        end;
+        /// опциональная подпись запроса паролем клиента
+        sig := node.Str('sig');
+        if sig <> '' then begin
+            payload := user;
+            for i := 0 to items.Count - 1 do begin
+                k := items.Item(i);
+                if k = nil then Continue;
+                payload := payload + '|' + k.Str('id') + ':'
+                    + IntToStr(k.Int('qty', 1));
+            end;
+            if not CheckRequest(payload, sig, ClientPassHash(client))
+                then begin
+                SendJson(AResp,
+                    '{"ok":false,"error":"bad signature"}', 403);
+                Exit;
+            end;
+        end;
+        /// каталог с RUB-ценами, подготовленный AmwayShop
+        if not LoadGoods(WebCatalogFile, products) then begin
+            SendJson(AResp,
+                '{"ok":false,"error":"catalog not ready"}', 503);
+            Exit;
+        end;
+        rate := C_RATE_10000TENGE;
+        if Length(products) > 0 then
+            rate := SI0(GetExtra(products[0].Comment, C_X_RATE,
+                IntToStr(rate)), rate);
+        cart := TCart.Create;
+        for i := 0 to items.Count - 1 do begin
+            k := items.Item(i);
+            if k = nil then Continue;
+            id := SafeId(k.Str('id'));
+            qty := k.Int('qty', 1);
+            if (id = '') or (qty <= 0) then Continue;
+            idx := FindProduct(products, id);
+            if idx < 0 then begin
+                Log('ORDER miss: ' + id);
+                Continue;
+            end;
+            for q := 1 to qty do cart.Add(idx);
+        end;
+        if Length(cart.Items) = 0 then begin
+            SendJson(AResp, '{"ok":false,"error":"no known items"}',
+                400);
+            Exit;
+        end;
+        totalRub := CartTotalRub(products, cart.Items, rate,
+            C_DELIVERY, Totals);
+        fname := FCfg.CartsDir + CartFileName(client,
+            Totals.PackValue100);
+        cart.SaveToFile(fname, products, rate, C_DELIVERY, Totals);
         Inc(FOrders);
-        Log('ORDER ' + orderNo + '  ' + user + '  '
-            + IntToStr(node.Int('total')) + ' r.');
-        SendJson(AResp, '{"ok":true,"orderNo":"' + orderNo + '"}');
+        Log('ORDER ' + ExtractFileName(fname) + '  ' + user + '  '
+            + IntToStr(totalRub) + ' r.');
+        SendJson(AResp, '{"ok":true,"file":"'
+            + ExtractFileName(fname) + '","totalRub":'
+            + IntToStr(totalRub) + ',"pv":"'
+            + LZ100(Totals.PackValue100) + '"}');
     finally
+        cart.Free;
         node.Free;
     end;
-end;                                    //proc
+end;
+end.
 
-end. // ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====

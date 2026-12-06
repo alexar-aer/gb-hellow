@@ -1,7 +1,7 @@
 object MainForm: TMainForm
-  Left = 611
-  Top = 176
-  Width = 856
+  Left = 830
+  Top = 222
+  Width = 834
   Height = 621
   Caption = 'MainForm'
   Color = clBtnFace
@@ -13,7 +13,7 @@ object MainForm: TMainForm
   KeyPreview = True
   OldCreateOrder = False
   OnCreate = FormCreate
-  OnKeyDown = FormKeyDown
+  OnKeyPress = FormKeyPress
   OnResize = FormResize
   PixelsPerInch = 96
   TextHeight = 13
@@ -26,7 +26,7 @@ object MainForm: TMainForm
     ParentColor = False
   end
   object splRight: TSplitter
-    Left = 629
+    Left = 607
     Top = 101
     Width = 11
     Height = 481
@@ -37,14 +37,14 @@ object MainForm: TMainForm
   object pnlUp: TPanel
     Left = 0
     Top = 0
-    Width = 840
+    Width = 818
     Height = 101
     Align = alTop
     TabOrder = 0
     object lblProductInfo: TLabel
       Left = 1
       Top = 50
-      Width = 838
+      Width = 816
       Height = 50
       Align = alBottom
       AutoSize = False
@@ -198,7 +198,7 @@ object MainForm: TMainForm
     end
   end
   object pnlRight: TPanel
-    Left = 640
+    Left = 618
     Top = 101
     Width = 200
     Height = 481
@@ -232,9 +232,9 @@ object MainForm: TMainForm
         Font.Height = -16
         Font.Name = 'Tahoma'
         Font.Style = [fsBold]
-		OnClick = lblLinkClick
         ParentColor = False
         ParentFont = False
+        OnClick = lblLinkClick
       end
       object lblStatus: TLabel
         Left = 1
@@ -337,7 +337,7 @@ object MainForm: TMainForm
   object pnlMain: TPanel
     Left = 196
     Top = 101
-    Width = 433
+    Width = 411
     Height = 481
     Align = alClient
     Caption = 'pnlMain'
@@ -346,11 +346,11 @@ object MainForm: TMainForm
     object pbMain: TPaintBox
       Left = 1
       Top = 1
-      Width = 431
+      Width = 409
       Height = 479
       Align = alClient
+      OnDblClick = pbMainDblClick
       OnPaint = pbMainPaint
-	  OnDblClick = pbMainDblClick
     end
   end
   object tmrStatus: TTimer

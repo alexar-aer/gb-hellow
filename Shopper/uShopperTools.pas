@@ -1,85 +1,62 @@
-/// Common utilities: config, files, safe names
-// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
-//      ShopperProject v. 2026.12.05.1                                //
-//      Copyright (C) 2026 Home Computers Inc.                        //
-//      _140 lines, _10 procs, __ consts, _1 types, __ globals.       //
-// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+/// Shopper config + file helpers (paths come from uWebExport)
 unit uShopperTools;
-
 interface
-
 uses
     Windows,
     SysUtils,
     Classes,
-    IniFiles;
-
+    IniFiles,
+    uWebExport;
 type
     TShopperConfig = record
-        Ip          : string;
-        Port        : Integer;
-        Root        : string;
-        PricesDir   : string;
-        ImagesDir   : string;
-        CartsDir    : string;
-        CommentsDir : string;
-        WebDir      : string;
+        Ip: string;
+        Port: Integer;
+        Root: string;
+        PricesDir: string;
+        ImagesDir: string;
+        CartsDir: string;
+        CommentsDir: string;
+        WebDir: string;
     end;
-
-/// 2 Config
 function AppRoot: string;
 function LoadShopperConfig(const ARoot: string): TShopperConfig;
-
-/// 4 Files
 function ReadFileRaw(const APath: string): AnsiString;
-procedure WriteFileAtomic(const APath: string; const AData: AnsiString);
+procedure WriteFileAtomic(const APath: string; const AData:
+    AnsiString);
 function FileETag(const APath: string): string;
 function DirSignature(const ADir, AMask: string): string;
-
-/// 4 Strings
 function SafeId(const S: string): string;
 function SafeFile(const S: string): string;
-function UrlDecode(const S: string): string;
 function NowIso: string;
-
-implementation // ==== ==== ==== ==== IMPLEMENTATION ==== ==== ==== ====
+implementation
 
 function AppRoot: string;
 begin
     Result := ExtractFilePath(ParamStr(0));
-end;                                    //func
+end;
 
 function LoadShopperConfig(const ARoot: string): TShopperConfig;
 var
     ini                  : TIniFile;
 begin
     Result.Root := ARoot;
+    Result.PricesDir := PricesDir; /// ..\prices (готовит AmwayShop)
+    Result.ImagesDir := SharedImagesDir; /// ..\AmwayShop\Images
+    Result.CartsDir := CartsDir;        /// ..\carts
+    Result.CommentsDir := SharedCommentsDir;
+    Result.WebDir := ARoot + 'web\';
     ini := TIniFile.Create(ARoot + 'shopper.ini');
     try
-        Result.Ip   := ini.ReadString('Server', 'IP', '127.0.0.1');
+        Result.Ip := ini.ReadString('Server', 'IP', '127.0.0.1');
         Result.Port := ini.ReadInteger('Server', 'Port', 3000);
-
-        Result.PricesDir   := ARoot + ini.ReadString('Paths', 'Prices',   'prices')   + '\';
-        Result.ImagesDir   := ARoot + ini.ReadString('Paths', 'Images',   'images')   + '\';
-        Result.CartsDir    := ARoot + ini.ReadString('Paths', 'Carts',    'carts')    + '\';
-        Result.CommentsDir := ARoot + ini.ReadString('Paths', 'Comments', 'comments') + '\';
-        Result.WebDir      := ARoot + ini.ReadString('Paths', 'Web',      'web')      + '\';
-
-        /// Persist working values back (shopper.ini is the source of truth)
         ini.WriteString('Server', 'IP', Result.Ip);
         ini.WriteInteger('Server', 'Port', Result.Port);
     finally
         ini.Free;
     end;
-
-    ForceDirectories(Result.PricesDir);
-    ForceDirectories(Result.ImagesDir);
-    ForceDirectories(Result.CartsDir);
-    ForceDirectories(Result.CommentsDir);
     ForceDirectories(Result.WebDir);
-end;                                    //func
-
-// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+    ForceDirectories(Result.CartsDir);
+end;
 
 function ReadFileRaw(const APath: string): AnsiString;
 var
@@ -96,9 +73,10 @@ begin
     finally
         fs.Free;
     end;
-end;                                    //func
+end;
 
-procedure WriteFileAtomic(const APath: string; const AData: AnsiString);
+procedure WriteFileAtomic(const APath: string; const AData:
+    AnsiString);
 var
     fs                   : TFileStream;
     tmp                  : string;
@@ -111,11 +89,10 @@ begin
     finally
         fs.Free;
     end;
-    /// Atomic replace: readers never see a half-written cart
     if not MoveFileEx(PChar(tmp), PChar(APath),
         MOVEFILE_REPLACE_EXISTING or MOVEFILE_WRITE_THROUGH) then
         DeleteFile(PChar(tmp));
-end;                                    //proc
+end;
 
 function FileETag(const APath: string): string;
 var
@@ -123,10 +100,11 @@ var
 begin
     Result := '';
     if FindFirst(APath, faAnyFile, sr) = 0 then begin
-        Result := '"' + IntToStr(sr.Size) + '-' + IntToStr(sr.Time) + '"';
+        Result := '"' + IntToStr(sr.Size) + '-' + IntToStr(sr.Time) +
+            '"';
         FindClose(sr);
     end;
-end;                                    //func
+end;
 
 function DirSignature(const ADir, AMask: string): string;
 var
@@ -141,66 +119,38 @@ begin
         until FindNext(sr) <> 0;
         FindClose(sr);
     end;
-end;                                    //func
-
-// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+end;
 
 function SafeId(const S: string): string;
 var
     i                    : Integer;
-    c                    : Char;
 begin
     Result := '';
     for i := 1 to Length(S) do begin
-        c := S[i];
-        if c in ['a'..'z', 'A'..'Z', '0'..'9', '_', '-'] then
-            Result := Result + c;
+        if S[i] in ['a'..'z', 'A'..'Z', '0'..'9', '_', '-'] then
+            Result := Result + S[i];
         if Length(Result) >= 40 then Break;
     end;
-end;                                    //func
+end;
 
 function SafeFile(const S: string): string;
 var
     i                    : Integer;
-    c                    : Char;
 begin
     Result := '';
     for i := 1 to Length(S) do begin
-        c := S[i];
-        if c in ['a'..'z', 'A'..'Z', '0'..'9', '_', '-', '.'] then
-            Result := Result + c;
+        if S[i] in ['a'..'z', 'A'..'Z', '0'..'9', '_', '-', '.'] then
+            Result := Result + S[i];
         if Length(Result) >= 60 then Break;
     end;
-    /// Block traversal and hidden files
-    if (Pos('..', Result) > 0) or (Result = '') then
-        Result := '';
+    if (Pos('..', Result) > 0) or (Result = '') then Result := '';
     while (Result <> '') and (Result[1] = '.') do
         Delete(Result, 1, 1);
-end;                                    //func
-
-function UrlDecode(const S: string): string;
-var
-    i                    : Integer;
-begin
-    Result := '';
-    i := 1;
-    while i <= Length(S) do begin
-        if (S[i] = '%') and (i + 2 <= Length(S)) then begin
-            Result := Result + Chr(StrToIntDef('$' + Copy(S, i + 1, 2), 32));
-            Inc(i, 3);
-        end else if S[i] = '+' then begin
-            Result := Result + ' ';
-            Inc(i);
-        end else begin
-            Result := Result + S[i];
-            Inc(i);
-        end;
-    end;
-end;                                    //func
+end;
 
 function NowIso: string;
 begin
     Result := FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now);
-end;                                    //func
+end;
+end.
 
-end. // ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====

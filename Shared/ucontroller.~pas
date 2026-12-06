@@ -40,12 +40,12 @@ type
         FTickCount, FCSVCheckCounter: Cardinal;
         FClients: TClients;
 
-        function EffectiveRate: Integer;
         function GetProduct(const AIndex: Integer): TProduct;
         function GetImageFile: string;
     public
         constructor Create(AForm: TForm);
         destructor Destroy; override;
+
         procedure Tick;
         procedure ApplyFilter(const AText: string);
         procedure RebuildFilter;
@@ -55,9 +55,14 @@ type
         procedure SaveCartToFile(const AFileName: string);
         procedure RefreshGoods;
         procedure RefreshCart;
+
+        function CartCount: Integer;
         function LoadProducts(const AFileName: string): Integer;
         function GetSelectedProduct: TProduct;
-        function SaveCart(AClientNumber: Integer): string;
+        function GetProductByListIndex(const AListIndex: Integer):
+            TProduct;
+        function SaveCart(AClientNumber: Int64): string;
+        function EffectiveRate: Int64;
 
         property Clients: TClients read FClients;
         property CurrentImageFile: string read GetImageFile;
@@ -103,22 +108,58 @@ end;
 
 function TController.GetProduct(const AIndex: Integer): TProduct;
 begin
-    if InIndex(AIndex, FProducts) then Result := FProducts[AIndex]
-    else Result := EmptyProduct;
+    if InIndex(AIndex, FProducts) then
+        Result := FProducts[AIndex]
+    else
+        Result := EmptyProduct;
 end;
 
-function TController.EffectiveRate: Integer;
+function TController.EffectiveRate: Int64;
 begin
-    Result := Config.RatePer10000 * (100 + Config.FeeComission) div
-        100;
+    Result := uCalc.EffectiveRate(Config.RatePer10000,
+        Config.FeeComission);
+end;
+
+function TController.GetProductByListIndex(const AListIndex: Integer):
+    TProduct;
+begin
+    if (AListIndex >= 0) and (AListIndex <= High(FFiltered))
+        and InIndex(FFiltered[AListIndex], FProducts) then
+        Result := FProducts[FFiltered[AListIndex]]
+    else
+        Result := EmptyProduct;
+end;
+
+function TController.CartCount: Integer;
+begin
+    Result := Length(FCart.Items);
+end;
+
+procedure TController.AddToCart(AListIndex: Integer);
+var
+    prodIdx              : Integer;
+begin
+    if not InIndex(AListIndex, FFiltered) then Exit;
+    prodIdx := FFiltered[AListIndex];
+    if not InIndex(prodIdx, FProducts) then Exit;
+
+    try
+        Clipboard.AsText := FProducts[prodIdx].URL;
+    except
+    end;
+    FCart.Add(prodIdx);
+    RefreshCart;
+    Config.SetInfo('Added: ' + FProducts[prodIdx].Name,
+        IS_CONTROLLER);
+    Config.SetLastInfoTick(GetTickCount + 3000, IS_CONTROLLER);  // через 3 сек
 end;
 
 procedure TController.Tick;
 begin
-    if FTickCount < 3 then Inc(FTickCount) else begin
-        FTickCount := 0;
-        RebuildFilter;
-        RefreshCart;
+    if FTickCount < 100000 then Inc(FTickCount) else FTickCount := 0;
+    if Config.LastInfoTick < GetTickCount then begin
+        RefreshCart; /// вернёт в поле Info итог корзины
+        Config.SetLastInfoTick(GetTickCount + 10000, IS_CONTROLLER);  // через 10 сек
     end;
     if FCSVCheckCounter > 0 then Dec(FCSVCheckCounter);
     if FCSVCheckCounter = 0 then begin
@@ -156,23 +197,12 @@ begin
     Config.SearchFilter := AText;
     RebuildFilter;
     RefreshGoods;
-    RefreshCart;          /// инфо/картинка следуют за новым выделением
+    RefreshCart; /// инфо/картинка следуют за новым выделением
 end;
 
 procedure TController.RefreshGoods;
 begin
     FView.RefreshGoods(FProducts, FFiltered);
-end;
-
-procedure TController.Tick;
-begin
-    if FTickCount < 100000 then Inc(FTickCount) else FTickCount := 0;
-    if FCSVCheckCounter > 0 then Dec(FCSVCheckCounter);
-    if FCSVCheckCounter = 0 then begin
-        FCSVCheckCounter := CSV_CHECK_INTERVAL;
-        /// только метка времени файла, без перерисовки
-        if FCSV.HasChanged then LoadProducts(Config.FileName);
-    end;
 end;
 
 procedure TController.RefreshCart;
@@ -186,26 +216,11 @@ begin
     Result := FView.SelectedProduct(FProducts, FFiltered);
 end;
 
-procedure TController.AddToCart(AListIndex: Integer);
-var
-    prodIdx              : Integer;
-begin
-    if not InIndex(AListIndex, FFiltered) then Exit;
-    prodIdx := FFiltered[AListIndex];
-    try
-        Clipboard.AsText := FProducts[prodIdx].URL;
-    except
-    end;
-    FCart.Add(prodIdx);
-    RefreshCart;
-    Config.Info := 'Added: ' + FProducts[prodIdx].Name;
-end;
-
 procedure TController.ClearCart;
 begin
     FCart.Clear;
     RefreshCart;
-    Config.Info := 'Cart cleared.';
+    Config.SetInfo('Cart cleared.');
 end;
 
 procedure TController.OpenURL(const ALink: string);
@@ -213,13 +228,12 @@ begin
     try
         Clipboard.AsText := ALink;
 {$IFDEF MSWINDOWS}
-        ShowMessage(ALink);
         ShellExecute(0, 'open', PChar(ALink), nil, nil,
             SW_SHOWNORMAL);
 {$ENDIF}
-        Config.Info := 'Opened: ' + ALink;
+        Config.SetInfo('Opened: ' + ALink);
     except
-        Config.Info := 'URL open error';
+        Config.SetInfo('URL open error');
     end;
 end;
 
@@ -237,9 +251,9 @@ begin
     if FileExists(AFileName) then Config.FileName := AFileName;
     FCSV.FileName := AFileName;
     if FCSV.Load(FProducts) then
-        Config.Info := 'Loaded: ' + LZ(Length(FProducts)) + ' goods'
+        Config.SetInfo('Loaded: ' + LZ(Length(FProducts)) + ' goods')
     else begin
-        Config.Info := 'File not found: ' + AFileName;
+        Config.SetInfo('File not found: ' + AFileName);
         if Length(FProducts) = 0 then SetLength(FProducts, 1);
         FProducts[Low(FProducts)] := DemoProduct;
     end;
@@ -251,10 +265,10 @@ begin
     Result := Length(FProducts);
 end;
 
-function TController.SaveCart(AClientNumber: Integer): string;
+function TController.SaveCart(AClientNumber: Int64): string;
 var
     Totals               : TCartTotal;
-    totalRub             : Integer;
+    totalRub             : Int64;
 begin
     totalRub := CartTotalRub(FProducts, FCart.Items, EffectiveRate,
         Config.Delivery, Totals);
@@ -265,8 +279,8 @@ begin
     FClients.Append(Result, Totals.PriceRetail, Totals.PriceBuy,
         InverseRate100(Config.RatePer10000), totalRub,
         Totals.PackValue100);
-    Config.Info := FClients.AfterSaveText(LZ(AClientNumber,
-        C_CLIENT_DIGITS));
+    Config.SetInfo(FClients.AfterSaveText(LZ(AClientNumber,
+        C_CLIENT_DIGITS)));
 end;
 
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====

@@ -104,22 +104,27 @@ procedure TViewLink.RefreshProductInfo(const AProd: TProduct);
 var
     Key, CacheKey, CommentFile, Hint: string;
     sl                   : TStringList;
+    OldImage             : string;
 begin
     if not Assigned(FLblInfo) then Exit;
     if AProd.Article = '' then begin
         FLblInfo.Caption := '..';
         FLblInfo.Hint := '';
-        FImageFile := '';
+        if FImageFile <> '' then begin
+            FImageFile := '';
+            LoadProductImage('');
+            if Assigned(FPbMain) then FPbMain.Invalidate;
+        end;
         FInfoKey := '';
-        if Assigned(FPbMain) then FPbMain.Invalidate;
         Exit;
     end;
     Key := IfThen(AProd.Barcode <> '', AProd.Barcode, AProd.Article);
-    CacheKey := AProd.Barcode + '#' + AProd.Article;  /// картинка зависит от обоих
-    if CacheKey = FInfoKey then Exit;
+    CacheKey := AProd.Barcode + '#' + AProd.Article + '#' +
+        LZ(Config.RatePer10000, 1) + '#' + LZ(Config.FeeComission, 1)
+            +
+        '#' + LZ(Config.Delivery, 1);
+    if CacheKey = FInfoKey then Exit;   /// единственный guard
     FInfoKey := CacheKey;
-    if Key = FInfoKey then Exit; /// cache: file/RTF/image unchanged
-    FInfoKey := Key;
     Hint := '';
     CommentFile := Config.PathComments + Key + '.txt';
     if Config.UseComments and FileExists(CommentFile) then begin
@@ -138,12 +143,13 @@ begin
     FLblInfo.Caption := FormatProduct(AProd);
     FLblInfo.Hint := Hint;
     if Assigned(FLblLink) then FLblLink.Caption := AProd.URL;
+    OldImage := FImageFile;
     FImageFile := FindProductImage(Config.PathImages, AProd.Barcode,
         AProd.Article);
-    LoadProductImage(FImageFile);       /// загрузка один раз на товар
+    LoadProductImage(FImageFile);
     if Assigned(FPbMain) then begin
         FPbMain.Hint := Hint;
-        FPbMain.Invalidate;
+        if FImageFile <> OldImage then FPbMain.Invalidate;
     end;
 end;
 
@@ -173,8 +179,10 @@ begin
     end;
     totalRub := CartTotalRub(AProducts, ACart, ARate, ADelivery,
         Totals);
-    Config.Info := 'Total: ' + LZ(totalRub) + C_RUR +
-        '  PV:' + LZ100(Totals.PackValue100);
+    if Assigned(FLblStatus) then
+        FLblStatus.Caption := 'Total: ' + LZ(totalRub) + C_RUR +
+            ' PV:' + LZ100(Totals.PackValue100);
+    Config.Info := FLblStatus.Caption;  /// для лога/статуса
     RefreshProductInfo(SelectedProduct(AProducts, AFiltered));
 end;
 

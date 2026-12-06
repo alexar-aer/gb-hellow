@@ -13,16 +13,17 @@ uses
     Classes;
 
 type
-    TJsonKind = (jkNull, jkBool, jkNumber, jkString, jkArray, jkObject);
+    TJsonKind = (jkNull, jkBool, jkNumber, jkString, jkArray,
+        jkObject);
 
     TJsonNode = class
     public
-        Kind                 : TJsonKind;
-        Name                 : WideString;   /// key inside parent object
-        Text                 : WideString;   /// jkString value
-        Num                  : Double;       /// jkNumber value
-        Bool                 : Boolean;      /// jkBool value
-        Kids                 : TList;        /// of TJsonNode
+        Kind: TJsonKind;
+            Name: WideString;           /// key inside parent object
+        Text: WideString;               /// jkString value
+        Num: Double;                    /// jkNumber value
+        Bool: Boolean;                  /// jkBool value
+        Kids: TList;                    /// of TJsonNode
 
         constructor Create(AKind: TJsonKind);
         destructor Destroy; override;
@@ -31,20 +32,154 @@ type
         function Child(const AName: WideString): TJsonNode;
         function Str(const AName: WideString;
             const ADef: WideString = ''): WideString;
-        function Int(const AName: WideString; ADef: Integer = 0): Integer;
+        function Int(const AName: WideString; ADef: Integer = 0):
+            Integer;
         function Item(AIndex: Integer): TJsonNode;
         function Count: Integer;
-        function AsString: string;           /// ANSI for VCL captions
+        function AsString: string;      /// ANSI for VCL captions
 
         /// 1 Mutator
         procedure SetStr(const AName, AValue: WideString);
     end;
 
-/// 2 Public tools
-function JsonParseUtf8(const AData: AnsiString): TJsonNode; /// nil on error
+    TJsonParser = class
+    private
+        W: WideString;
+        P: Integer;
+        FAll: TList; /// every node created, for cleanup
+        function Ch: WideChar;
+        procedure Need(C: WideChar);
+        function Make(AKind: TJsonKind): TJsonNode;
+        function StrRaw: WideString;
+        function Val: TJsonNode;
+    public
+        function Run(const S: WideString): TJsonNode;
+        procedure SkipBom;
+        procedure Skip;
+    end;
+
+    /// 2 Public tools
+function EscW(const W: WideString): WideString;
+procedure BuildJson(N: TJsonNode; var O: WideString);
+function JsonParseUtf8(const AUtf8: AnsiString): TJsonNode;
 function JsonWriteUtf8(ANode: TJsonNode): AnsiString;
+function JsonTryParseUtf8(const AUtf8: AnsiString; out ANode:
+    TJsonNode): Boolean;
 
 implementation // ==== ==== ==== ==== IMPLEMENTATION ==== ==== ==== ====
+// ==== ==== ==== ==== Writer ==== ==== ==== ====
+
+function EscW(const W: WideString): WideString;
+var
+    i                    : Integer;
+    c                    : WideChar;
+begin
+    Result := '';
+    for i := 1 to Length(W) do begin
+        c := W[i];
+        case c of
+            '"': Result := Result + '\"';
+            '\': Result := Result + '\\';
+            #8: Result := Result + '\b';
+            #9: Result := Result + '\t';
+            #10: Result := Result + '\n';
+            #12: Result := Result + '\f';
+            #13: Result := Result + '\r';
+            else
+                if c < #32 then
+                    Result := Result + '\u' + IntToHex(Ord(c), 4)
+                else
+                    Result := Result + c;
+        end;
+    end;
+end;                                    //func
+
+procedure BuildJson(N: TJsonNode; var O: WideString);
+var
+    i                    : Integer;
+    k                    : TJsonNode;
+    num                  : string;
+begin
+    if N = nil then begin
+        O := O + 'null';
+        Exit;
+    end;
+    case N.Kind of
+        jkNull: O := O + 'null';
+        jkBool: if N.Bool then O := O + 'true' else O := O + 'false';
+        jkString: O := O + '"' + EscW(N.Text) + '"';
+        jkNumber: begin
+                if Abs(N.Num - Trunc(N.Num)) < 0.0000001 then
+                    num := Format('%.0f', [N.Num])
+                else begin
+                    num := FloatToStr(N.Num);
+                    num := StringReplace(num, DecimalSeparator, '.',
+                        [rfReplaceAll]);
+                end;
+                O := O + num;
+            end;
+        jkArray: begin
+                O := O + '[';
+                for i := 0 to N.Kids.Count - 1 do begin
+                    if i > 0 then O := O + ',';
+                    BuildJson(TJsonNode(N.Kids[i]), O);
+                end;
+                O := O + ']';
+            end;
+        jkObject: begin
+                O := O + '{';
+                for i := 0 to N.Kids.Count - 1 do begin
+                    if i > 0 then O := O + ',';
+                    k := TJsonNode(N.Kids[i]);
+                    O := O + '"' + EscW(k.Name) + '":';
+                    BuildJson(k, O);
+                end;
+                O := O + '}';
+            end;
+    end;
+end;                                    //proc
+// ==== ==== ==== ==== Public ==== ==== ==== ====
+
+function JsonParseUtf8(const AUtf8: AnsiString): TJsonNode;
+var
+    W                    : WideString;
+    ps                   : TJsonParser;
+begin
+    Result := nil;
+    W := UTF8Decode(AUtf8);
+    /// Delete DOM:
+    if (Length(W) > 0) and (W[1] = #$FEFF) then Delete(W, 1, 1);
+    if (Length(W) > 0) and (W[1] = #$FFFE) then Delete(W, 1, 1);
+
+    if W <> '' then begin
+        ps := TJsonParser.Create;
+        try
+            Result := ps.Run(W);
+        finally
+            ps.Free;
+        end;
+    end;                                //if <>''
+end;                                    //func
+
+function JsonTryParseUtf8(const AUtf8: AnsiString; out ANode:
+    TJsonNode): Boolean;
+begin
+    try
+        ANode := JsonParseUtf8(AUtf8);
+        Result := ANode <> nil;
+    except
+        Result := False; /// плохой файл не роняет таймер
+    end;
+end;
+
+function JsonWriteUtf8(ANode: TJsonNode): AnsiString;
+var
+    w                    : WideString;
+begin
+    w := '';
+    BuildJson(ANode, w);
+    Result := UTF8Encode(w);
+end;                                    //func
 
 { TJsonNode }
 
@@ -88,7 +223,8 @@ begin
         Result := ADef;
 end;                                    //func
 
-function TJsonNode.Int(const AName: WideString; ADef: Integer): Integer;
+function TJsonNode.Int(const AName: WideString; ADef: Integer):
+    Integer;
 var
     n                    : TJsonNode;
 begin
@@ -133,25 +269,16 @@ end;                                    //proc
 
 // ==== ==== ==== ==== Parser ==== ==== ==== ====
 
-type
-    TJsonParser = class
-    private
-        W                    : WideString;
-        P                    : Integer;
-        FAll                 : TList;    /// every node created, for cleanup
-        procedure Skip;
-        function Ch: WideChar;
-        procedure Need(C: WideChar);
-        function Make(AKind: TJsonKind): TJsonNode;
-        function StrRaw: WideString;
-        function Val: TJsonNode;
-    public
-        function Run(const S: WideString): TJsonNode;
-    end;
-
 procedure TJsonParser.Skip;
 begin
     while (P <= Length(W)) and (W[P] <= #32) do Inc(P);
+end;
+
+procedure TJsonParser.SkipBom;
+begin
+    /// UTF-8 BOM после декодирования = U+FEFF (и зеркальный U+FFFE)
+    while (P <= Length(W)) and ((W[P] = #$FEFF) or (W[P] = #$FFFE)) do
+        Inc(P);
 end;
 
 function TJsonParser.Ch: WideChar;
@@ -199,12 +326,14 @@ begin
                 'r': Result := Result + #13;
                 't': Result := Result + #9;
                 'u': begin
-                    code := StrToIntDef('$' + string(Copy(W, P, 4)), -1);
-                    if code < 0 then
-                        raise Exception.Create('JSON: bad \u escape');
-                    Result := Result + WideChar(code);
-                    Inc(P, 4);
-                end;
+                        code := StrToIntDef('$' + string(Copy(W, P,
+                            4)), -1);
+                        if code < 0 then
+                            raise
+                                Exception.Create('JSON: bad \u escape');
+                        Result := Result + WideChar(code);
+                        Inc(P, 4);
+                    end;
                 else raise Exception.Create('JSON: bad escape');
             end;
         end else
@@ -226,7 +355,10 @@ begin
         Result := Make(jkObject);
         Inc(P);
         Skip;
-        if Ch = '}' then begin Inc(P); Exit; end;
+        if Ch = '}' then begin
+            Inc(P);
+            Exit;
+        end;
         while True do begin
             nm := StrRaw;
             Need(':');
@@ -234,7 +366,10 @@ begin
             kid.Name := nm;
             Result.Kids.Add(kid);
             Skip;
-            if Ch = ',' then begin Inc(P); Continue; end;
+            if Ch = ',' then begin
+                Inc(P);
+                Continue;
+            end;
             Need('}');
             Break;
         end;
@@ -242,12 +377,18 @@ begin
         Result := Make(jkArray);
         Inc(P);
         Skip;
-        if Ch = ']' then begin Inc(P); Exit; end;
+        if Ch = ']' then begin
+            Inc(P);
+            Exit;
+        end;
         while True do begin
             kid := Val;
             Result.Kids.Add(kid);
             Skip;
-            if Ch = ',' then begin Inc(P); Continue; end;
+            if Ch = ',' then begin
+                Inc(P);
+                Continue;
+            end;
             Need(']');
             Break;
         end;
@@ -261,7 +402,8 @@ begin
         s := string(Copy(W, start, P - start));
         Result := Make(jkNumber);
         Result.Num := StrToFloatDef(
-            StringReplace(s, '.', DecimalSeparator, [rfReplaceAll]), 0);
+            StringReplace(s, '.', DecimalSeparator, [rfReplaceAll]),
+            0);
     end else if Copy(W, P, 4) = 'true' then begin
         Result := Make(jkBool);
         Result.Bool := True;
@@ -273,8 +415,16 @@ begin
     end else if Copy(W, P, 4) = 'null' then begin
         Result := Make(jkNull);
         Inc(P, 4);
-    end else
-        raise Exception.Create('JSON: unexpected token');
+    end else begin
+        if P > Length(W) then
+            raise Exception.Create('JSON: unexpected end of input at '
+                +
+                IntToStr(P))
+        else
+            raise
+                Exception.CreateFmt('JSON: unexpected token #%d at %d: "%s"',
+                [Ord(W[P]), P, Copy(W, P, 12)]);
+    end;
 end;                                    //func
 
 function TJsonParser.Run(const S: WideString): TJsonNode;
@@ -298,96 +448,5 @@ begin
     end;
 end;                                    //func
 
-// ==== ==== ==== ==== Writer ==== ==== ==== ====
-
-function EscW(const W: WideString): WideString;
-var
-    i                    : Integer;
-    c                    : WideChar;
-begin
-    Result := '';
-    for i := 1 to Length(W) do begin
-        c := W[i];
-        case c of
-            '"': Result := Result + '\"';
-            '\': Result := Result + '\\';
-            #8:  Result := Result + '\b';
-            #9:  Result := Result + '\t';
-            #10: Result := Result + '\n';
-            #12: Result := Result + '\f';
-            #13: Result := Result + '\r';
-            else
-                if c < #32 then
-                    Result := Result + '\u' + IntToHex(Ord(c), 4)
-                else
-                    Result := Result + c;
-        end;
-    end;
-end;                                    //func
-
-procedure BuildJson(N: TJsonNode; var O: WideString);
-var
-    i                    : Integer;
-    k                    : TJsonNode;
-    num                  : string;
-begin
-    if N = nil then begin O := O + 'null'; Exit; end;
-    case N.Kind of
-        jkNull: O := O + 'null';
-        jkBool: if N.Bool then O := O + 'true' else O := O + 'false';
-        jkString: O := O + '"' + EscW(N.Text) + '"';
-        jkNumber: begin
-            if Abs(N.Num - Trunc(N.Num)) < 0.0000001 then
-                num := Format('%.0f', [N.Num])
-            else begin
-                num := FloatToStr(N.Num);
-                num := StringReplace(num, DecimalSeparator, '.',
-                    [rfReplaceAll]);
-            end;
-            O := O + num;
-        end;
-        jkArray: begin
-            O := O + '[';
-            for i := 0 to N.Kids.Count - 1 do begin
-                if i > 0 then O := O + ',';
-                BuildJson(TJsonNode(N.Kids[i]), O);
-            end;
-            O := O + ']';
-        end;
-        jkObject: begin
-            O := O + '{';
-            for i := 0 to N.Kids.Count - 1 do begin
-                if i > 0 then O := O + ',';
-                k := TJsonNode(N.Kids[i]);
-                O := O + '"' + EscW(k.Name) + '":';
-                BuildJson(k, O);
-            end;
-            O := O + '}';
-        end;
-    end;
-end;                                    //proc
-
-// ==== ==== ==== ==== Public ==== ==== ==== ====
-
-function JsonParseUtf8(const AData: AnsiString): TJsonNode;
-var
-    parser               : TJsonParser;
-begin
-    parser := TJsonParser.Create;
-    try
-        Result := parser.Run(UTF8Decode(AData));
-    finally
-        parser.Free;
-    end;
-end;                                    //func
-
-function JsonWriteUtf8(ANode: TJsonNode): AnsiString;
-var
-    w                    : WideString;
-begin
-    w := '';
-    BuildJson(ANode, w);
-    Result := UTF8Encode(w);
-end;                                    //func
-
 end. // ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
+
