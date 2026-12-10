@@ -1,0 +1,39 @@
+#------------------------------------------------------------------------------
+VERSION = BWS.01
+#------------------------------------------------------------------------------
+!ifndef ROOT
+ROOT = $(MAKEDIR)\..
+!endif
+#------------------------------------------------------------------------------
+MAKE = $(ROOT)\bin\make.exe -$(MAKEFLAGS) -f$**
+DCC = $(ROOT)\bin\dcc32.exe $**
+BRCC = $(ROOT)\bin\brcc32.exe $**
+#------------------------------------------------------------------------------
+PROJECTS = ShopMainProject.exe svcPrice.exe tPrice.exe tCart.exe svcEdit.exe \
+  tEdit.exe svcReceipt.exe
+#------------------------------------------------------------------------------
+default: $(PROJECTS)
+#------------------------------------------------------------------------------
+
+ShopMainProject.exe: ShopMainProject\ShopMainProject.dpr
+  $(DCC)
+
+svcPrice.exe: ShopMainProject\svcPrice.dpr
+  $(DCC)
+
+tPrice.exe: ShopMainProject\tPrice.dpr
+  $(DCC)
+
+tCart.exe: ShopMainProject\tCart.dpr
+  $(DCC)
+
+svcEdit.exe: ShopMainProject\svcEdit.dpr
+  $(DCC)
+
+tEdit.exe: ShopMainProject\tEdit.dpr
+  $(DCC)
+
+svcReceipt.exe: ShopMainProject\svcReceipt.dpr
+  $(DCC)
+
+

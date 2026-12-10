@@ -37,6 +37,8 @@ procedure SetStock(var Pr: TProduct; const AValue: Int64);
 
 implementation
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+uses
+    uProdComment;
 
 function Explode(const S: string; var List: TStringList; const Delim:
     Char): Boolean;
@@ -112,6 +114,7 @@ begin
     AddS(LZ(Pr.PriceRetail, 1));
     AddS(LZ(Pr.PriceWholesale100, 1));
     AddS(Pr.URL, 10);
+    AddS(Pr.Comment, 10);
 end;
 
 function MapAndCreateProduct(const Cols: TStringList;
@@ -136,14 +139,14 @@ begin
     Result.PriceWholesale100 := SI100(GetCol(Mapping[COL_WHOLESALE]));
     Result.PackValue100 := SI100(GetCol(Mapping[COL_PV]));
     Result.Barcode := MaxSymbols(GetCol(Mapping[COL_BARCODE]));
-    
+
     Result.URL := MaxSymbols(FilterSafeURL(GetCol(Mapping[COL_URL])),
         10 * C_StringMaxLen);
     if Result.URL = '' then
         Result.URL := MaxSymbols(CSV_URL_PREFIX + Result.Article, 10 *
             C_StringMaxLen);
     Result.Comment := GetCol(Mapping[COL_COMMENT]);
-    Result.PackQty := SI0(GetExtra(Result.Comment, C_X_PACK, '1'), 1);
+    Result.PackQty := GetCommentInt(Result.Comment, C_X_PACK, Result.PackQty);
 end;
 
 procedure ExportProductComment(const Pr: TProduct; const Cols:

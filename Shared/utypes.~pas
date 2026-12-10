@@ -16,10 +16,9 @@ type
     TFieldMapping = array[0..CSV_MAX_FIELDS_COUNT - 1] of Integer;
 
     TProduct = record
-        GroupName, Article, Name, Weight: string;
-        PackValue100, PackQty: Integer;
-        PriceRetail,PriceBuy,  PriceWholesale100: Integer;
-        Barcode, URL: string;
+        Article, Name: string;
+        PriceRetail, PriceBuy: TValue;
+        Comment: string;               
     end;
 
     TCartItem = record
@@ -36,7 +35,7 @@ type
     TCartDynArray = array of TCartItem;
     TProductDynArray = array of TProduct;
     TIntegerDynArray = array of Integer;
-
+    
 function EmptyProduct: TProduct;
 function DemoProduct: TProduct;
 
@@ -55,6 +54,7 @@ begin
     Result.PriceBuy := 2800;
     Result.PriceRetail := 2800;
     Result.PriceWholesale100 := 0;
+    Result.Comment := '';
 end;
 
 function DemoProduct: TProduct;
@@ -68,6 +68,7 @@ begin
         URL := 'https://kz.amway.com/p/0001';
         PackValue100 := 502;            //5,02 PV
         PackQty := 12;
+        Comment := 'Stock=0&Rate=1791&RubRetail=912&RubBuy=898';
         PriceBuy := 5015;
         PriceRetail := 5090;
         PriceWholesale100 := 391638;

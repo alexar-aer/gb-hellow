@@ -9,6 +9,7 @@ uses
     uConsts,
     uTypes,
     uToolsStr,
+    uSrcTools,
     uConfig,
     uHash,
     uPaths;
@@ -40,7 +41,7 @@ begin
     dir := Config.PathBase;
     for i := 1 to 3 do begin
         dir := AbsPath('..', dir);
-        Result := dir + '_SECRETS' + DirectorySeparator +
+        Result := dir + '_SECRETS' + DirSep +
             'secrets.ini';
         if FileExists(Result) then Exit;
     end;

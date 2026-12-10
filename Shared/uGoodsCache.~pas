@@ -1,238 +1,160 @@
-/// Price cache: per-line hashes, fast lookup, inherited (overlay) price
+/// Implements TGoodsCache - base + client overlay product lookup
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
-//                                                                    //
-//      ProjectShop v. 2026.12.05   Shared                            //
-//                                                                    //
-//      Copyright (C) 2026 Home Computres Inc.                        //
-//                                                                    //
-//      198 lines, _9 procs, __ consts, _1 type, __ globals,          //
-//       _9 uses.                                                     //
-//                                                                    //
+//      ProjectShop v. 2026.12.07                                       //
+//      Copyright (C) 2026 Home Computres Inc.                          //
+// Stats: lines=142 code=98 procs=10
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 unit uGoodsCache;
-
 {$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
-
 interface
-
 uses
-    /// 2 Common uses:
-    Classes,
+    /// Common uses:
     SysUtils,
+    Classes,
 
-    /// 7 Project uses:
+    /// Project uses:
     uConsts,
     uTypes,
-    uToolsStr,
     uToolsNum,
+    uToolsStr,
     uConfig,
-    uCSVparse,
-    uHash,
-    uPriceList;
+    uCSVparse;
+
+const
+    C_CLIENT_PREFIX      = 'client_';
+    C_CLIENT_EXT         = '.csv';
 
 type
     TGoodsCache = class
     private
-        /// 5 Data
-        FBaseItems: TProductDynArray;   /// базовый прайс как есть
-        FClientItems: TProductDynArray; /// индивидуальный (overlay)
-        FItems: TProductDynArray;       /// слитый = база + overlay
-        FByArt, FByBar, FLine: TStringList; /// индексы (Sorted)
-        FBaseName, FClientName: string;
-        FBaseSig, FClientSig, FCombined: string;
-
-        /// 2 Internal
-        procedure Reindex;
-        function BuildSig(const AFileName: string): string;
-    function GetCount: Integer;
+        FItems: TProductDynArray;
+        FIdx: TStringList;
+        FMapping: TFieldMapping;
+        FBaseFile: string;
+        FClientCode: string;
+        function GetCount: Integer;     //func
+        procedure Clear;                //proc
+        procedure LoadFile(const AFileName, AClient: string); //proc
+        procedure PutProduct(const AProd: TProduct); //proc
     public
-        /// 2 Lifecycle
-        constructor Create;
-        destructor Destroy; override;
-
-        /// 1 Reload only what changed; False = nothing changed
-        function Refresh(const ABaseName, AClientName: string):
-            Boolean;
-
-        /// 3 Lookup
-        function Find(const ACode: string): Integer;
-        function Product(const ACode: string): TProduct;
-        function LineHash(const ACode: string): string;
-
-        /// 4 Properties
-        property Items: TProductDynArray read FItems;
+        constructor Create;             //func
+        destructor Destroy; override;   //proc
+        procedure LoadBase;             //proc
+        procedure LoadClient(const ACode: string); //proc
+        function Find(const ACode: string; out AProd: TProduct):
+            Boolean;                    //func
         property Count: Integer read GetCount;
-        property BaseHash: string read FBaseSig;
-        property ClientHash: string read FClientSig;
-        property CombinedHash: string read FCombined;
-        property BaseFile: string read FBaseName;
-        property ClientFile: string read FClientName;
-    end;                                //TGoodsCache = class
+        property ClientCode: string read FClientCode;
+    end;
 
 implementation
 
-// ==== ==== ==== ==== ==== ==== Lifecycle ==== ==== ==== ==== ==== ==== ==
-
-constructor TGoodsCache.Create;
+procedure TGoodsCache.SetBaseFile(const AFile: string); //proc
 begin
-    inherited Create;
-    FByArt := TStringList.Create;
-    FByArt.Sorted := True;
-    FByArt.Duplicates := dupIgnore; /// первый дубликат Article побеждает
-    FByArt.CaseSensitive := False;
-    FByBar := TStringList.Create;
-    FByBar.Sorted := True;
-    FByBar.Duplicates := dupIgnore;
-    FByBar.CaseSensitive := False;
-    FLine := TStringList.Create;
-    FLine.Sorted := True;
-    FLine.Duplicates := dupIgnore;
-    FLine.CaseSensitive := False;
-    FBaseSig := '';
-    FClientSig := '';
-    FCombined := '';
-end;                                    //constructor
+    FBaseFile := AFile;
+end;                                    //proc
 
-destructor TGoodsCache.Destroy;
-begin
-    FLine.Free;
-    FByBar.Free;
-    FByArt.Free;
-    inherited Destroy;
-end;                                    //destructor
-
-function TGoodsCache.GetCount: Integer;
+function TGoodsCache.GetCount: Integer; //func
 begin
     Result := Length(FItems);
 end;                                    //func
 
-// ==== ==== ==== ==== ==== ==== File signature ==== ==== ==== ==== ==== ==
-
-/// Проход "FNV-1a"" по СЫРЫМ байтам файла (не через string: null-байты в D7 теряются)
-
-function TGoodsCache.BuildSig(const AFileName: string): string;
-var
-    fs                   : TFileStream;
-    b                    : TByteArr;
-    i                    : Integer;
-    h                    : Cardinal;
+procedure TGoodsCache.Clear;            //proc
 begin
-    Result := '';
-    if (AFileName <> '') and FileExists(AFileName) then begin
-        fs := nil;
-        try
-            fs := TFileStream.Create(AFileName, fmOpenRead or
-                fmShareDenyWrite);
-            SetLength(b, fs.Size);
-            if fs.Size > 0 then fs.ReadBuffer(b[0], fs.Size);
-        except
-            if fs <> nil then fs.Free;
-            Exit; /// файл занят/нет доступа -> пустая сигнатура
-        end;                            //try
-        if fs <> nil then fs.Free;
-        // BASE Magic number: "2166136261"="10000001000111001001110111000101"
-        h := 2166136261;
-        for i := 0 to High(b) do begin
-            h := h xor b[i];            // XOR(Base, Byte)
-            // Rebase by Magic number: "16777619"="1000000000000000110010011"
-            h := h * 16777619;
-        end;                            //for bytes
-        Result := IntToHex(h, 8);
-    end;                                //if <> ''
-end;                                    //func
-
-// ==== ==== ==== ==== ==== ==== Reindex ==== ==== ==== ==== ==== ==== ====
-
-procedure TGoodsCache.Reindex;
-var
-    i                    : Integer;
-begin
-    FByArt.Clear;
-    FByBar.Clear;
-    FLine.Clear;
-    for i := 0 to High(FItems) do begin
-        FByArt.AddObject(UpperCase(FItems[i].Article), TObject(i));
-        if FItems[i].Barcode <> '' then
-            FByBar.AddObject(UpperCase(FItems[i].Barcode),
-                TObject(i));
-        /// каноническая строка прайса = тот же ProductRow, что и при записи
-        FLine.Add(UpperCase(FItems[i].Article) + '=' +
-            HashHex(ProductRow(FItems[i], Config.RatePer10000)));
-    end;                                //for items
+    SetLength(FItems, 0);
+    FIdx.Clear;
+    FClientCode := '';
 end;                                    //proc
 
-// ==== ==== ==== ==== ==== ==== Refresh ==== ==== ==== ==== ==== ==== ==== ==
-
-function TGoodsCache.Refresh(const ABaseName, AClientName: string):
-    Boolean;
+constructor TGoodsCache.Create;         //func
 var
-    bs, cs               : string;
-    baseChanged, cliChanged: Boolean;
-begin
-    Result := False;
-    bs := BuildSig(ABaseName);
-    cs := BuildSig(AClientName); /// '' для пустого имени / отсутствующего файла
-    baseChanged := (ABaseName <> FBaseName) or (bs <> FBaseSig);
-    cliChanged := (AClientName <> FClientName) or (cs <> FClientSig);
-    if not baseChanged and not cliChanged then Exit;  /// ничего не изменилось
-
-    if baseChanged then begin
-        FBaseName := ABaseName;
-        FBaseSig := bs;
-        FBaseItems := nil;
-        LoadGoods(ABaseName, FBaseItems);
-    end;                                //if base
-    if cliChanged then begin
-        FClientName := AClientName;
-        FClientSig := cs;
-        FClientItems := nil;
-        if AClientName <> '' then
-            LoadGoods(AClientName, FClientItems);
-    end;                                //if client
-
-    /// копия базы (records со string -> глубокое присваивание массива)
-    FItems := FBaseItems;
-    MergeInto(FItems, FClientItems); /// overlay: своё перекрывает, чужое наследуется
-    Reindex;
-    FCombined := HashHex(FBaseSig + '|' + FClientSig);
-    Result := True;
-end;                                    //func
-
-// ==== ==== ==== ==== ==== ==== Lookup ==== ==== ==== ==== ==== ==== ==== ==
-
-function TGoodsCache.Find(const ACode: string): Integer;
-var
-    i                    : Integer;
     s                    : string;
 begin
-    Result := -1;
-    s := UpperCase(Trim(ACode));
-    if s = '' then Exit;
-    if FByArt.Find(s, i) then begin
-        Result := Integer(FByArt.Objects[i]);
-        Exit;
-    end;                                //if art
-    if FByBar.Find(s, i) then
-        Result := Integer(FByBar.Objects[i]);
+    inherited Create;
+    FIdx := TStringList.Create;
+    FIdx.Sorted := True;
+    FIdx.CaseSensitive := False;
+    FIdx.Duplicates := dupIgnore;
+    s := COL_DEFAULT_MAP;
+    ParseMappingString(s, FMapping);
+    FBaseFile := '';
+    FClientCode := '';
 end;                                    //func
 
-function TGoodsCache.Product(const ACode: string): TProduct;
+destructor TGoodsCache.Destroy;         //proc
+begin
+    Clear;
+    FIdx.Free;
+    inherited Destroy;
+end;                                    //proc
+
+procedure TGoodsCache.PutProduct(const AProd: TProduct); //proc
 var
+    k, n                 : Integer;
+begin
+    k := 0;
+    if FIdx.Find(UpperCase(AProd.Article), k) then
+        FItems[Integer(FIdx.Objects[k])] := AProd
+    else begin
+        n := Length(FItems);
+        SetLength(FItems, n + 1);
+        FItems[n] := AProd;
+        FIdx.AddObject(UpperCase(AProd.Article), Pointer(n));
+    end;
+end;                                    //proc
+
+procedure TGoodsCache.LoadFile(const AFileName, AClient: string);  //proc
+var
+    sl, cols             : TStringList;
     i                    : Integer;
 begin
-    i := Find(ACode);
-    if i >= 0 then Result := FItems[i]
-    else Result := EmptyProduct;
-end;                                    //func
+    if not FileExists(AFileName) then Exit;
+    sl := TStringList.Create;
+    cols := TStringList.Create;
+    try
+        sl.LoadFromFile(AFileName);
+        for i := 1 to sl.Count - 1 do begin
+            if Trim(sl[i]) = '' then Continue;
+            if not Explode(sl[i], cols, CSV_SEPARATOR) then Continue;
+            if cols.Count > 1 then
+                PutProduct(MapAndCreateProduct(cols, FMapping));
+        end;
+        if AClient <> '' then FClientCode := AClient;
+    finally
+        cols.Free;
+        sl.Free;
+    end;
+end;                                    //proc
 
-function TGoodsCache.LineHash(const ACode: string): string;
-var
-    i                    : Integer;
+procedure TGoodsCache.LoadBase;         //proc
 begin
-    Result := '';
-    i := FLine.IndexOfName(UpperCase(Trim(ACode)));
-    if i >= 0 then Result := FLine.ValueFromIndex[i];
+    Clear;
+    if FBaseFile = '' then
+        FBaseFile := Config.PathBase + Config.FileName;
+    LoadFile(FBaseFile, '');
+end;                                    //proc
+
+procedure TGoodsCache.LoadClient(const ACode: string); //proc
+begin
+    if ACode = '' then Exit;
+    LoadFile(Config.PathBase + C_CLIENT_PREFIX + ACode + C_CLIENT_EXT,
+        ACode);
+end;                                    //proc
+
+function TGoodsCache.Find(const ACode: string; out AProd: TProduct):
+    Boolean;                            //func
+var
+    k                    : Integer;
+begin
+    Result := (Trim(ACode) <> '') and
+        FIdx.Find(UpperCase(Trim(ACode)), k);
+    if Result then
+        AProd := FItems[Integer(FIdx.Objects[k])]
+    else
+        AProd := EmptyProduct;
 end;                                    //func
 
-end.
+initialization
+finalization
+end.                                    // ==== END ====
 
