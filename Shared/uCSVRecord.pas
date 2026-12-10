@@ -67,129 +67,53 @@ begin
         AKV.Add('');
 end;                                    //proc
 
-function FindKey(AKV: TStringList; const AKey: string): Integer;
-var
-    k                    : string;
-    s                    : string;
-    i                    : Integer;
-    p                    : Integer;
-begin
-    Result := C_DEFAULT;
-    k := AnsiLowerCase(Trim(AKey));
-    if k = '' then Exit;
-    for i := 0 to AKV.Count - 1 do begin
-        s := AKV[i];
-        p := Pos('=', s);
-        if (p > 1) and AnsiSameText(Trim(Copy(s, 1, p - 1)), k) then
-            begin
-            Result := i;
-            Exit;
-        end;
-    end;                                //for i
-end;                                    //func
-
-function KeyRawValue(AKV: TStringList; const AKey: string): string;
-var
-    idx                  : Integer;
-    s                    : string;
-begin
-    Result := '';
-    idx := FindKey(AKV, AKey);
-    if idx >= 0 then begin
-        s := AKV[idx];
-        Result := Copy(s, Pos('=', s) + 1, MaxInt);
-    end;                                //if idx >= 0
-end;                                    //func
-
-function KeyStrDef(AKV: TStringList; const AKey, ADefault: string):
+function InternalGetRawValue(AKV: TStringList; const AKey: string):
     string;
-begin
-    Result := KeyRawValue(AKV, AKey);
-    if Trim(Result) = '' then Result := ADefault;
-end;                                    //func
-
-function KeyIntDef(AKV: TStringList; const AKey: string;
-    const ADefault: TValue): TValue;
-begin
-    Result := StrToInt64Def(Trim(KeyRawValue(AKV, AKey)), ADefault);
-end;                                    //func
-
-function KeyN100Def(AKV: TStringList; const AKey: string;
-    const ADefault: TValue): TValue;
-begin
-    Result := StrToN100Def(KeyRawValue(AKV, AKey), ADefault);
-end;                                    //func
-
-procedure SetKeyValue(AKV: TStringList; const AKey, AValue: string);
 var
-    k                    : string;
     idx                  : Integer;
+    s                    : string;
 begin
-    if AKV = nil then Exit;
-    k := Trim(AKey);
-    if k = '' then Exit;
-    InternalEnsureColumns(AKV);
-    idx := FindKey(AKV, k);
-    if idx >= 0 then
-        AKV[idx] := k + '=' + AValue
+    if AKV <> nil then
+        Result := AKV.Values[AKey]
     else
-        AKV.Add(k + '=' + AValue);
+        Result := '';
+end;                                    //func
+
+procedure InternalSetRawValue(AKV: TStringList; const AKey, AValue:
+    string);
+begin
+    if AKV <> nil then begin
+        InternalEnsureColumns(AKV);     //ensure fixed columns
+        AKV.Values[AKey] := AValue;
+    end;                                //if <> nil
 end;                                    //proc
 
 // ==== ==== ==== ==== CSV exchange ==== ==== ==== ====
 
 procedure CSVToList(const ALine: string; AKV: TStringList);
-var
-    i                    : Integer;
-    start                : Integer;
 begin
-    if AKV = nil then Exit;
-    if not Lock.BeginWrite then Exit;
-    try
-        AKV.Clear;
-        // manual split: D7 DelimitedText also splits on spaces/quotes
-        start := 1;
-        for i := 1 to Length(ALine) do
-            if ALine[i] = CSV_SEPARATOR then begin
-                AKV.Add(Copy(ALine, start, i - start));
-                start := i + 1;
-            end;                        //if separator
-        if start <= Length(ALine) then
-            AKV.Add(Copy(ALine, start, MaxInt));
-        InternalEnsureColumns(AKV);
-        // beyond fixed columns keep only 'Key=Value' rows;
-        // no COMMENT in source CSV => no KV rows
-        for i := AKV.Count - 1 downto CSV_FIELDS_COUNT do
-            if Pos('=', AKV[i]) < 2 then
-                AKV.Delete(i)
-            else
-                AKV[i] := Trim(AKV[i]);
-    finally
-        Lock.EndWrite;
-    end;
+    if (AKV <> nil) and Lock.BeginWrite then begin
+        try
+            AKV.Clear;
+            AKV.Delimiter := CSV_SEPARATOR;
+            AKV.DelimitedText := ALine;
+        finally
+            Lock.EndWrite;
+        end;                            //finally try Lock
+    end;                                //if
 end;                                    //proc
 
 function ListToCSV(AKV: TStringList): string;
-var
-    i                    : Integer;
-    n                    : Integer;
 begin
-    Result := '';
-    if AKV = nil then Exit;
-    Lock.BeginRead;
-    try
-        n := AKV.Count;
-        if n < CSV_FIELDS_COUNT then n := CSV_FIELDS_COUNT;
-        for i := 0 to n - 1 do begin
-            if i < AKV.Count then
-                Result := Result + AKV[i];
-            Result := Result + CSV_SEPARATOR;
-        end;                            //for i
-        // every field ends with CSV_SEPARATOR => mandatory trailing
-        // separator present; empty COMMENT without KV gives ';;'
-    finally
-        Lock.EndRead;
-    end;
+    if AKV <> nil then begin
+        Lock.BeginRead;
+        try
+            Result := AKV.Text;
+        finally
+            Lock.EndRead;
+        end;
+    end else
+        Result := '';
 end;                                    //func
 
 // ==== ==== ==== ==== fixed column getters ==== ==== ==== ====
@@ -373,7 +297,7 @@ begin
     if AKV = nil then Exit;
     if not Lock.BeginWrite then Exit;
     try
-        idx := FindKey(AKV, AKey);
+        idx := InternalFindKey(AKV, AKey);
         if idx >= 0 then begin
             AKV.Delete(idx);
             Result := True;

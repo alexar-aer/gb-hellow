@@ -43,7 +43,7 @@ function WholesaleRateByPV(const APV100, ARateWholesalePV: Int64;
 
 /// 1 Итог по товару: розница в рублях + доставка по весу
 function ProductTotalRUR(const AProduct: TProduct;
-    const ARatePer10000, ADeliveryPerKg: Int64): Int64;
+    const ARatePer10000: Int64): Int64;
 
 /// 1 Итог корзины: рубли розницы + доставка; заполняет TCartTotal
 function CartTotalRub(const AProducts: TProductDynArray;
@@ -92,10 +92,10 @@ begin
 end;                                    //func
 
 function ProductTotalRUR(const AProduct: TProduct;
-    const ARatePer10000, ADeliveryPerKg: Int64): Int64;
+const ARatePer10000: Int64): Int64;
 begin
     Result := ConvertToRub(AProduct.PriceRetail, ARatePer10000)
-        + DeliveryFee(SI0(AProduct.Weight), ADeliveryPerKg);
+        + DeliveryFee(SI0(AProduct.Weight), GetValueInt(AProduct.Comment));
 end;                                    //func
 
 // ==== ==== ==== ==== Cart ==== ==== ==== ==== ==== ==== ==== ==== ====

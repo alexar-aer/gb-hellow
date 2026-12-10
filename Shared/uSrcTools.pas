@@ -9,28 +9,18 @@ interface
 
 uses
     /// 3 Common uses:
-    Classes, Types,
+    Classes,
+    Types,
     SysUtils,
     StrUtils,
 
-    /// 2 Project uses:
+    /// 3 Project uses:
     uSrcConsts,
-    uSrcTypes;
+    uSrcTypes,
+    uToolsStr;
 
-const
-{$IFDEF FPC}
-    DirSep               = DirectorySeparator;
-{$ELSE}
-    DirSep               = '\';         /// D7: PathDelim
-{$ENDIF}
 
-function LZ(const V: integer; const Width: word = 2): string;
-function Spaces(const Len: integer = 10; const S: string = SPC):
-    string;
-function PadR(const S: string; const W: integer): string;
-function PadL(const S: string; const W: integer): string;
-function PadC(const S: string; const Pad: string = SPC; const W:
-    integer = 81): string;
+function NormPath(const P: string): string;
 function NormDir(const D: string): string;
 function IsWordCh(C: char): boolean;
 function FindWord(const LowText, LowWord: string; From: integer):
@@ -42,52 +32,10 @@ procedure AddUniqueArr(var Arr: TStringDynArray; const AddS:
     TStringDynArray);
 function ListFiles(const Dir, Ext: string): TStringDynArray;
 function ReadIdent(const S: string; var Idx: integer): string;
-function IfThen(const What: boolean; IfTrue: string; IfFalse: string =
-    ''): string;
 function CountLines(const S: string): integer;
-function NormPath(const P: string): string;
 
 implementation
 
-function LZ(const V: integer; const Width: word): string;
-begin
-    Result := IntToStr(V);
-    while Length(Result) < Width do Result := '0' + Result;
-end;
-
-function Spaces(const Len: integer = 10; const S: string = SPC):
-    string;
-begin
-    Result := S;
-    while Length(Result) < Len do Result := Result + S;
-end;
-
-function PadR(const S: string; const W: integer): string;
-begin
-    Result := S;
-    while Length(Result) < W do Result := Result + ' ';
-end;
-
-function PadL(const S: string; const W: integer): string;
-begin
-    Result := S;
-    while Length(Result) < W do Result := ' ' + Result;
-end;
-
-function PadC(const S: string; const Pad: string = SPC; const W:
-    integer = 81): string;
-var
-    PadLen               : integer;
-begin
-    if Length(S) >= W then Result := S
-    else begin
-        PadLen := (W - Length(S)) div 2;
-        Result := Spaces(PadLen, Pad) + IfThen(PadLen * 2 + Length(S)
-            < W, S + SPC, S) +
-            Spaces(PadLen, Pad);
-        if Length(Result) < W then Result := Result + Pad;
-    end;
-end;
 
 function NormDir(const D: string): string;
 begin

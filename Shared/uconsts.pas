@@ -7,11 +7,11 @@ uses
     Classes,
     SysUtils;
 
-type
-    TValue = Int64;
 const
-    DEBUG                : Boolean = False;
-    IS_CONTROLLER        : Boolean = True;
+    DEBUG                = False;
+    C_APP_VERSION        = '2026.12.11';
+
+    IS_CONTROLLER        = True;
     C_SPACE              = ' ';
     C_WhiteSpace         = [#0..' '];
     C_DecimalSeparators  = [',', '.'];
@@ -21,8 +21,16 @@ const
     C_NEGATIVE100        = -100;
     CRLF                 = #13#10;
 
+{$IFDEF FPC}
+    DirSep               = DirectorySeparator;
+{$ELSE}
+    DirSep               = '\';         /// D7: PathDelim
+{$ENDIF}
+
     STRING_SEPARATOR     = CRLF;
     CSV_SEPARATOR        = ';';
+    C_KEY_VALUE_SEPARATOR = '=';
+    C_SECRETS_FILE       = '_SECRETS' + DirSep + 'secrets.ini';
     CSV_FILE_NAME        = 'goods.csv';
     CART_FILE_NAME       = 'cart.txt';
     CART_ImageExt        = '.jpg';
@@ -41,7 +49,7 @@ const
     C_WEB_GOODS_NAME     = 'amway_goods.csv';
     C_RATE_10000TENGE    = 2000;        //05.12.2026 = 1825,41
     C_FEE_COMISSION      = 10;          // 10%
-    C_DELIVERY           = 0; //250; // RUR Delivery of 1000g from Almaty to SPb
+    C_DELIVERY           = 0;           // RUR Delivery of order
     C_RATE_WHOLESALE_PV  = 780;         // Rate by PV
     CSV_CHECK_INTERVAL   = 30;          // 30sec
     C_Timer_Interval     = 100;         // 100ms MainTimer.Interval
@@ -53,23 +61,32 @@ const
     COL_RETAIL           = 4;           // до регистрации
     COL_BUY              = 5;           // после регистрации
     COL_WHOLESALE        = 6;           // величина оборота, N100
-    COL_PV               = 7;           // баллы, N100
+    COL_PACKVALUE        = 7;           // баллы, N100
     COL_COMMENT          = 8;
     CSV_FIELDS_COUNT     = 9;           // minimal 10 fields
     COL_DEFAULT_MAP      = '0;1;2;3;4;5;6;7;8';
-    CSV_HEADER           = 'GROUP;ARTICLE;NAME;WEIGHT;RETAIL;BUY;WHOLESALE;PV;COMMENT;'
+    CSV_HEADER           = 'GROUP;ARTICLE;NAME;WEIGHT;'
+        + 'RETAIL;BUY;WHOLESALE;PACKVALUE;COMMENT;';
 
-    /// ключи доп. значений в комментарии
-    C_X_URL              = 'url';
-    C_X_BARCODE          = 'barcode';
-    C_X_PACK             = 'pack';
-    C_X_RATE10000        = 'rate10000';
-    C_X_STOCK            = 'stock';
-    C_X_RUB_RETAIL       = 'rubretail';
-    C_X_RUB_BUY          = 'rubbuy';
+    /// ключи значений:
+    C_X_GROUP            = 'group';     // группа товаров
+    C_X_NAME             = 'name';      // наименование
+    C_X_WEIGHT           = 'weight';    // фасовка 1 шт
+    C_X_RETAIL           = 'retail';    // до регистрации
+    C_X_BUY              = 'buy';       // после регистрации
+    C_X_WHOLESALE        = 'wholesale'; // величина оборота, N100
+    C_X_PACKVALUE        = 'packvalue'; // баллы, N100
 
-    C_APP_VERSION        = '2026.12.07';
-    C_SECRETS_FILE       = '..\_SECRETS\secrets.ini';
+    C_X_BARCODE          = 'barcode';   // штрихкод штуки
+    C_X_DELIVERY         = 'delivery';  // доставка единицы товара
+    C_X_NETTO            = 'netto';     // вес в граммах единицы товара
+    C_X_PACK             = 'pack';      // колво в упаковке
+    C_X_RATE10000        = 'rate10000'; // курс 10000 тенге в рублях
+    C_X_RUB_BUY          = 'rubbuy';    // цена по курсу в рублях
+    C_X_RUB_RETAIL       = 'rubretail'; // закупка в рублях по курсу
+    C_X_STOCK            = 'stock';     // остаток на складе
+    C_X_URL              = 'url';       // ссылка на сайт
+    C_X_RATE_WHOLESALE_PV = 'ratepv'; // Rate by PV
 
     /// Currency / header literals: byte-escapes per target codepage
 {$IFDEF FPC}

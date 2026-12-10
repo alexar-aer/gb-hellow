@@ -7,8 +7,7 @@ uses
     SysUtils,
     uConsts,
     uConfig,
-    uPaths,
-    uSrcTools;
+    uToolsStr;
 
 /// 2 Root: подъём вверх, пока не встретится папка AmwayShop
 function FindRoot(const AStartDir: string): string;

@@ -10,7 +10,13 @@ uses
   uConsts in '..\..\Shared\uconsts.pas',
   uSvcEdit in '..\..\Shared\uSvcEdit.pas',
   uSvcEditAsk in '..\..\Shared\uSvcEditAsk.pas',
-  uSvcReceipt in '..\..\Shared\uSvcReceipt.pas';
+  uSvcReceipt in '..\..\Shared\uSvcReceipt.pas',
+  uConfig in '..\..\Shared\uconfig.pas',
+  uTypes in '..\..\Shared\utypes.pas',
+  uWorkDirs in '..\..\Shared\uWorkDirs.pas',
+  uToolsStr in '..\..\Shared\utoolsstr.pas',
+  uToolsNum in '..\..\Shared\utoolsnum.pas',
+  uCalc in '..\..\Shared\ucalc.pas';
 
 {$R *.res}
 

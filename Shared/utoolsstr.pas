@@ -15,12 +15,19 @@ uses
     uToolsNum;
 
 function LZ(const V: Integer; const Width: Word = 2): string;
+overload;
+function LZ(const V: Int64; const Width: Word = 2): string; overload;
+function LZ100(const V: Integer): string; overload;
+function LZ100(const V: Int64;
+    const MultDecimals: Integer = 100): string; overload;
 
-function LZ100(const V: Integer): string;
+function SI0(const S: string;
+    const DefVal: Integer = 0): Integer; overload;
+function SI0(const S: string;
+    const DefVal: Int64 = 0): Int64; overload;
 
-function SI0(const S: string; const DefVal: Integer = 0): Integer;
-
-function SI100(const S: string; MaxDecimals: Word = 2): Integer;
+function SI100(const S: string;
+    const MaxDecimals: Word = 2): Integer;
 
 function Trim(const S: string): string;
 
@@ -28,8 +35,8 @@ function TrimLeft(const S: string): string;
 
 function TrimRight(const S: string): string;
 
-function Spaces(const Count: Integer = 10; const Spc: string
-    = ' '): string;
+function Spaces(const Count: Integer = 10;
+    const Spc: string = C_SPACE): string;
 
 function MaxSymbols(const S: string; MaxLen: Word =
     C_StringMaxLen): string;
@@ -57,6 +64,13 @@ function FormatProduct(const AProduct: TProduct; const
     AIndex: Integer = 0): string;
 function IsArticleParam(const ParamS: string): Boolean;
 
+function PadR(const S: string; const W: integer =
+    C_StringMaxLen; const Pad: string = C_SPACE): string;
+function PadL(const S: string; const W: integer =
+    C_StringMaxLen; const Pad: string = C_SPACE): string;
+function PadC(const S: string; const W: integer = 81;
+    const Pad: string = C_SPACE): string;
+
 implementation
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 
@@ -80,6 +94,23 @@ begin
     Result := LZ(V div 100) + ',' + LZ(V mod 100);
 end;
 
+function LZ(const V: Int64; const Width: Word): string;
+begin
+    if V < 0 then
+        Result := '-' + LZ(-V, Max(Width - 1, 1))
+    else begin
+        Result := IntToStr(V);
+        while Length(Result) < Width do
+            Result := '0' + Result;
+    end;
+end;
+
+function LZ100(const V: Int64; const MultDecimals: Integer = 100):
+    string;
+begin
+    Result := LZ(V div MultDecimals) + ',' + LZ(V mod MultDecimals);
+end;
+
 function SI0(const S: string; const DefVal: Integer): Integer;
 var
     i, code              : Integer;
@@ -98,7 +129,26 @@ begin
     end;
 end;
 
-function SI100(const S: string; MaxDecimals: Word): Integer;
+function SI0(const S: string; const DefVal: Int64): Int64;
+var
+    i, code              : Integer;
+    t                    : string;
+begin
+    t := '';
+    for i := 1 to Length(S) do
+        if S[i] in ['0'..'9'] then
+            t := t + S[i];
+    if t = '' then
+        Result := DefVal
+    else begin
+        Val(t, Result, code);
+        if code <> 0 then
+            Result := DefVal;
+    end;
+end;
+
+function SI100(const S: string;
+    const MaxDecimals: Word = 2): Integer;
 var
     i, code, DecCount    : Integer;
     t                    : string;
@@ -163,7 +213,8 @@ begin
     Result := Copy(S, 1, l);
 end;
 
-function Spaces(const Count: Integer; const Spc: string): string;
+function Spaces(const Count: Integer = 10;
+    const Spc: string = C_SPACE): string;
 var
     i                    : Integer;
 begin
@@ -259,8 +310,8 @@ begin
     Result := Format('(%s) %s [%s] | %d %s / %d %s | %s PV',
         [AProduct.Article, AProduct.Name, AProduct.Weight,
         AProduct.PriceRetail, C_TG, ProductTotalRUR(AProduct,
-            Config.RatePer10000, Config.Delivery), C_RUR,
-                LZ100(AProduct.PackValue100)]);
+            Config.RatePer10000), C_RUR,
+            LZ100(AProduct.PackValue100)]);
     if AIndex <> 0 then
         Result := Format('[%d] ', [AIndex]) + Result;
 end;
@@ -280,6 +331,33 @@ begin
         Inc(i);
     end;
     Result := True;
+end;
+
+function PadR(const S: string; const W: integer =
+    C_StringMaxLen; const Pad: string = C_SPACE): string;
+begin
+    Result := S + Spaces(W - Length(S), Pad);
+end;
+
+function PadL(const S: string; const W: integer =
+    C_StringMaxLen; const Pad: string = C_SPACE): string;
+begin
+    Result := Spaces(W - Length(S), Pad) + S;
+end;
+
+function PadC(const S: string; const W: integer = 81;
+    const Pad: string = C_SPACE): string;
+var
+    PadLen               : integer;
+begin
+    if Length(S) >= W then Result := S
+    else begin
+        PadLen := (W - Length(S)) div 2;
+        Result := Spaces(PadLen, Pad) + IfThen(PadLen * 2 + Length(S)
+            < W, S + SPC, S) +
+            Spaces(PadLen, Pad);
+        if Length(Result) < W then Result := Result + Pad;
+    end;
 end;
 
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
