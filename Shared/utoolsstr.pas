@@ -133,12 +133,22 @@ function SI0(const S: string; const DefVal: Int64): Int64;
 var
     i, code              : Integer;
     t                    : string;
+    FoundNumbers       : Boolean;
 begin
     t := '';
-    for i := 1 to Length(S) do
-        if S[i] in ['0'..'9'] then
+    i := 1;
+    FoundNumbers := False;
+    //Scanning S for integers up to first Space after nums
+    while (i < Length(S)) do begin
+        if (S[i] not in ['0'..'9']) then begin
+            if FoundNumbers then Break else Continue;
+        end else begin
+            FoundNumbers := True;
             t := t + S[i];
-    if t = '' then
+        end;
+        Inc(i);
+    end;                                //while
+    if NotFoundNumbers or (t = '') then
         Result := DefVal
     else begin
         Val(t, Result, code);
