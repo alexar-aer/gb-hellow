@@ -21,11 +21,12 @@ function NewKV: TStringList;
 function SplitLines(const S: string; Sep: Char): TStringList;
 function IsKeyChars(const S: string): Boolean;
 
-/// 4 goods.csv row <-> KV
+/// 5 goods.csv Converting row <-> KV and parsing
 function RowToKV(const ARow: string): TStringList;
 function KVToRow(AKV: TStringList): string;
 function IsCoreKey(const AKey: string): Boolean;
-function CommentOf(AKV: TStringList): string;
+function CommentOf(const AKV: TStringList): string;
+function GetProductFromSL(const AKV: TStringList):TProduct;
 
 /// 3 web prices row <-> KV + scalar
 function WebRowOf(AKV: TStringList; ARate: Int64): string;
@@ -141,6 +142,12 @@ begin
     end;
 end;                                    //func
 
+function GetProductFromSL(const AKV: TStringList):TProduct;
+begin
+    with Result do begin
+        Articule := MaxSymbols()
+    end;//with Result
+end;//func
 function KVToRow(AKV: TStringList): string;
 var
     S                    : string;

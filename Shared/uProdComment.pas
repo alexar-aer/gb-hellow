@@ -17,7 +17,9 @@ uses
     uTypes,
     uToolsNum,
     uToolsStr,
-    uCalc;
+    uConfig,
+    uCalc,
+    uCSVparse;
 
 function GetCommentValue(const AComment, AKey: string): string; //func
 function GetCommentInt(const AComment, AKey: string;
@@ -101,17 +103,14 @@ end;                                    //proc
 
 procedure RefreshRubComment(var AProd: TProduct); //proc
 var
-    rate                 : Integer;
+    rate10000                 : Integer;
 begin
-    rate := Config.RatePer10000 * (100 + Config.FeeComission) div 100;
-    SetCommentValue(AProd.Comment, C_X_RATE, IntToStr(rate));
-    SetCommentValue(AProd.Comment, C_X_RUBRETAIL,
-        IntToStr(ConvertToRub(AProd.PriceRetail, rate)));
-    SetCommentValue(AProd.Comment, C_X_RUBBUY,
-        IntToStr(ConvertToRub(AProd.PriceBuy, rate)));
-    SetCommentValue(AProd.Comment, C_X_RUBWHOLESALE,
-        IntToStr(ConvertToRub(AProd.PriceWholesale100, rate) div
-            100));
+    rate10000 := Config.RatePer10000 * (100 + Config.FeeComission) div 100;
+    SetCommentValue(AProd.Comment, C_X_RATE10000, LZ100(rate10000, 10000));
+    SetCommentValue(AProd.Comment, C_X_RUB_RETAIL,
+        IntToStr(ConvertToRub(AProd.PriceRetail, rate10000)));
+    SetCommentValue(AProd.Comment, C_X_RUB_BUY,
+        IntToStr(ConvertToRub(AProd.PriceBuy, rate10000)));
 end;                                    //proc
 
 initialization

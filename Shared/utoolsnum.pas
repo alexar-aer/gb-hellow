@@ -20,7 +20,7 @@ function InBoundEx(const V, A, B: TValue): Boolean; overload;
 
 function InIndex(const AIndex: Integer; const Arr: TIntegerDynArray):
     Boolean; overload;
-function InIndex(const AIndex: Integer; const Arr: TProductDynArray):
+function InIndex(const AIndex: Integer; const Arr: TStringListDynArray):
     Boolean; overload;
 function InIndex(const AIndex: Integer; const Arr: TCartDynArray):
     Boolean; overload;
@@ -86,7 +86,7 @@ begin
         High(Arr));
 end;
 
-function InIndex(const AIndex: Integer; const Arr: TProductDynArray):
+function InIndex(const AIndex: Integer; const Arr: TStringListDynArray):
     Boolean;
 begin
     Result := (Length(Arr) > 0) and InBound(AIndex, Low(Arr),

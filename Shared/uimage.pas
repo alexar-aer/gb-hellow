@@ -16,7 +16,8 @@ uses
 {$ELSE}
     Jpeg,
 {$ENDIF}
-    uConsts;
+    uConsts,
+    uDesktop;
 
 function FindFirstJpg(const ADir, AKey: string): string;
 function FindProductImage(const ADir, ABarcode, AArticle: string):
@@ -51,10 +52,10 @@ begin
 
     /// 2. Префикс: <Key>*.jpg — первый обычный файл
     if SysUtils.FindFirst(Dir + Key + CART_ImageMask, faAnyFile, sr) =
-        0 then try
+        0 then
+        try
             repeat
-                if (sr.Attr and (faDirectory)) = 0 then
-                    begin
+                if (sr.Attr and (faDirectory)) = 0 then begin
                     Result := Dir + sr.Name;
                     Break;
                 end;
@@ -82,7 +83,7 @@ begin
         Exit;
     end;
     FName := AFileName;
-    FBack := clGreen;
+    FBack := DesktopColor;
     if FBmp <> nil then FreeAndNil(FBmp);
     if (AFileName = '') or not FileExists(AFileName) then Exit;
     Pic := TPicture.Create;
@@ -117,28 +118,32 @@ var
 begin
     ACanvas.Brush.Color := FBack;
     ACanvas.Brush.Style := bsSolid;
-    ACanvas.FillRect(ARect); /// ???? ???, ??? ??????? ???????
-    if FBmp = nil then Exit;
-    W := FBmp.Width;
-    H := FBmp.Height;
-    if (W = 0) or (H = 0) then Exit;
-    Aspect := W / H;
-    NewW := ARect.Right - ARect.Left;
-    NewH := ARect.Bottom - ARect.Top;
-    if (NewH > 0) and ((NewW / NewH) > Aspect) then
-        NewW := Round(NewH * Aspect)
-    else if Aspect > 0 then
-        NewH := Round(NewW / Aspect);
-    R := Rect(ARect.Left, ARect.Top, ARect.Left + NewW, ARect.Top +
-        NewH);
-    ACanvas.StretchDraw(R, FBmp);
-end;
+    ACanvas.FillRect(ARect);            /// Fill by default color
+    if FBmp = nil then begin
+        DrawDesktop(ACanvas, ARect);
+    end else begin
+        W := FBmp.Width;
+        H := FBmp.Height;
+        if (W = 0) or (H = 0) then Exit;
+        Aspect := W / H;
+        NewW := ARect.Right - ARect.Left;
+        NewH := ARect.Bottom - ARect.Top;
+        if (NewH > 0) and ((NewW / NewH) > Aspect) then
+            NewW := Round(NewH * Aspect)
+        else if Aspect > 0 then
+            NewH := Round(NewW / Aspect);
+        R := Rect(ARect.Left, ARect.Top, ARect.Left + NewW, ARect.Top
+            +
+            NewH);
+        ACanvas.StretchDraw(R, FBmp);
+    end;                                //else if = nil
+end;                                    //proc
 
 procedure ClearImageCache;
 begin
     if FBmp <> nil then FreeAndNil(FBmp);
     FName := '';
-    FBack := clGreen;
+    FBack := DesktopColor;
 end;
 
 initialization

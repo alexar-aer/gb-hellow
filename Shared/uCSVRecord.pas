@@ -18,7 +18,7 @@ uses
     SysUtils,
 
     /// Project uses: 2
-    uConst,
+    uConsts,
     uToolsStr;
 
 /// AKV layout: [0..8] = fixed columns COL_GROUP..COL_COMMENT,

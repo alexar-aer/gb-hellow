@@ -13,51 +13,61 @@ uses
 
 type
     TValue = Int64;
+    TFileEnc = (feUTF8, feANSI, feOEM); //Encoding
+    TArticule = string[C_StringMaxLen];
 
     TProduct = record
-        Group, Article, Name, Weight: string;
-        PriceRetail, PriceBuy,
-            Wholesale100, PackValue100,
-            RubRetail, RubBuy,
-            Rate10000: TValue;
+        Articule: TArticule;
+        Group, Name, Weight: string;
+        PriceRetail, PriceBuy: TValue;
+        Wholesale100, PackValue100: TValue;
+        Rate10000, Weight100, Delivery1000grams: TValue;
+        RubRetail, RubBuy: TValue;
         Comment: string;
     end;
 
-    TCartItem = record
-        ProductIndex, Qty: Integer;
-    end;
-
     TCartTotal = record
-        Names, Quantity, Weight100,
-            PriceRetail, PriceBuy,
-            Wholesale100, PackValue100,
-            Rate10000, Delivery: TValue;
+        Names, Quantity: TValue;
+        PriceRetail, PriceBuy: TValue;
+        Wholesale100, PackValue100: TValue;
+        Rate10000, Weight100: TValue;
+        Delivery: TValue;// Shipping cost for goods based on their Weight100
     end;
 
-    TCartDynArray = array of TCartItem;
-    TProductDynArray = array of TProduct;
-    TIntegerDynArray = array of Integer;
-    TValueDynArray = array of TValue;
+    TGoodsItem = record
+        Articule: TArticule;
+        Qty: Integer;
+    end;
 
-    TFileEnc = (feUTF8, feANSI, feOEM);
-    TFieldMapping = array[0..CSV_FIELDS_COUNT - 1] of Integer;
+    TIntegerDynArray = array of Integer; // for Graphs
+    TValueDynArray = array of TValue;   // for Statistics
+    TGoodsItemDynArray = array of TGoodsItem; // also using as a Cart
+    TStringListDynArray = array of TStringList; // GOODS CACHE
+    TFieldMapping = array[0..CSV_FIELDS_COUNT - 1] of Integer;  // CSV fields mapping
 
 function EmptyProduct: TProduct;
 function DemoProduct: TProduct;
 
 implementation
+uses uCalc;
 
 function EmptyProduct: TProduct;
 begin
     with Result do begin
-        Article := '254013';            //'254014'
-        Name := 'Standart-Renewal';     //Late-Renewal
-        Weight := '0';
-        PackValue100 := 0;
-        PriceBuy := 2800;
-        PriceRetail := 2800;
+        Group := 'SERVICE';
+        Article := '254013';            //'324168'
+        Name := 'Standart-Renewal';     //Open-Cart
+        Weight := '';
+        PriceRetail := 2800;            // 1
+        PriceBuy := 2800;               // 1
         Wholesale100 := 0;
-        Comment := 'group=AUXILIARY' + CSV_SEPARATOR;
+        PackValue100 := 0;
+        Rate10000 := C_RATE_10000TENGE;
+        Weight100 := C_ZERO;
+        Delivery1000grams := C_DELIVERY1000G;
+        RubRetail := ConvertToRub(PriceRetail, Rate1000);
+        RubBuy := ConvertToRub(PriceBuy, Rate1000);
+        Comment := 'Late-Renewal=254014;Open-Cart=324168';
     end;                                //with
 end;                                    //func
 

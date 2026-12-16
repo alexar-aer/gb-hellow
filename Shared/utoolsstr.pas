@@ -16,18 +16,20 @@ uses
 
 function LZ(const V: Integer; const Width: Word = 2): string;
 overload;
-function LZ(const V: Int64; const Width: Word = 2): string; overload;
+function LZ(const V: TValue; const Width: Word = 2): string; overload;
 function LZ100(const V: Integer): string; overload;
-function LZ100(const V: Int64;
+function LZ100(const V: TValue;
     const MultDecimals: Integer = 100): string; overload;
 
 function SI0(const S: string;
     const DefVal: Integer = 0): Integer; overload;
 function SI0(const S: string;
-    const DefVal: Int64 = 0): Int64; overload;
+    const DefVal: TValue = 0): TValue; overload;
 
 function SI100(const S: string;
-    const MaxDecimals: Word = 2): Integer;
+    const MaxDecimals: Word = 2): Integer; overload;
+//function SI100(const S: string;
+//    const MaxDecimals: Word = 2): TValue; overload;
 
 function Trim(const S: string): string;
 
@@ -48,7 +50,7 @@ function IfThen(const What: Boolean; const IfTrue, IfFalse:
     Integer): Integer; overload;
 
 function IfThen(const What: Boolean; const IfTrue, IfFalse:
-    Int64): Int64; overload;
+    TValue): TValue; overload;
 
 function TENGE(const Sum: Integer = 0): string;
 
@@ -70,6 +72,11 @@ function PadL(const S: string; const W: integer =
     C_StringMaxLen; const Pad: string = C_SPACE): string;
 function PadC(const S: string; const W: integer = 81;
     const Pad: string = C_SPACE): string;
+procedure SplitStr(const S: string; Sep: char; out Parts:
+    TStringListDynArray);
+procedure AddUnique(var Arr: TStringListDynArray; const S: string);
+procedure AddUniqueArr(var Arr: TStringListDynArray; const AddS:
+    TStringListDynArray);
 
 implementation
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
@@ -94,7 +101,7 @@ begin
     Result := LZ(V div 100) + ',' + LZ(V mod 100);
 end;
 
-function LZ(const V: Int64; const Width: Word): string;
+function LZ(const V: TValue; const Width: Word): string;
 begin
     if V < 0 then
         Result := '-' + LZ(-V, Max(Width - 1, 1))
@@ -105,7 +112,7 @@ begin
     end;
 end;
 
-function LZ100(const V: Int64; const MultDecimals: Integer = 100):
+function LZ100(const V: TValue; const MultDecimals: Integer = 100):
     string;
 begin
     Result := LZ(V div MultDecimals) + ',' + LZ(V mod MultDecimals);
@@ -115,32 +122,14 @@ function SI0(const S: string; const DefVal: Integer): Integer;
 var
     i, code              : Integer;
     t                    : string;
-begin
-    t := '';
-    for i := 1 to Length(S) do
-        if S[i] in ['0'..'9'] then
-            t := t + S[i];
-    if t = '' then
-        Result := DefVal
-    else begin
-        Val(t, Result, code);
-        if code <> 0 then
-            Result := DefVal;
-    end;
-end;
-
-function SI0(const S: string; const DefVal: Int64): Int64;
-var
-    i, code              : Integer;
-    t                    : string;
-    FoundNumbers       : Boolean;
+    FoundNumbers         : Boolean;
 begin
     t := '';
     i := 1;
     FoundNumbers := False;
     //Scanning S for integers up to first Space after nums
     while (i < Length(S)) do begin
-        if (S[i] not in ['0'..'9']) then begin
+        if not (S[i] in ['0'..'9']) then begin
             if FoundNumbers then Break else Continue;
         end else begin
             FoundNumbers := True;
@@ -148,17 +137,75 @@ begin
         end;
         Inc(i);
     end;                                //while
-    if NotFoundNumbers or (t = '') then
-        Result := DefVal
-    else begin
+    if FoundNumbers and (t <> '') then begin
         Val(t, Result, code);
         if code <> 0 then
             Result := DefVal;
+    end else
+        Result := DefVal;
+end;                                    //func
+
+function SI0(const S: string; const DefVal: TValue): TValue;
+var
+    i, code              : Integer;
+    t                    : string;
+    FoundNumbers         : Boolean;
+begin
+    t := '';
+    i := 1;
+    FoundNumbers := False;
+    //Scanning S for integers up to first Space after nums
+    while (i < Length(S)) do begin
+        if not (S[i] in ['0'..'9']) then begin
+            if FoundNumbers then Break else Continue;
+        end else begin
+            FoundNumbers := True;
+            t := t + S[i];
+        end;
+        Inc(i);
+    end;                                //while
+    if FoundNumbers and (t <> '') then begin
+        Val(t, Result, code);
+        if code <> 0 then
+            Result := DefVal;
+    end else
+        Result := DefVal;
+end;                                    //func
+
+function SI100(const S: string;
+    const MaxDecimals: Word = 2): Integer;
+var
+    i, code, DecCount    : Integer;
+    t                    : string;
+    SeenDot              : Boolean;
+begin
+    Result := 0;
+    t := '';
+    DecCount := 0;
+    SeenDot := False;
+    i := 1;
+    while (i <= Length(S)) and (DecCount < MaxDecimals) do begin
+        if S[i] in ['0'..'9'] then begin
+            t := t + S[i];
+            if SeenDot then
+                Inc(DecCount);
+        end else if S[i] in C_DecimalSeparators then
+            SeenDot := True;
+        Inc(i);
+    end;
+    while DecCount < MaxDecimals do begin
+        t := t + '0';
+        Inc(DecCount);
+    end;
+    if t <> '' then begin
+        Val(t, Result, code);
+        if code <> 0 then
+            Result := 0;
     end;
 end;
 
 function SI100(const S: string;
-    const MaxDecimals: Word = 2): Integer;
+    const MaxDecimals: Word = 2): TValue; overload;
 var
     i, code, DecCount    : Integer;
     t                    : string;
@@ -260,7 +307,7 @@ begin
 end;
 
 function IfThen(const What: Boolean; const IfTrue, IfFalse:
-    Int64): Int64;
+    TValue): TValue;
 begin
     if What then
         Result := IfTrue
@@ -364,9 +411,40 @@ begin
     else begin
         PadLen := (W - Length(S)) div 2;
         Result := Spaces(PadLen, Pad) + IfThen(PadLen * 2 + Length(S)
-            < W, S + SPC, S) +
+            < W, S + C_SPACE, S) +
             Spaces(PadLen, Pad);
         if Length(Result) < W then Result := Result + Pad;
+    end;
+end;
+
+procedure SplitStr(const S: string; Sep: char;
+    var Parts: TStringListDynArray);
+begin
+    SetLength(Parts, Length(Parts) + 1);
+    Parts[High(Parts)] := TStringList.Create;
+    with Parts[High(Parts)] do begin
+        Delimitter := Sep;
+        DelimitedText := S;
+    end;                                //with
+end;
+
+procedure AddUnique(var AStringList: TStringListDynArray; const S:
+    string);
+begin
+    if AStingList.IndexOf(S) = -1 then
+        AStringList.Add(S);
+end;
+
+procedure AddUniqueArr(var Arr: TStringListDynArray;
+    const AddS: TStringListDynArray);
+var
+    i               : integer;
+begin
+    SetLength(Arr, Arr.Count);
+    for i := 0 to High(AddS) do begin
+        Arr[i] := TStringList.Create;
+        Arr[i].Delimitter := CSV_SEPARATOR;
+        Arr[i].AddStrings(AddS[i]);
     end;
 end;
 

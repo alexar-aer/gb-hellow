@@ -1,6 +1,6 @@
 object ShopMainForm: TShopMainForm
-  Left = 778
-  Top = 202
+  Left = 855
+  Top = 228
   Width = 600
   Height = 459
   Caption = 'ShopMainForm'
@@ -167,8 +167,8 @@ object ShopMainForm: TShopMainForm
       Width = 111
       Height = 33
       CharCase = ecUpperCase
-      EditLabel.Width = 110
-      EditLabel.Height = 20
+      EditLabel.Width = 103
+      EditLabel.Height = 22
       EditLabel.Caption = 'Delivery 1kg:'
       EditLabel.Font.Charset = DEFAULT_CHARSET
       EditLabel.Font.Color = clWindowText

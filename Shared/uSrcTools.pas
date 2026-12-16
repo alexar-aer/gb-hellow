@@ -20,16 +20,9 @@ uses
     uToolsStr;
 
 
-function NormPath(const P: string): string;
-function NormDir(const D: string): string;
 function IsWordCh(C: char): boolean;
 function FindWord(const LowText, LowWord: string; From: integer):
     integer;
-procedure SplitStr(const S: string; Sep: char; out Parts:
-    TStringDynArray);
-procedure AddUnique(var Arr: TStringDynArray; const S: string);
-procedure AddUniqueArr(var Arr: TStringDynArray; const AddS:
-    TStringDynArray);
 function ListFiles(const Dir, Ext: string): TStringDynArray;
 function ReadIdent(const S: string; var Idx: integer): string;
 function CountLines(const S: string): integer;
@@ -37,11 +30,6 @@ function CountLines(const S: string): integer;
 implementation
 
 
-function NormDir(const D: string): string;
-begin
-    Result :=
-        IncludeTrailingPathDelimiter(NormPath(ExpandFileName(D)));
-end;
 
 function IsWordCh(C: char): boolean;
 begin
@@ -66,41 +54,6 @@ begin
     end;                                //while p
 end;                                    //func
 
-procedure SplitStr(const S: string; Sep: char; out Parts:
-    TStringDynArray);
-var
-    i, start, n          : integer;
-begin
-    Parts := nil;
-    n := 0;
-    start := 1;
-    for i := 1 to Length(S) + 1 do
-        if (i > Length(S)) or (S[i] = Sep) then begin
-            SetLength(Parts, n + 1);
-            Parts[n] := Copy(S, start, i - start);
-            Inc(n);
-            start := i + 1;
-        end;
-end;
-
-procedure AddUnique(var Arr: TStringDynArray; const S: string);
-var
-    i                    : integer;
-begin
-    for i := 0 to High(Arr) do
-        if SameText(Arr[i], S) then Exit;
-    SetLength(Arr, Length(Arr) + 1);
-    Arr[High(Arr)] := S;
-end;
-
-procedure AddUniqueArr(var Arr: TStringDynArray; const AddS:
-    TStringDynArray);
-var
-    i                    : integer;
-begin
-    for i := 0 to High(AddS) do
-        AddUnique(Arr, AddS[i]);
-end;
 
 function ListFiles(const Dir, Ext: string): TStringDynArray;
 var
@@ -151,48 +104,6 @@ begin
         Dec(Result);
 end;
 
-function NormPath(const P: string): string;
-var
-    parts, keep          : TStringDynArray;
-    i, n                 : integer;
-    s, drive             : string;
-    tail                 : boolean;
-begin
-    Result := ('');
-    if P <> '' then begin
-        s := StringReplace(P, '/', DirSep,
-            [rfReplaceAll]);
-        if Copy(s, 1, 2) = '\\' then
-            Result := (s)               //Save comments
-        else begin                      /// UNC не трогаем
-            tail := s[Length(s)] = DirSep;
-            drive := '';
-            if (Length(s) >= 2) and (s[2] = ':') then begin
-                drive := Copy(s, 1, 2);
-                s := Copy(s, 3, Length(s));
-            end;
-            SplitStr(s, DirSep, parts);
-            keep := nil;
-            n := 0;
-            for i := 0 to High(parts) do begin
-                if (parts[i] = '') or (parts[i] = '.') then Continue;
-                if parts[i] = '..' then begin
-                    if n > 0 then Dec(n);
-                    Continue;
-                end;
-                SetLength(keep, n + 1);
-                keep[n] := parts[i];
-                Inc(n);
-            end;
-            Result := drive;
-            for i := 0 to n - 1 do
-                Result := Result + DirSep + keep[i];
-            if Result = '' then Result := DirSep;
-            if tail then
-                Result := IncludeTrailingPathDelimiter(Result);
-        end;                            //else if Copy(s, 1, 2) ='\\'
-    end;                                //if
-end;                                    //func
 
 end.
 

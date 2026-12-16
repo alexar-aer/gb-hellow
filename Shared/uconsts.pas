@@ -9,7 +9,7 @@ uses
 
 const
     DEBUG                = False;
-    C_APP_VERSION        = '2026.12.11';
+    C_APP_VERSION        = '2026.12.15';
 
     IS_CONTROLLER        = True;
     C_SPACE              = ' ';
@@ -47,10 +47,11 @@ const
     C_FOLDER_PRICES      = 'prices';
     C_FOLDER_CARTS       = 'carts';
     C_WEB_GOODS_NAME     = 'amway_goods.csv';
-    C_RATE_10000TENGE    = 2000;        //05.12.2026 = 1825,41
+    C_RATE_10000TENGE    = 2000;        //15.12.2026 = 1777
     C_FEE_COMISSION      = 10;          // 10%
     C_DELIVERY           = 0;           // RUR Delivery of order
-    C_RATE_WHOLESALE_PV  = 780;         // Rate by PV
+    C_DELIVERY1000G      = 250;         // RUR Delivery of 1 kg
+    C_RATE_WHOLESALE_PV  = 780;         // Rate by 1 PV
     CSV_CHECK_INTERVAL   = 30;          // 30sec
     C_Timer_Interval     = 100;         // 100ms MainTimer.Interval
 
@@ -69,6 +70,7 @@ const
         + 'RETAIL;BUY;WHOLESALE;PACKVALUE;COMMENT;';
 
     /// ключи значений:
+    C_WEB_SEPARATOR      = '&'; // разделитель KV-значений для HTML
     C_X_GROUP            = 'group';     // группа товаров
     C_X_NAME             = 'name';      // наименование
     C_X_WEIGHT           = 'weight';    // фасовка 1 шт
@@ -86,7 +88,7 @@ const
     C_X_RUB_RETAIL       = 'rubretail'; // закупка в рублях по курсу
     C_X_STOCK            = 'stock';     // остаток на складе
     C_X_URL              = 'url';       // ссылка на сайт
-    C_X_RATE_WHOLESALE_PV = 'ratepv'; // Rate by PV
+    C_X_RATE_WHOLESALE_PV = 'ratepv';   // Rate by PV
 
     /// Currency / header literals: byte-escapes per target codepage
 {$IFDEF FPC}
@@ -106,9 +108,11 @@ const
 
     C_JOURNAL_FILE       = 'CartJournal.txt';
     C_CART_PREFIX        = 'Cart_';
-    C_CLIENT_DIGITS      = 10;
-    C_RENEW_ARTICLE      = '254013';
-    C_RENEW_KZ           = 2800;
+    C_CLIENT_PREFIX      = 'client#';
+    C_CLIENT_EXT         = '.csv';
+    C_CLIENT_DIGITS      = 10;          // Client codes length
+    C_RENEW_ARTICLE      = '254013';    // if none buys yearly
+    C_RENEW_KZ           = 2800;        // Renew in 2026
 
 {$IFDEF FPC}
     C_CLIENT             =
@@ -142,6 +146,7 @@ const
     C_SYM_BULLET_HTML    = '&#x2022;';
     C_SYM_NBSP_HTML      = '&#x00A0;';
     C_SYM_ARROW_HTML     = '&#x2192;';
+
 implementation
 
 end.
