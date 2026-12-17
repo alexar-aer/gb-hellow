@@ -33,8 +33,8 @@ const
     C_SECRETS_FILE       = '_SECRETS' + DirSep + 'secrets.ini';
     CSV_FILE_NAME        = 'goods.csv';
     CART_FILE_NAME       = 'cart.txt';
-    CART_ImageExt        = '.jpg';
-    CART_ImageMask       = '*.jpg';
+    GOODS_ImageExt       = '.jpg';
+    GOODS_ImageMask      = '*.jpg';
     CSV_URL_PREFIX       = 'https://kz.amway.com/p/';
 
     /// 8 Working folders (все пути Ч от Root, см. uWorkDirs)
@@ -56,7 +56,7 @@ const
     C_Timer_Interval     = 100;         // 100ms MainTimer.Interval
 
     COL_GROUP            = 0;
-    COL_ARTICLE          = 1;
+    COL_ARTICULE         = 1;
     COL_NAME             = 2;
     COL_WEIGHT           = 3;
     COL_RETAIL           = 4;           // до регистрации
@@ -71,14 +71,16 @@ const
 
     /// ключи значений:
     C_WEB_SEPARATOR      = '&'; // разделитель KV-значений дл€ HTML
+    C_X_SEP              = '|'; // разделитель KV в комментарии CSV
     C_X_GROUP            = 'group';     // группа товаров
+    C_X_ARTICULE         = 'art';       // артикул товара
     C_X_NAME             = 'name';      // наименование
     C_X_WEIGHT           = 'weight';    // фасовка 1 шт
     C_X_RETAIL           = 'retail';    // до регистрации
     C_X_BUY              = 'buy';       // после регистрации
     C_X_WHOLESALE        = 'wholesale'; // величина оборота, N100
     C_X_PACKVALUE        = 'packvalue'; // баллы, N100
-
+    C_X_TEXT             = 'text';      // текстовое описание
     C_X_BARCODE          = 'barcode';   // штрихкод штуки
     C_X_DELIVERY         = 'delivery';  // доставка единицы товара
     C_X_NETTO            = 'netto';     // вес в граммах единицы товара
@@ -89,6 +91,25 @@ const
     C_X_STOCK            = 'stock';     // остаток на складе
     C_X_URL              = 'url';       // ссылка на сайт
     C_X_RATE_WHOLESALE_PV = 'ratepv';   // Rate by PV
+    /// all keys in line:
+    C_CORE_KEYS          = C_X_SEP + C_X_GROUP + C_X_SEP + C_X_NAME
+        + C_X_SEP + C_X_WEIGHT
+        + C_X_SEP + C_X_RETAIL
+        + C_X_SEP + C_X_BUY
+        + C_X_SEP + C_X_WHOLESALE
+        + C_X_SEP + C_X_PACKVALUE
+        + C_X_SEP + C_X_TEXT
+        + C_X_SEP + C_X_BARCODE
+        + C_X_SEP + C_X_DELIVERY
+        + C_X_SEP + C_X_NETTO
+        + C_X_SEP + C_X_PACK
+        + C_X_SEP + C_X_RATE10000
+        + C_X_SEP + C_X_RUB_BUY
+        + C_X_SEP + C_X_RUB_RETAIL
+        + C_X_SEP + C_X_STOCK
+        + C_X_SEP + C_X_URL
+        + C_X_SEP + C_X_RATE_WHOLESALE_PV
+        + C_X_SEP;
 
     /// Currency / header literals: byte-escapes per target codepage
 {$IFDEF FPC}
@@ -110,6 +131,7 @@ const
     C_CART_PREFIX        = 'Cart_';
     C_CLIENT_PREFIX      = 'client#';
     C_CLIENT_EXT         = '.csv';
+
     C_CLIENT_DIGITS      = 10;          // Client codes length
     C_RENEW_ARTICLE      = '254013';    // if none buys yearly
     C_RENEW_KZ           = 2800;        // Renew in 2026

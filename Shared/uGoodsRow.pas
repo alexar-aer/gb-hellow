@@ -13,10 +13,11 @@ uses
     SysUtils,
     /// 3 Project uses:
     uConsts,
+    uTypes,
     uToolsStr,
     uCalc;
 
-    /// 3 Standard TStringList tools
+/// 3 Standard TStringList tools
 function NewKV: TStringList;
 function SplitLines(const S: string; Sep: Char): TStringList;
 function IsKeyChars(const S: string): Boolean;
@@ -25,8 +26,10 @@ function IsKeyChars(const S: string): Boolean;
 function RowToKV(const ARow: string): TStringList;
 function KVToRow(AKV: TStringList): string;
 function IsCoreKey(const AKey: string): Boolean;
-function CommentOf(const AKV: TStringList): string;
-function GetProductFromSL(const AKV: TStringList):TProduct;
+function CommentOf(AKV: TStringList): string;
+function GetProductFromSL(const AKV: TStringList): TProduct;
+function GetProductSL(const AProd: TProduct; ASL: TStringList):
+    Boolean;
 
 /// 3 web prices row <-> KV + scalar
 function WebRowOf(AKV: TStringList; ARate: Int64): string;
@@ -64,7 +67,7 @@ end;                                    //func
 
 function IsCoreKey(const AKey: string): Boolean;
 begin
-    Result := Pos('|' + LowerCase(AKey) + '|', C_CORE) > 0;
+    Result := Pos('|' + LowerCase(AKey) + '|', C_CORE_KEYS) > 0;
 end;                                    //func
 
 function GetCol(ALines: TStringList; AIndex: Integer): string;
@@ -90,25 +93,23 @@ begin
     Result := NewKV;
     cols := SplitLines(ARow, CSV_SEPARATOR);
     try
-        Result.Values[GK_GROUP] := GetCol(cols, COL_GROUP);
-        Result.Values[GK_ARTICLE] := GetCol(cols, COL_ARTICLE);
-        Result.Values[GK_NAME] := GetCol(cols, COL_NAME);
-        Result.Values[GK_WEIGHT] := GetCol(cols, COL_WEIGHT);
-        Result.Values[GK_RETAIL] :=
-            LZ(SI0(GetCol(cols, COL_RETAIL)), 1);
-        Result.Values[GK_BUY] := LZ(SI0(GetCol(cols, COL_BUY)), 1);
-        Result.Values[GK_WS100] :=
+        Result.Values[C_X_GROUP] := GetCol(cols, COL_GROUP);
+        Result.Values[C_X_ARTICULE] := GetCol(cols, COL_ARTICULE);
+        Result.Values[C_X_NAME] := GetCol(cols, COL_NAME);
+        Result.Values[C_X_WEIGHT] := GetCol(cols, COL_WEIGHT);
+        Result.Values[C_X_RETAIL] :=
+            LZ(SI0(GetCol(cols, COL_RETAIL), TValue(0)), 1);
+        Result.Values[C_X_BUY] := LZ(SI0(GetCol(cols, COL_BUY),
+            TValue(0)), 1);
+        Result.Values[C_X_WHOLESALE] :=
             LZ(SI100(GetCol(cols, COL_WHOLESALE)), 1); /// N100
-        Result.Values[GK_PV100] :=
-            LZ(SI100(GetCol(cols, COL_PV)), 1); /// N100
-        Result.Values[GK_BARCODE] := GetCol(cols, COL_BARCODE);
-        Result.Values[GK_URL] :=
-            FilterSafeURL(GetCol(cols, COL_URL));
-        if Result.Values[GK_URL] = '' then
-            Result.Values[GK_URL] :=
-                CSV_URL_PREFIX + Result.Values[GK_ARTICLE];
-        /// ??????? 10: ????????? ????? + extras 'Key=Value'
-        segs := SplitLines(GetCol(cols, COL_COMMENT), CSV_SEPARATOR);
+        Result.Values[C_X_PACKVALUE] :=
+            LZ(SI100(GetCol(cols, COL_PACKVALUE)), 1); /// N100
+        Result.Values[C_X_URL] := CSV_URL_PREFIX
+            + Result.Values[C_X_ARTICULE];
+
+        /// Extract from Comments all eXtras 'Key=Value':
+        segs := SplitLines(GetCol(cols, COL_COMMENT), C_X_SEP);
         try
             for i := 0 to segs.Count - 1 do begin
                 s := Trim(segs[i]);
@@ -116,14 +117,15 @@ begin
                 p := Pos('=', s);
                 if (p > 1) and IsKeyChars(Copy(s, 1, p - 1)) then
                     Result.Add(s)
-                else if Result.Values[GK_TEXT] = '' then
-                    Result.Values[GK_TEXT] := s;
+                else
+                    Result.Values[C_X_TEXT] := Result.Values[C_X_TEXT]
+                        + C_X_SEP + s;
             end;
         finally
             segs.Free;
         end;
-        if Result.Values[GK_PACK] = '' then
-            Result.Values[GK_PACK] := '1';
+        if Result.Values[C_X_PACK] = '' then
+            Result.Values[C_X_PACK] := '1';
     finally
         cols.Free;
     end;
@@ -134,7 +136,7 @@ var
     i                    : Integer;
     k                    : string;
 begin
-    Result := AKV.Values[GK_TEXT];
+    Result := AKV.Values[C_X_TEXT];
     for i := 0 to AKV.Count - 1 do begin
         k := AKV.Names[i];
         if (k <> '') and not IsCoreKey(k) then
@@ -142,28 +144,59 @@ begin
     end;
 end;                                    //func
 
-function GetProductFromSL(const AKV: TStringList):TProduct;
+function GetProductFromSL(const AKV: TStringList): TProduct;
 begin
     with Result do begin
-        Articule := MaxSymbols()
-    end;//with Result
-end;//func
+        Articule := MaxSymbols(AKV.Values[C_X_ARTICULE],
+            C_StringMaxLen);
+        Group := MaxSymbols(AKV.Values[C_X_GROUP], 4 *
+            C_StringMaxLen);
+        Name := MaxSymbols(AKV.Values[C_X_NAME], 5 * C_StringMaxLen);
+        Weight := MaxSymbols(AKV.Values[C_X_WEIGHT], C_StringMaxLen);
+        PriceRetail := KVInt(AKV, C_X_RETAIL);
+        PriceBuy := KVInt(AKV, C_X_BUY);
+        Wholesale100 := KVInt(AKV, C_X_WHOLESALE);
+        PackValue100 := KVInt(AKV, C_X_PACKVALUE);
+        Comment := CommentOf(AKV);
+        //        Comment := Comment + AKV.Values[C_X_TEXT];
+        //        Comment := Comment+MaxSymbols(AKV.Values[C_X_URL], 10 * C_StringMaxLen);
+    end;                                //with Result
+end;                                    //func
+
+function GetProductSL(const AProd: TProduct; ASL: TStringList):
+    Boolean;
+const
+    KVS                  = C_KEY_VALUE_SEPARATOR;
+begin
+    if ASL = nil then
+        ASL := TStringList.Create
+    else
+        ASL.Clear;
+    with AProd, ASL do begin
+        Duplicates := dupIgnore;
+        CaseSensitive := False;
+        Delimiter := CSV_SEPARATOR;
+        Add(C_X_ARTICULE + KVS + Articule);
+        Add(C_X_GROUP + KVS + Group);
+    end;                                //with
+end;
+
 function KVToRow(AKV: TStringList): string;
 var
     S                    : string;
 begin
     S := CSV_SEPARATOR;
     Result :=
-        MaxSymbols(AKV.Values[GK_GROUP], 4 * C_StringMaxLen) + S +
-        MaxSymbols(AKV.Values[GK_ARTICLE], C_StringMaxLen) + S +
-        MaxSymbols(AKV.Values[GK_NAME], 5 * C_StringMaxLen) + S +
-        MaxSymbols(AKV.Values[GK_WEIGHT], C_StringMaxLen) + S +
-        LZ(KVInt(AKV, GK_RETAIL), 1) + S +
-        LZ(KVInt(AKV, GK_BUY), 1) + S +
-        LZ100(KVInt(AKV, GK_WS100)) + S +
-        LZ100(KVInt(AKV, GK_PV100)) + S +
-        AKV.Values[GK_BARCODE] + S +
-        MaxSymbols(AKV.Values[GK_URL], 10 * C_StringMaxLen) + S +
+        MaxSymbols(AKV.Values[C_X_GROUP], 4 * C_StringMaxLen) + S +
+        MaxSymbols(AKV.Values[C_X_ARTICULE], C_StringMaxLen) + S +
+        MaxSymbols(AKV.Values[C_X_NAME], 5 * C_StringMaxLen) + S +
+        MaxSymbols(AKV.Values[C_X_WEIGHT], C_StringMaxLen) + S +
+        LZ(KVInt(AKV, C_X_RETAIL), 1) + S +
+        LZ(KVInt(AKV, C_X_BUY), 1) + S +
+        LZ100(KVInt(AKV, C_X_WHOLESALE)) + S +
+        LZ100(KVInt(AKV, C_X_PACKVALUE)) + S +
+        AKV.Values[C_X_BARCODE] + S +
+        MaxSymbols(AKV.Values[C_X_URL], 10 * C_StringMaxLen) + S +
         CommentOf(AKV);
 end;                                    //func
 
@@ -174,13 +207,13 @@ begin
     /// ?????? ???????????? + 4 ???? RUB; ??????<=20, ???<=80
     S := CSV_SEPARATOR;
     Result :=
-        MaxSymbols(AKV.Values[GK_GROUP], C_StringMaxLen) + S +
-        AKV.Values[GK_ARTICLE] + S +
-        MaxSymbols(AKV.Values[GK_NAME], C_NAME_WEB_MAX) + S +
-        LZ(ConvertToRub(KVInt(AKV, GK_RETAIL), ARate), 1) + S +
-        LZ(ConvertToRub(KVInt(AKV, GK_BUY), ARate), 1) + S +
-        LZ(ConvertToRub(KVInt(AKV, GK_WS100), ARate), 1) + S +
-        LZ(KVInt(AKV, GK_PV100), 1);
+        MaxSymbols(AKV.Values[C_X_GROUP], C_StringMaxLen) + S +
+        AKV.Values[C_X_ARTICULE] + S +
+        MaxSymbols(AKV.Values[C_X_NAME], C_StringMaxLen * 10) + S +
+        LZ(ConvertToRub(KVInt(AKV, C_X_RETAIL), ARate), 1) + S +
+        LZ(ConvertToRub(KVInt(AKV, C_X_BUY), ARate), 1) + S +
+        LZ(ConvertToRub(KVInt(AKV, C_X_WHOLESALE), ARate), 1) + S +
+        LZ(KVInt(AKV, C_X_PACKVALUE), 1);
 end;                                    //func
 
 function WebRowToKV(const ARow: string): TStringList;
@@ -190,13 +223,13 @@ begin
     Result := NewKV;
     cols := SplitLines(ARow, CSV_SEPARATOR);
     try
-        Result.Values[GK_GROUP] := GetCol(cols, 0);
-        Result.Values[GK_ARTICLE] := GetCol(cols, 1);
-        Result.Values[GK_NAME] := GetCol(cols, 2);
-        Result.Values[WK_RETAIL] := GetCol(cols, 3);
-        Result.Values[WK_BUY] := GetCol(cols, 4);
-        Result.Values[WK_WS100] := GetCol(cols, 5);
-        Result.Values[WK_PV100] := GetCol(cols, 6);
+        Result.Values[C_X_GROUP] := GetCol(cols, 0);
+        Result.Values[C_X_ARTICULE] := GetCol(cols, 1);
+        Result.Values[C_X_NAME] := GetCol(cols, 2);
+        Result.Values[C_X_RETAIL] := GetCol(cols, 3);
+        Result.Values[C_X_BUY] := GetCol(cols, 4);
+        Result.Values[C_X_WHOLESALE] := GetCol(cols, 5);
+        Result.Values[C_X_PACKVALUE] := GetCol(cols, 6);
     finally
         cols.Free;
     end;

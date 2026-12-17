@@ -22,7 +22,7 @@ function InIndex(const AIndex: Integer; const Arr: TIntegerDynArray):
     Boolean; overload;
 function InIndex(const AIndex: Integer; const Arr: TStringListDynArray):
     Boolean; overload;
-function InIndex(const AIndex: Integer; const Arr: TCartDynArray):
+function InIndex(const AIndex: Integer; const Arr: TGoodsItemDynArray):
     Boolean; overload;
 function InIndex(const AIndex: Integer; const Arr: TValueDynArray):
     Boolean; overload;
@@ -93,7 +93,7 @@ begin
         High(Arr));
 end;
 
-function InIndex(const AIndex: Integer; const Arr: TCartDynArray):
+function InIndex(const AIndex: Integer; const Arr: TGoodsItemDynArray):
     Boolean;
 begin
     Result := (Length(Arr) > 0) and InBound(AIndex, Low(Arr),

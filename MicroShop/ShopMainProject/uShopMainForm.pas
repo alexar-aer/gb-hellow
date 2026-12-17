@@ -38,6 +38,7 @@ type
         lblStatus: TLabel;
         lblInfo: TLabel;
         pbMain: TPaintBox;
+    Timer1: TTimer;
         procedure pnlMiddleResize(Sender: TObject);
         procedure FormKeyPress(Sender: TObject; var Key: Char);
     private

@@ -70,7 +70,7 @@ begin
     tmp := S + ';';
     i := 0;
     p := Pos(';', tmp);
-    while (p > 0) and (i < CSV_MAX_FIELDS_COUNT) do begin
+    while (p > 0) and (i < Length(Mapping)) do begin
         item := Trim(Copy(tmp, 1, p - 1));
         if item = '' then value := -1
         else begin
@@ -103,17 +103,16 @@ function GetRowProduct(const Pr: TProduct): string;
     end;
 
 begin
-    Result := MaxSymbols(Pr.Article);
-    AddS(Pr.Barcode);
+    Result := MaxSymbols(Pr.Group, C_StringMaxLen * 4);
+    AddS(Pr.Articule);
     AddS(Pr.Name, 5);
-    AddS(Pr.GroupName, 4);
-    AddS(LZ(Pr.PackValue100, 1));
-    AddS(LZ(Pr.PackQty, 1));
     AddS(Pr.Weight);
+    AddS(LZ100(Pr.PackValue100));
+    AddS(LZ100(Pr.Weight100));
     AddS(LZ(Pr.PriceBuy, 1));
     AddS(LZ(Pr.PriceRetail, 1));
-    AddS(LZ(Pr.PriceWholesale100, 1));
-    AddS(Pr.URL, 10);
+    AddS(LZ100(Pr.Wholesale100));
+    //AddS(Pr.URL, 10);
     AddS(Pr.Comment, 10);
 end;
 
@@ -128,25 +127,26 @@ function MapAndCreateProduct(const Cols: TStringList;
 
 begin
     Result := EmptyProduct;
-    Result.GroupName := MaxSymbols(GetCol(Mapping[COL_GROUP]), 4 *
+    Result.Group := MaxSymbols(GetCol(Mapping[COL_GROUP]), 4 *
         C_StringMaxLen);
-    Result.Article := MaxSymbols(GetCol(Mapping[COL_ARTICLE]));
+    Result.Articule := MaxSymbols(GetCol(Mapping[COL_ARTICULE]));
     Result.Name := MaxSymbols(GetCol(Mapping[COL_NAME]), 5 *
         C_StringMaxLen);
     Result.Weight := MaxSymbols(GetCol(Mapping[COL_WEIGHT]));
-    Result.PriceRetail := SI0(GetCol(Mapping[COL_RETAIL]));
-    Result.PriceBuy := SI0(GetCol(Mapping[COL_BUY]));
-    Result.PriceWholesale100 := SI100(GetCol(Mapping[COL_WHOLESALE]));
-    Result.PackValue100 := SI100(GetCol(Mapping[COL_PV]));
-    Result.Barcode := MaxSymbols(GetCol(Mapping[COL_BARCODE]));
+    Result.PriceRetail := SI0(GetCol(Mapping[COL_RETAIL]), TValue(0));
+    Result.PriceBuy := SI0(GetCol(Mapping[COL_BUY]), TValue(0));
+    Result.Wholesale100 := SI100(GetCol(Mapping[COL_WHOLESALE]));
+    Result.PackValue100 := SI100(GetCol(Mapping[COL_PACKVALUE]));
+    //Result.Barcode := MaxSymbols(GetCol(Mapping[COL_BARCODE]));
 
-    Result.URL := MaxSymbols(FilterSafeURL(GetCol(Mapping[COL_URL])),
-        10 * C_StringMaxLen);
-    if Result.URL = '' then
-        Result.URL := MaxSymbols(CSV_URL_PREFIX + Result.Article, 10 *
-            C_StringMaxLen);
+//    Result.URL := MaxSymbols(FilterSafeURL(GetCol(Mapping[COL_URL])),
+//        10 * C_StringMaxLen);
+//    if Result.URL = '' then
+//        Result.URL := MaxSymbols(CSV_URL_PREFIX + Result.Article, 10 *
+//            C_StringMaxLen);
     Result.Comment := GetCol(Mapping[COL_COMMENT]);
-    Result.PackQty := GetCommentInt(Result.Comment, C_X_PACK, Result.PackQty);
+    //    Result.PackQty := GetCommentInt(Result.Comment, C_X_PACK,
+    //        Result.PackQty);
 end;
 
 procedure ExportProductComment(const Pr: TProduct; const Cols:
@@ -156,13 +156,13 @@ var
     i                    : Integer;
     fname                : string;
 begin
-    fname := Config.PathComments + Pr.Barcode + '.txt';
+    fname := Config.PathComments + Pr.Articule + '.txt';
     if ForcedSave or not FileExists(fname) then begin  /// only missing files, not every load
         sl := TStringList.Create;
         try
             sl.Add(FormatProduct(Pr));
             for i := COL_COMMENT to Cols.Count - 1 do
-            sl.Add(Cols[i]);//Copy comments
+                sl.Add(Cols[i]);        //Copy comments
             sl.SaveToFile(fname);
         finally
             sl.Free;
@@ -235,15 +235,15 @@ function BuildComment(const AText: string; const Pr: TProduct; ARate:
     Int64): string;
 begin
     Result := AText;
-    Result := SetExtra(Result, C_X_PACK, LZ(Pr.PackQty, 1));
+    //Result := SetExtra(Result, C_X_PACK, LZ(Pr.PackQty, 1));
     Result := SetExtra(Result, C_X_STOCK, LZ(GetStock(Pr), 1));
-    Result := SetExtra(Result, C_X_RATE, LZ(ARate, 1));
+    Result := SetExtra(Result, C_X_RATE10000, LZ(ARate, 1));
     Result := SetExtra(Result, C_X_RUB_RETAIL,
         LZ(ConvertToRub(Pr.PriceRetail, ARate), 1));
     Result := SetExtra(Result, C_X_RUB_BUY,
         LZ(ConvertToRub(Pr.PriceBuy, ARate), 1));
-    Result := SetExtra(Result, C_X_RUB_WHOLESALE,
-        LZ(ConvertToRub(Pr.PriceWholesale100 div 100, ARate), 1));
+    Result := SetExtra(Result, C_X_WHOLESALE,
+        LZ(ConvertToRub(Pr.Wholesale100 div 100, ARate), 1));
 end;
 
 function ProductRow(const Pr: TProduct; ARate: Int64): string;
@@ -251,12 +251,12 @@ var
     S                    : string;
 begin
     S := CSV_SEPARATOR;
-    Result := Pr.GroupName + S + Pr.Article + S + Pr.Name + S +
+    Result := Pr.Group + S + Pr.Articule + S + Pr.Name + S +
         Pr.Weight + S +
         LZ(Pr.PriceRetail, 1) + S + LZ(Pr.PriceBuy, 1) + S +
-        LZ100(Pr.PriceWholesale100) + S + LZ100(Pr.PackValue100) + S +
-        Pr.Barcode + S + Pr.URL + S +
-            BuildComment(CommentText(Pr.Comment), Pr, ARate);
+        LZ100(Pr.Wholesale100) + S + LZ100(Pr.PackValue100) + S +
+        //Pr.Barcode + S + Pr.URL + S +
+        BuildComment(CommentText(Pr.Comment), Pr, ARate);
 end;
 
 function GetStock(const Pr: TProduct): Int64;

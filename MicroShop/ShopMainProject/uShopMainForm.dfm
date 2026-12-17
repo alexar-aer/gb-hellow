@@ -302,4 +302,8 @@ object ShopMainForm: TShopMainForm
       end
     end
   end
+  object Timer1: TTimer
+    Left = 420
+    Top = 399
+  end
 end

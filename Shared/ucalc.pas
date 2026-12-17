@@ -23,35 +23,19 @@ uses
     uToolsStr,
     uConfig;
 
-/// 1 KZT -> RUB (RatePer10000 = курс ?10000)
 function ConvertToRub(const PriceKZ, RatePer10000: TValue): TValue;
-
-/// 1 RUB -> KZT, N100 (тг за 1 руб: 2000 -> 500 = 5,00)
 function InverseRate100(const ARatePer10000: TValue): TValue;
-
-/// 1 Курс с комиссией: Rate ? (100 + Fee%) / 100
 function EffectiveRate(const ARatePer10000, AFeePercent: TValue):
     TValue;
-
-/// 1 Доставка: граммы ? руб/кг / 1000
 function DeliveryFee(const AWeightGrams, ADeliveryPerKg: TValue):
     TValue;
-
-/// 1 Оборот по оптовой цене: Wholesale100 ? Qty ? C_RATE_WHOLESALE_PV / 100
 function WholesalePVKZ(const AWholesale100, AQty: TValue): TValue;
-
-/// 1 Стоимость PV по оптовому курсу, N100
 function WholesaleRateByPV(const APV100, ARateWholesalePV: TValue;
     const APercent: TValue = 100): TValue;
-
-/// 1 Итог по товару: розница в рублях + доставка по весу
 function ProductTotalRUR(const AProduct: TProduct;
     const ARatePer10000: TValue): TValue;
-
-/// 1 Итог корзины: рубли розницы + доставка; заполняет TCartTotal
-function CartTotalRub(const ACart: TCartDynArray; const ARatePer10000:
-    TValue;
-    out CartTotal: TCartTotal): TValue;
+function CartTotalRub(const ACart: TGoodsItemDynArray; const
+    ARatePer10000: TValue; out CartTotal: TCartTotal): TValue;
 
 implementation
 // ==== ==== ==== ==== Rates ==== ==== ==== ==== ==== ==== ==== ==== ====
@@ -105,42 +89,44 @@ end;                                    //func
 
 // ==== ==== ==== ==== Cart ==== ==== ==== ==== ==== ==== ==== ==== ====
 
-function CartTotalRub(const ACart: TCartDynArray; const ARatePer10000:
-    TValue;
+function CartTotalRub(const ACart: TGoodsItemDynArray; const
+    ARatePer10000: TValue;
     out CartTotal: TCartTotal): TValue;
 var
     i, Idx               : Integer;     /// индексы остаются Integer
     Qty                  : TValue;
     Prod                 : TProduct;
-    Seen                 : array of Boolean;
+    Seen                 : array of Boolean; // просмотренные товары
 begin
     Result := C_ZERO;
     if GoodsCache <> nil then begin
-        FillChar(CartTotal, SizeOf(CartTotal), 0);  /// TCartTotal — только числа
-        SetLength(Seen, Length(GoodsCache.));
-FillDynArray(Seen, False);
-for i := 0 to High(ACart) do begin
-    Idx := ACart[i].ProductIndex;
-    if not InIndex(Idx, AProducts) then Continue;
-    Seen[Idx] := True;
-    Prod := AProducts[Idx];
-    Qty := ACart[i].Qty;
-    Inc(CartTotal.Quantity, Qty);
-    Inc(CartTotal.PackValue100, Prod.PackValue100 * Qty);
-    Inc(CartTotal.Weight100, Prod.Weight100 * Qty);
-    Inc(CartTotal.PriceBuy, Prod.PriceBuy * Qty);
-    Inc(CartTotal.PriceRetail, Prod.PriceRetail * Qty);
-    Inc(CartTotal.Wholesale100, Prod.Wholesale100 * Qty);
-end;                                    //for cart
-Qty := 0;
-for i := 0 to High(Seen) do
-    if Seen[i] then Inc(Qty);
-CartTotal.Names := Qty;                 /// уникальных наименований
-CartTotal.Delivery := DeliveryFee(CartTotal.Weight100,
-    ADeliveryPerKg);
-Result := ConvertToRub(CartTotal.PriceRetail, RatePer10000)
-+ CartTotal.Delivery;
-end;                                    //if AGoodsCache <> nil
+        FillChar(CartTotal, SizeOf(CartTotal), 0);
+        SetLength(Seen, GoodsCache.Count);
+        FillDynArray(Seen, False);
+        for i := 0 to High(ACart) do begin
+            Idx := GoodsCache.IndexOfArt(ACart[i].Articule);
+            if Idx = C_DEFAULT then Continue;
+            Seen[Idx] := True;
+            Prod := GoodsCache.GetProductByIndex(Idx);
+            Qty := ACart[i].Qty;
+            GoodsCache.AddQty(Idx, -Qty);
+            Inc(CartTotal.Quantity, Qty);
+            Inc(CartTotal.PackValue100, Prod.PackValue100 * Qty);
+            Inc(CartTotal.Weight100, Prod.Weight100 * Qty);
+            Inc(CartTotal.PriceBuy, Prod.PriceBuy * Qty);
+            Inc(CartTotal.PriceRetail, Prod.PriceRetail * Qty);
+            Inc(CartTotal.Wholesale100, Prod.Wholesale100 * Qty);
+            Inc(CartTotal.Delivery, Prod.Weight100 *
+                Prod.Delivery1000grams div 100);
+        end;                            //for cart
+
+        CartTotal.Names := 0;
+        for i := 0 to High(Seen) do
+            if Seen[i] then Inc(CartTotal.Names);  // уникальных наименований
+        Result := ConvertToRub(IfThen(CartTotal.Registered = 1,
+            CartTotal.PriceBuy, CartTotal.PriceRetail),
+            ARatePer10000) + CartTotal.Delivery;
+    end;                                //if AGoodsCache <> nil
 end;                                    //func
 
 end.

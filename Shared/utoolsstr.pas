@@ -6,7 +6,8 @@ unit uToolsStr;
 interface
 
 uses
-    /// 1 Commons uses:
+    /// 2 Commons uses:
+    Classes,
     SysUtils,
 
     /// 3 Project uses:
@@ -27,9 +28,7 @@ function SI0(const S: string;
     const DefVal: TValue = 0): TValue; overload;
 
 function SI100(const S: string;
-    const MaxDecimals: Word = 2): Integer; overload;
-//function SI100(const S: string;
-//    const MaxDecimals: Word = 2): TValue; overload;
+    const MaxDecimals: Word = 2): TValue;
 
 function Trim(const S: string): string;
 
@@ -72,12 +71,16 @@ function PadL(const S: string; const W: integer =
     C_StringMaxLen; const Pad: string = C_SPACE): string;
 function PadC(const S: string; const W: integer = 81;
     const Pad: string = C_SPACE): string;
-procedure SplitStr(const S: string; Sep: char; out Parts:
-    TStringListDynArray);
+procedure SplitStr(const S: string; Sep: char;
+    var Parts: TStringList);
 procedure AddUnique(var Arr: TStringListDynArray; const S: string);
 procedure AddUniqueArr(var Arr: TStringListDynArray; const AddS:
     TStringListDynArray);
 
+function IndexOf(Arr: TStringList;
+    const S: string): Integer; overload;
+function IndexOf(Arr: TStringListDynArray;
+    const S: string): Integer; overload;
 implementation
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 
@@ -173,39 +176,7 @@ begin
 end;                                    //func
 
 function SI100(const S: string;
-    const MaxDecimals: Word = 2): Integer;
-var
-    i, code, DecCount    : Integer;
-    t                    : string;
-    SeenDot              : Boolean;
-begin
-    Result := 0;
-    t := '';
-    DecCount := 0;
-    SeenDot := False;
-    i := 1;
-    while (i <= Length(S)) and (DecCount < MaxDecimals) do begin
-        if S[i] in ['0'..'9'] then begin
-            t := t + S[i];
-            if SeenDot then
-                Inc(DecCount);
-        end else if S[i] in C_DecimalSeparators then
-            SeenDot := True;
-        Inc(i);
-    end;
-    while DecCount < MaxDecimals do begin
-        t := t + '0';
-        Inc(DecCount);
-    end;
-    if t <> '' then begin
-        Val(t, Result, code);
-        if code <> 0 then
-            Result := 0;
-    end;
-end;
-
-function SI100(const S: string;
-    const MaxDecimals: Word = 2): TValue; overload;
+    const MaxDecimals: Word = 2): TValue;
 var
     i, code, DecCount    : Integer;
     t                    : string;
@@ -365,7 +336,7 @@ function FormatProduct(const AProduct: TProduct; const
     AIndex: Integer = 0): string;
 begin
     Result := Format('(%s) %s [%s] | %d %s / %d %s | %s PV',
-        [AProduct.Article, AProduct.Name, AProduct.Weight,
+        [AProduct.Articule, AProduct.Name, AProduct.Weight,
         AProduct.PriceRetail, C_TG, ProductTotalRUR(AProduct,
             Config.RatePer10000), C_RUR,
             LZ100(AProduct.PackValue100)]);
@@ -418,35 +389,58 @@ begin
 end;
 
 procedure SplitStr(const S: string; Sep: char;
-    var Parts: TStringListDynArray);
+    var Parts: TStringList);
 begin
-    SetLength(Parts, Length(Parts) + 1);
-    Parts[High(Parts)] := TStringList.Create;
-    with Parts[High(Parts)] do begin
-        Delimitter := Sep;
+    if Parts = nil then Parts := TStringList.Create;
+    with Parts do begin
+        Delimiter := Sep;
         DelimitedText := S;
     end;                                //with
 end;
 
-procedure AddUnique(var AStringList: TStringListDynArray; const S:
-    string);
+procedure AddUnique(var Arr: TStringListDynArray;
+    const S: string);
 begin
-    if AStingList.IndexOf(S) = -1 then
-        AStringList.Add(S);
+    if IndexOf(Arr, S) = C_DEFAULT then begin
+        SetLength(Arr, Length(Arr) + 1);
+        Arr[High(Arr)].Add(S);
+    end;
 end;
 
 procedure AddUniqueArr(var Arr: TStringListDynArray;
     const AddS: TStringListDynArray);
 var
-    i               : integer;
+    i                    : integer;
 begin
-    SetLength(Arr, Arr.Count);
+    SetLength(Arr, Length(AddS));
     for i := 0 to High(AddS) do begin
         Arr[i] := TStringList.Create;
-        Arr[i].Delimitter := CSV_SEPARATOR;
+        Arr[i].Delimiter := CSV_SEPARATOR;
         Arr[i].AddStrings(AddS[i]);
     end;
 end;
+
+function IndexOf(Arr: TStringList;
+    const S: string): Integer; overload;
+begin
+    Result := C_DEFAULT;
+    if Arr <> nil then Result := Arr.IndexOf(S);
+end;                                    //func
+
+function IndexOf(Arr: TStringListDynArray;
+    const S: string): Integer; overload;
+var
+    i                    : integer;
+    sl                   : TStringList;
+begin
+    Result := C_DEFAULT;
+    i := 0;
+    while (Result = C_DEFAULT) and (i < Length(Arr)) do begin
+        if IndexOf(Arr[i], S) <> C_DEFAULT then
+            Result := i
+        else Inc(i);
+    end;                                //while
+end;                                    //func
 
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 end.

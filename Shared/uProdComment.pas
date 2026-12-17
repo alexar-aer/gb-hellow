@@ -47,7 +47,7 @@ begin
     Result := '';
     parts := TStringList.Create;
     try
-        Explode(AComment, parts, C_X_SEPARATOR);
+        Explode(AComment, parts, C_X_SEP);
         for i := 0 to parts.Count - 1 do
             if SameKey(Trim(parts[i]), AKey) then begin
                 Result := Trim(Copy(Trim(parts[i]),
@@ -66,7 +66,7 @@ var
 begin
     v := GetCommentValue(AComment, AKey);
     if v = '' then Result := ADef
-    else Result := SI0(v);
+    else Result := SI0(v, Integer(0));
 end;                                    //func
 
 procedure SetCommentValue(var AComment: string; const AKey,
@@ -80,7 +80,7 @@ begin
     parts := TStringList.Create;
     try
         found := False;
-        if AComment <> '' then Explode(AComment, parts, C_X_SEPARATOR);
+        if AComment <> '' then Explode(AComment, parts, C_X_SEP);
         for i := 0 to parts.Count - 1 do begin
             item := Trim(parts[i]);
             p := Pos('=', item);
@@ -95,7 +95,7 @@ begin
         for i := 0 to parts.Count - 1 do
             if Trim(parts[i]) <> '' then
                 if AComment = '' then AComment := parts[i]
-                else AComment := AComment + C_X_SEPARATOR + parts[i];
+                else AComment := AComment + C_X_SEP + parts[i];
     finally
         parts.Free;
     end;

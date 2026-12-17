@@ -27,11 +27,12 @@ type
     end;
 
     TCartTotal = record
+        Registered: Byte;
         Names, Quantity: TValue;
         PriceRetail, PriceBuy: TValue;
         Wholesale100, PackValue100: TValue;
         Rate10000, Weight100: TValue;
-        Delivery: TValue;// Shipping cost for goods based on their Weight100
+        Delivery: TValue; // Shipping cost for goods based on their Weight100
     end;
 
     TGoodsItem = record
@@ -55,7 +56,7 @@ function EmptyProduct: TProduct;
 begin
     with Result do begin
         Group := 'SERVICE';
-        Article := '254013';            //'324168'
+        Articule := '254013';            //'324168'
         Name := 'Standart-Renewal';     //Open-Cart
         Weight := '';
         PriceRetail := 2800;            // 1
@@ -65,8 +66,8 @@ begin
         Rate10000 := C_RATE_10000TENGE;
         Weight100 := C_ZERO;
         Delivery1000grams := C_DELIVERY1000G;
-        RubRetail := ConvertToRub(PriceRetail, Rate1000);
-        RubBuy := ConvertToRub(PriceBuy, Rate1000);
+        RubRetail := ConvertToRub(PriceRetail, Rate10000);
+        RubBuy := ConvertToRub(PriceBuy, Rate10000);
         Comment := 'Late-Renewal=254014;Open-Cart=324168';
     end;                                //with
 end;                                    //func
@@ -74,24 +75,24 @@ end;                                    //func
 function DemoProduct: TProduct;
 begin
     with Result do begin
-        Article := '0001';
+        Articule := '0001';
         Name := 'LOC 1L';
         Weight := '1000ml';
         PriceRetail := 5900;
         PriceBuy := 5015;
         Wholesale100 := 391638;
         PackValue100 := 502;            //5,02 PV
-        Comment := 'Group=AMWAY HOME' + CSV_SEPARATOR
-            + 'Stock=12' + CSV_SEPARATOR
-            + 'pack=12' + CSV_SEPARATOR
-            + 'netto=1000' + CSV_SEPARATOR
-            + 'rate10000=2000' + CSV_SEPARATOR
-            + 'delivery=250' + CSV_SEPARATOR
-            + 'RubRetail=1180' + CSV_SEPARATOR
-            + 'RubBuy=1003' + CSV_SEPARATOR
-            + 'barcode=00001' + CSV_SEPARATOR
-            + 'url=' + CSV_URL_PREFIX + Article
-            + CSV_SEPARATOR;
+        Comment := 'Group=AMWAY HOME' + C_X_SEP
+            + 'Stock=12' + C_X_SEP
+            + 'pack=12' + C_X_SEP
+            + 'netto=1000' + C_X_SEP
+            + 'rate10000=2000' + C_X_SEP
+            + 'delivery=250' + C_X_SEP
+            + 'RubRetail=1180' + C_X_SEP
+            + 'RubBuy=1003' + C_X_SEP
+            + 'barcode=00001' + C_X_SEP
+            + 'url=' + CSV_URL_PREFIX + Articule
+            + C_X_SEP;
     end;                                //with Result
 end;                                    //func DemoProduct
 end.
