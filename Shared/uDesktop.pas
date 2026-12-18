@@ -9,10 +9,8 @@ uses
     /// 4 Common uses:
     SysUtils,
     Graphics,
-    Types,
     {$IFDEF FPC}FPReadJPEG,{$ELSE}Jpeg,{$ENDIF}
-    /// 1 Project uses:
-    uConfig;
+    Types;
 
 /// 4 Desktop picture
 function DesktopFile: string;
@@ -29,20 +27,20 @@ var
     FBack                : TColor = clBtnFace;
     FTried               : Boolean = False;
 
-function FindDesktop: string;
+function FindDesktop(PathImages: string): string;
 var
     sr                   : TSearchRec;
 begin
     // 1. JPG рядом с exe-каталогом images (предпочтительно)
-    Result := Config.PathImages + 'Desktop.jpg';
+    Result := PathImages + 'Desktop.jpg';
     if not FileExists(Result) and
-		SysUtils.FindFirst(Config.PathImages + 'Desktop*.jpg',
-			faAnyFile, sr) = 0 then 
+		SysUtils.FindFirst(PathImages + 'Desktop*.jpg',
+			faAnyFile, sr) = 0 then
 	begin
-		Result := Config.PathImages + sr.Name;
+		Result := PathImages + sr.Name;
 		SysUtils.FindClose(sr);
 	end else // 2. BMP-версия в подпапке BMP
-		Result := Config.PathImages + 'BMP\Desktop.bmp';
+		Result := PathImages + 'BMP\Desktop.bmp';
     if not FileExists(Result) then Result := '';
 end;                                    //func
 
@@ -56,7 +54,7 @@ begin
     if fn = FName then Exit;
     FName := fn;
     if FBmp <> nil then FreeAndNil(FBmp);
-    FBack := clBtnFace;
+    FBack := clGreen;//BtnFace;
     if fn = '' then Exit;
     Pic := TPicture.Create;
     try
@@ -69,7 +67,7 @@ begin
                 FBack := FBmp.Canvas.Pixels[0, 0];
         except
             if FBmp <> nil then FreeAndNil(FBmp);
-            FBack := clBtnFace;
+            FBack := clGreen;//BtnFace;
         end;
     finally
         Pic.Free;

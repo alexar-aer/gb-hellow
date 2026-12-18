@@ -1,0 +1,1782 @@
+//******************************************************************************
+//----------------------------- Project: MicroShop -----------------------------
+//  Main    : MicroShop.dpr                                                    |
+//  Date    : ??, 17.12.2026 17:55:58                                          |
+//  Root    : C:\DEV\Projects\gb-hellow\MicroShop\                             |
+//  Files   : 10                                                               |
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+
+// ------------------------------------------------------------------------------
+// File: MicroShop.dpr  [ASCII]  MicroShop.dpr                                 |
+// Stats: lines=22 code=0 procs=0 consts=0 types=0 globals=0 uses=16           |
+program MicroShop;
+
+uses
+  Forms,
+  uMainForm in 'uMainForm.pas' {MainForm},
+  uConsts in 'uConsts.pas',
+  uTypes in 'uTypes.pas',
+  uTools in 'uTools.pas',
+  uProdCache in 'uProdCache.pas',
+  uCartMgr in 'uCartMgr.pas',
+  uSplash in '..\Shared\uSplash.pas',
+  uDesktop in '..\Shared\uDesktop.pas';
+
+{$R *.res}
+
+begin
+  Application.Initialize;
+  Application.Title := 'MicroShop';
+  Application.CreateForm(TMainForm, MainForm);
+  Application.Run;
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: uMainForm.pas  [ANSI-1251]  uMainForm.pas                             |
+// Stats: lines=406 code=118 procs=15 consts=0 types=1 globals=1 uses=19       |
+/// MicroShop main form module
+unit uMainForm;
+
+interface
+
+uses
+    Windows,
+    Messages,
+    SysUtils,
+    Variants,
+    Classes,
+    Graphics,
+    Controls,
+    Forms,
+    Dialogs,
+    StdCtrls,
+    ExtCtrls,
+    ShellAPI,
+    JPEG,
+    uConsts,
+    uTypes,
+    uTools,
+    uProdCache,
+    uCartMgr,
+    Buttons;
+
+type
+    TMainForm = class(TForm)
+        pnlLeft: TPanel;
+        pnlRight: TPanel;
+        pnlTop: TPanel;
+        pnlBottom: TPanel;
+        pnlCenter: TPanel;
+        pnlEdits: TPanel;
+        splLeft: TSplitter;
+        splRight: TSplitter;
+        pnlProductTools: TPanel;
+        pnlCartTools: TPanel;
+        pbMain: TPaintBox;
+        lbProductList: TListBox;
+        lbCarts: TListBox;
+        lblInfo: TLabel;
+        lblStatus: TLabel;
+        lblLink: TLabel;
+        lblFind: TLabel;
+        edtFind: TEdit;
+        lblRate10000: TLabel;
+        edtRate10000: TEdit;
+        edtFeePercent: TEdit;
+        lblFeePercent: TLabel;
+        lbLog: TListBox;
+        btnSave: TBitBtn;
+        btnClear: TBitBtn;
+        Timer1: TTimer;
+        lblCurrentCart: TLabel;
+        procedure FormCreate(Sender: TObject);
+        procedure FormDestroy(Sender: TObject);
+        procedure Timer1Timer(Sender: TObject);
+        procedure pbMainPaint(Sender: TObject);
+        procedure lblLinkClick(Sender: TObject);
+        procedure edtRateChange(Sender: TObject);
+        procedure lbCartsDblClick(Sender: TObject);
+        procedure btnSaveClick(Sender: TObject);
+        procedure btnClearClick(Sender: TObject);
+        procedure lbProductListDblClick(Sender: TObject);
+    private
+        //    pnlLeft, pnlRight, pnlTop, pnlBottom: TPanel;
+        //	pnlCenter, pnlEdits, pnlProductTools, pnlCartTools: TPanel;
+        //    splLeft, splRight: TSplitter;
+        //	lbProductList, lbCarts: TListBox;
+        //    pbMain: TPaintBox;
+        //    lblInfo, lblLink, lblStatus: TLabel;
+        //    lblFind, lblRate10000, lblFeePercent, lblCurrentCart: TLabel;
+        //	edtFind, edtRate10000, edtFeePercent: TEdit;
+        //    btnSave, btnClear: TButton;
+        //    Timer1: TTimer;
+
+        FCartMgr: TCartMgr;
+        FRoot, FPricesDir, FImagesDir, FWebDir, FCartsDir, FLogsDir:
+            string;
+        FCurrentImg: TBitmap;
+        FCurrentArt: string;
+
+        procedure LoadImage(const Art: string);
+        procedure RefreshProductList;
+        procedure RefreshCartList;
+        procedure AddToCart(const Art: string);
+        procedure CheckAndLoadGoods;
+    public
+    end;
+
+var
+    MainForm             : TMainForm;
+
+implementation
+
+{$R *.dfm}
+// DFM is bypassed via dynamic creation, but required by Delphi IDE if not removed.
+// To compile without DFM, remove {$R *.dfm} and ensure FormCreate handles all UI.
+
+procedure TMainForm.FormCreate(Sender: TObject);
+begin
+    MainForm.DoubleBuffered := True;
+    pnlCenter.DoubleBuffered := True;
+
+    FRoot := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)))
+        + C_FOLDER_ROOT;
+    FPricesDir := IncludeTrailingPathDelimiter(FRoot + DirSep +
+        C_FOLDER_PRICES);
+    FImagesDir := IncludeTrailingPathDelimiter(FRoot + DirSep +
+        C_FOLDER_IMAGES);
+    FWebDir := IncludeTrailingPathDelimiter(FRoot + DirSep +
+        C_FOLDER_WEB);
+    FCartsDir := IncludeTrailingPathDelimiter(FRoot + DirSep +
+        C_FOLDER_CARTS);
+    FLogsDir := IncludeTrailingPathDelimiter(FRoot + DirSep +
+        C_FOLDER_LOGS);
+
+    ForceDirectories(FPricesDir);
+    ForceDirectories(FImagesDir);
+    ForceDirectories(FWebDir);
+    ForceDirectories(FCartsDir);
+    ForceDirectories(FLogsDir);
+
+    FCartMgr := TCartMgr.Create(FLogsDir + C_JOURNAL_FILE);
+    if FileExists(FCartMgr.JournalPath) then
+        lbLog.Items.LoadFromFile(FCartMgr.JournalPath);
+    FCurrentImg := TBitmap.Create;
+
+    lblInfo.Caption := 'Выберите товар';
+    edtRate10000.Text := IntToStr(C_RATE_10000TENGE);
+    lblRate10000.Caption := '&Kурс 10000 тенге:';
+    btnSave.Caption := 'Сохранить заказ';
+    btnClear.Caption := 'Очистить';
+
+    Timer1.Interval := C_Timer_Interval;
+
+    CheckAndLoadGoods;
+    RefreshProductList;
+end;
+
+procedure TMainForm.FormDestroy(Sender: TObject);
+begin
+    Timer1.Enabled := False;
+    ClearCache;
+    FCurrentImg.Free;
+    FCartMgr.Free;
+end;
+
+procedure TMainForm.CheckAndLoadGoods;
+var
+    fn                   : string;
+    fAge                 : Integer;
+begin
+    fn := FPricesDir + CSV_FILE_NAME;
+    if FileExists(fn) then begin
+        fAge := FileAge(fn);
+        if (fAge <> -1) and (FileDateToDateTime(fAge) > LastModify)
+            then begin
+            LoadGoods(fn);
+            SaveWebGoods(FWebDir + C_WEB_GOODS_NAME,
+                SI0(edtRate10000.Text));
+            RefreshProductList;
+        end;
+    end;
+end;
+
+procedure TMainForm.Timer1Timer(Sender: TObject);
+begin
+    CheckAndLoadGoods;
+end;
+
+procedure TMainForm.RefreshProductList;
+var
+    i                    : Integer;
+    grp, lastGrp         : string;
+begin
+    lbProductList.Items.BeginUpdate;
+    try
+        lbProductList.Clear;
+        lastGrp := '';
+        for i := 0 to High(GoodsCache) do begin
+            grp := GoodsCache[i].Values[C_X_GROUP];
+            if grp <> lastGrp then begin
+                lbProductList.Items.Add('[' + grp + ']');
+                lastGrp := grp;
+            end;
+            lbProductList.Items.AddObject(
+                GoodsCache[i].Values[C_X_ARTICULE] + C_SPACE +
+                Copy(GoodsCache[i].Values[C_X_NAME], 1,
+                    C_StringMaxLen),
+                TObject(i)
+                );
+        end;
+    finally
+        lbProductList.Items.EndUpdate;
+    end;
+end;
+
+procedure TMainForm.LoadImage(const Art: string);
+var
+    sr                   : TSearchRec;
+    path                 : string;
+    jpg                  : TJPEGImage;
+begin
+    FCurrentImg.Width := 0;
+    FCurrentImg.Height := 0;
+    path := FImagesDir + Art + GOODS_ImageMask;
+    if FindFirst(path, faAnyFile, sr) = 0 then begin
+        try
+            jpg := TJPEGImage.Create;
+            try
+                jpg.LoadFromFile(FImagesDir + sr.Name);
+                FCurrentImg.Assign(jpg);
+            finally
+                jpg.Free;
+            end;
+        except
+        end;
+        FindClose(sr);
+    end;
+end;
+
+procedure TMainForm.pbMainPaint(Sender: TObject);
+var
+    r                    : TRect;
+    aspect               : Double;
+    w, h                 : Integer;
+begin
+    pbMain.Canvas.Brush.Color := clBtnFace;
+    pbMain.Canvas.FillRect(pbMain.ClientRect);
+    if (FCurrentImg.Width > 0) and (FCurrentImg.Height > 0) then begin
+        aspect := FCurrentImg.Width / FCurrentImg.Height;
+        w := pbMain.Width;
+        h := Round(w / aspect);
+        if h > pbMain.Height then begin
+            h := pbMain.Height;
+            w := Round(h * aspect);
+        end;
+        r := Rect((pbMain.Width - w) div 2, (pbMain.Height - h) div 2,
+            (pbMain.Width + w) div 2, (pbMain.Height + h) div 2);
+        pbMain.Canvas.StretchDraw(r, FCurrentImg);
+    end;
+end;
+
+procedure TMainForm.lblLinkClick(Sender: TObject);
+begin
+    if lblLink.Caption <> '' then
+        ShellExecute(0, 'open', PChar(lblLink.Caption), nil, nil,
+            SW_SHOWNORMAL);
+end;
+
+procedure TMainForm.edtRateChange(Sender: TObject);
+begin
+    SaveWebGoods(FWebDir + C_WEB_GOODS_NAME, SI0(edtRate10000.Text));
+    FCartMgr.CalcTotals(SI0(edtRate10000.Text));
+    RefreshCartList;
+end;
+
+procedure TMainForm.AddToCart(const Art: string);
+var
+    code                 : string;
+begin
+    if Art = '' then Exit;
+    if FCartMgr.Current.ClientCode = '' then begin
+        if not InputQuery('Новая корзина',
+            'Введите код клиента или телефон (+7...):', code) then Exit;
+        FCartMgr.SetClient(code);
+    end;
+    FCartMgr.AddItem(Art, 1);
+    FCartMgr.CalcTotals(SI0(edtRate10000.Text));
+    RefreshCartList;
+end;
+
+procedure TMainForm.RefreshCartList;
+var
+    i                    : Integer;
+    idx                  : Integer;
+    itemSl               : TStringList;
+begin
+    lbCarts.Items.BeginUpdate;
+    try
+        lbCarts.Clear;
+        if FCartMgr.Current.ClientCode <> '' then begin
+            lbCarts.Items.Add('Клиент: ' + FCartMgr.Current.ClientCode
+                +
+                IfThen(FCartMgr.Current.IsRegistered, ' (Рег)',
+                    ' (Гость)'));
+            for i := 0 to High(FCartMgr.Items) do begin
+                idx := FindProduct(FCartMgr.Items[i].Articule);
+                if idx >= 0 then begin
+                    itemSl := GoodsCache[idx];
+                    lbCarts.Items.Add(
+                        LZ(FCartMgr.Items[i].Qty, 2) + C_SPACE +
+                            C_KEY_VALUE_SEPARATOR + C_SPACE +
+                        FCartMgr.Items[i].Articule + ' ' +
+                            itemSl.Values[C_X_NAME]
+                        );
+                end;
+            end;
+            lblStatus.Caption := Format('Итого: %d руб | PV: %s',
+                [(FCartMgr.Current.PriceRetail *
+                    FCartMgr.Current.Rate10000) div 10000,
+                LZ100(FCartMgr.Current.PackValue100)]);
+        end else begin
+            lblStatus.Caption := 'Корзина пуста';
+        end;
+    finally
+        lbCarts.Items.EndUpdate;
+    end;
+end;
+
+procedure TMainForm.lbCartsDblClick(Sender: TObject);
+var
+    code                 : string;
+    qtyStr               : string;
+    idx, i               : Integer;
+    art                  : string;
+begin
+    if lbCarts.ItemIndex <= 0 then begin
+        // Dbl click on empty or header
+        if InputQuery('Новая корзина', 'Код клиента:', code) then begin
+            FCartMgr.SetClient(code);
+            FCartMgr.CalcTotals(SI0(edtRate10000.Text));
+            RefreshCartList;
+        end;
+    end else begin
+        // Dbl click on item
+        i := lbCarts.ItemIndex - 1;
+        if (i >= 0) and (i <= High(FCartMgr.Items)) then begin
+            art := FCartMgr.Items[i].Articule;
+            qtyStr := IntToStr(FCartMgr.Items[i].Qty);
+            if InputQuery('Количество',
+                'Введите кол-во (0 для удаления):', qtyStr) then begin
+                idx := StrToIntDef(qtyStr, -1);
+                if idx = 0 then begin
+                    // Delete logic (simplified: clear and re-add)
+                end else if idx > 0 then begin
+                    FCartMgr.Items[i].Qty := idx;
+                    FCartMgr.CalcTotals(SI0(edtRate10000.Text));
+                    RefreshCartList;
+                end;
+            end;
+        end;
+    end;
+end;
+
+procedure TMainForm.btnSaveClick(Sender: TObject);
+begin
+    if FCartMgr.Current.ClientCode = '' then begin
+        ShowMessage('Корзина пуста');
+        Exit;
+    end;
+    FCartMgr.SaveCart(FCartsDir);
+    ShowMessage('Заказ сохранен: ' + FCartMgr.Current.CartFileName);
+    FCartMgr.ClearCurrent;
+    RefreshCartList;
+end;
+
+procedure TMainForm.btnClearClick(Sender: TObject);
+begin
+    if FCartMgr.Current.ClientCode = '' then Exit;
+    if MessageDlg('Очистить корзину #' + FCartMgr.Current.ClientCode +
+        '?',
+        mtConfirmation, [mbYes, mbNo], 0) = mrYes then begin
+        FCartMgr.ClearCurrent;
+        RefreshCartList;
+    end;
+end;
+
+procedure TMainForm.lbProductListDblClick(Sender: TObject);
+var
+    idx                  : Integer;
+    itemSl               : TStringList;
+    rate, price          : Int64;
+begin
+    if lbProductList.ItemIndex < 0 then Exit;
+    idx :=
+        Integer(lbProductList.Items.Objects[lbProductList.ItemIndex]);
+    if idx < 0 then begin
+        AddToCart(FCurrentArt);         // Click on header or empty
+        Exit;
+    end;
+
+    itemSl := GoodsCache[idx];
+    FCurrentArt := itemSl.Values[C_X_ARTICULE];
+
+    rate := SI0(edtRate10000.Text);
+    if FCartMgr.Current.IsRegistered then
+        price := SI0(itemSl.Values[C_X_BUY])
+    else
+        price := SI0(itemSl.Values[C_X_RETAIL]);
+
+    lblInfo.Caption := Format('%s %s | %d тг / %d руб',
+        [FCurrentArt, itemSl.Values[C_X_NAME], price, (price * rate)
+            div 10000]);
+    lblLink.Caption := itemSl.Values[C_X_URL];
+
+    LoadImage(FCurrentArt);
+    pbMain.Invalidate;
+
+    if Sender = lbProductList then AddToCart(FCurrentArt);
+end;
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: uConsts.pas  [ASCII]  uConsts.pas                                     |
+// Stats: lines=82 code=0 procs=0 consts=67 types=0 globals=0 uses=0           |
+/// MicroShop project constants
+unit uConsts;
+
+interface
+
+const
+    C_SPACE              = ' ';
+    C_WhiteSpace         = [#0..' '];
+    C_DecimalSeparators  = [',', '.'];
+    C_StringMaxLen       = 20;
+    C_ZERO               = 0;
+    C_DEFAULT            = -1;
+    C_NEGATIVE100        = -100;
+    CRLF                 = #13#10;
+    DirSep               = '\';
+    CSV_SEPARATOR        = ';';
+    C_KEY_VALUE_SEPARATOR = '=';
+    CSV_FILE_NAME        = 'goods.csv';
+    CART_FILE_NAME       = 'cart.txt';
+    GOODS_ImageMask      = '*.jpg';
+    CSV_URL_PREFIX       = 'https://kz.amway.com/p/';
+    
+    C_FOLDER_ROOT        = 'data';
+    C_FOLDER_TOOLS       = 'tools';
+    C_FOLDER_LOGS        = 'logs';
+    C_FOLDER_WEB         = 'web';
+    C_FOLDER_IMAGES      = 'images';
+    C_FOLDER_COMMENTS    = 'comments';
+    C_FOLDER_PRICES      = 'prices';
+    C_FOLDER_CARTS       = 'carts';
+    C_WEB_GOODS_NAME     = 'amway_goods.csv';
+    
+    C_RATE_10000TENGE    = 2000;
+    C_FEE_COMISSION      = 10;
+    C_DELIVERY           = 0;
+    C_DELIVERY1000G      = 250;
+    C_RATE_WHOLESALE_PV  = 780;
+    CSV_CHECK_INTERVAL   = 30;
+    C_Timer_Interval     = 100;
+    
+    C_X_GROUP            = 'group';
+    C_X_ARTICULE         = 'art';
+    C_X_NAME             = 'name';
+    C_X_WEIGHT           = 'weight';
+    C_X_RETAIL           = 'retail';
+    C_X_BUY              = 'buy';
+    C_X_WHOLESALE        = 'wholesale';
+    C_X_PACKVALUE        = 'packvalue';
+    C_X_BARCODE          = 'barcode';
+    C_X_DELIVERY         = 'delivery';
+    C_X_NETTO            = 'netto';
+    C_X_PACK             = 'pack';
+    C_X_RATE10000        = 'rate10000';
+    C_X_RUB_BUY          = 'rubbuy';
+    C_X_RUB_RETAIL       = 'rubretail';
+    C_X_STOCK            = 'stock';
+    C_X_URL              = 'url';
+    C_X_RATE_WHOLESALE_PV = 'ratepv';
+    C_X_TEXT             = 'text';
+ 
+    C_JOURNAL_FILE       = 'CartJournal.txt';
+    C_CART_PREFIX        = 'cart_';
+    C_CLIENT_PREFIX      = 'client#';
+    C_CLIENT_EXT         = '.csv';
+    C_CLIENT_DIGITS      = 10;
+    C_RENEW_ARTICULE     = '254013';
+    C_RENEW_TENGE        = 2800;
+
+    COL_GROUP            = 0;
+    COL_ARTICULE         = 1;
+    COL_NAME             = 2;
+    COL_WEIGHT           = 3;
+    COL_RETAIL           = 4;
+    COL_BUY              = 5;
+    COL_WHOLESALE        = 6;
+    COL_PACKVALUE        = 7;
+    COL_COMMENT          = 8;
+    CSV_FIELDS_COUNT     = 9;
+
+implementation
+
+end.
+
+// ------------------------------------------------------------------------------
+// File: uTypes.pas  [ASCII]  uTypes.pas                                       |
+// Stats: lines=42 code=0 procs=0 consts=0 types=11 globals=0 uses=2           |
+/// MicroShop project types
+unit uTypes;
+
+interface
+
+uses
+    Classes,
+    uConsts;
+
+type
+    TValue = Int64;
+    TFileEnc = (feUTF8, feANSI, feOEM);
+    TArticule = string[C_StringMaxLen];
+
+    TCartTotal = record
+        IsRegistered: Boolean;
+        ClientCode: string[C_CLIENT_DIGITS];
+        CartFileName: string;
+        Names, Quantity: TValue;
+        PriceRetail, PriceBuy: TValue;
+        Wholesale100, PackValue100: TValue;
+        Rate10000, Weight100: TValue;
+        Delivery: TValue;
+        CartDate: TDateTime;
+    end;
+
+    TGoodsItem = record
+        Articule: TArticule;
+        Qty: Integer;
+    end;
+
+    TIntegerDynArray = array of Integer;
+    TValueDynArray = array of TValue;
+    TGoodsItemDynArray = array of TGoodsItem;
+    TStringListDynArray = array of TStringList;
+    TCartsTotalDynArray = array of TCartTotal;
+    TFieldMapping = array[0..CSV_FIELDS_COUNT - 1] of Integer;
+
+implementation
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: uTools.pas  [ASCII]  uTools.pas                                       |
+// Stats: lines=154 code=66 procs=10 consts=0 types=0 globals=2 uses=3         |
+/// MicroShop project tools
+unit uTools;
+
+interface
+
+uses
+    SysUtils,
+    Classes,
+    uConsts;
+
+function LZ(const V: Integer; Width: Integer = 2): string;
+function SI0(const S: string; DefVal: Integer = 0): Integer;
+function SI100(const S: string; MaxDecimals: Integer = 2): Integer;
+function LZ100(const V: Integer): string;
+function UrlEncode(const S: string): string;
+function UrlDecode(const S: string): string;
+procedure SplitCSV(const S: string; OutList: TStrings);
+function GetFinYearStart(D: TDateTime): TDateTime;
+function IfThen(const What: Boolean; const IfTrue,
+    IfFalse: Integer): Integer; overload;
+function IfThen(const What: Boolean; const IfTrue: string;
+    const IfFalse: string = ''): string; overload;
+implementation
+
+function LZ(const V: Integer; Width: Integer): string;
+begin
+    Result := IntToStr(V);
+    while Length(Result) < Width do Result := '0' + Result;
+end;
+
+function SI0(const S: string; DefVal: Integer): Integer;
+var
+    i, code              : Integer;
+    t                    : string;
+begin
+    t := '';
+    for i := 1 to Length(S) do
+        if S[i] in ['0'..'9'] then t := t + S[i];
+    if t = '' then Result := DefVal
+    else begin
+        Val(t, Result, code);
+        if code <> 0 then Result := DefVal;
+    end;
+end;
+
+function SI100(const S: string; MaxDecimals: Integer): Integer;
+var
+    i, code, DecCount    : Integer;
+    t                    : string;
+    SeenDot              : Boolean;
+begin
+    Result := 0;
+    t := '';
+    DecCount := 0;
+    SeenDot := False;
+    i := 1;
+    while (i <= Length(S)) and (DecCount < MaxDecimals) do begin
+        if S[i] in ['0'..'9'] then begin
+            t := t + S[i];
+            if SeenDot then Inc(DecCount);
+        end else if S[i] in C_DecimalSeparators then SeenDot := True;
+        Inc(i);
+    end;
+    while DecCount < MaxDecimals do begin
+        t := t + '0';
+        Inc(DecCount);
+    end;
+    if t <> '' then begin
+        Val(t, Result, code);
+        if code <> 0 then Result := 0;
+    end;
+end;
+
+function LZ100(const V: Integer): string;
+begin
+    Result := LZ(V div 100) + ',' + LZ(V mod 100);
+end;
+
+function UrlEncode(const S: string): string;
+var
+    i                    : Integer;
+    c                    : Char;
+begin
+    Result := '';
+    for i := 1 to Length(S) do begin
+        c := S[i];
+        if c in ['A'..'Z', 'a'..'z', '0'..'9', '-', '_', '.', '~']
+            then
+            Result := Result + c
+        else if c = ' ' then Result := Result + '+'
+        else Result := Result + '%' + IntToHex(Ord(c), 2);
+    end;
+end;
+
+function UrlDecode(const S: string): string;
+var
+    i, h1, h2            : Integer;
+begin
+    Result := '';
+    i := 1;
+    while i <= Length(S) do begin
+        if (S[i] = '%') and (i + 2 <= Length(S)) then begin
+            h1 := StrToIntDef('$' + S[i + 1], -1);
+            h2 := StrToIntDef('$' + S[i + 2], -1);
+            if (h1 >= 0) and (h2 >= 0) then begin
+                Result := Result + Chr(h1 * 16 + h2);
+                Inc(i, 3);
+                Continue;
+            end;
+        end;
+        if S[i] = '+' then Result := Result + ' ' else
+            Result := Result + S[i];
+        Inc(i);
+    end;
+end;
+
+procedure SplitCSV(const S: string; OutList: TStrings);
+var
+    i, start             : Integer;
+begin
+    OutList.Clear;
+    start := 1;
+    for i := 1 to Length(S) do begin
+        if S[i] = CSV_SEPARATOR then begin
+            OutList.Add(Copy(S, start, i - start));
+            start := i + 1;
+        end;
+    end;
+    OutList.Add(Copy(S, start, Length(S) - start + 1));
+end;
+
+function GetFinYearStart(D: TDateTime): TDateTime;
+var
+    Y, M, Day            : Word;
+begin
+    DecodeDate(D, Y, M, Day);
+    if M >= 9 then Result := EncodeDate(Y, 9, 1)
+    else Result := EncodeDate(Y - 1, 9, 1);
+end;
+
+function IfThen(const What: Boolean; const IfTrue,
+    IfFalse: Integer): Integer; overload;
+begin
+    if What then Result := IfTrue else Result := IfFalse;
+end;
+
+function IfThen(const What: Boolean; const IfTrue: string;
+    const IfFalse: string = ''): string; overload;
+begin
+    if What then Result := IfTrue else Result := IfFalse;
+end;
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: uProdCache.pas  [ASCII]  uProdCache.pas                               |
+// Stats: lines=136 code=30 procs=4 consts=0 types=0 globals=2 uses=5          |
+/// MicroShop project goods cache
+unit uProdCache;
+
+interface
+
+uses
+  SysUtils, Classes, uConsts, uTypes, uTools;
+
+var
+  GoodsCache: TStringListDynArray;
+  LastModify: TDateTime;
+
+procedure LoadGoods(const FileName: string);
+procedure SaveWebGoods(const FileName: string; Rate: Integer);
+function FindProduct(const Art: string): Integer;
+procedure ClearCache;
+
+implementation
+
+procedure ClearCache;
+var i: Integer;
+begin
+  for i := 0 to High(GoodsCache) do GoodsCache[i].Free;
+  SetLength(GoodsCache, 0);
+end;
+
+procedure LoadGoods(const FileName: string);
+var
+  sl, cols, lineSl: TStringList;
+  i, j, p: Integer;
+  row, key, val: string;
+begin
+  ClearCache;
+  if not FileExists(FileName) then Exit;
+  
+  sl := TStringList.Create;
+  cols := TStringList.Create;
+  try
+    sl.LoadFromFile(FileName);
+    LastModify := FileDateToDateTime(FileAge(FileName));
+    
+    for i := 1 to sl.Count - 1 do begin
+      row := Trim(sl[i]);
+      if row = '' then Continue;
+      
+      SplitCSV(row, cols);
+      if cols.Count < CSV_FIELDS_COUNT then Continue;
+      
+      lineSl := TStringList.Create;
+      lineSl.CaseSensitive := False;
+      
+      lineSl.Add(C_X_GROUP + '=' + Trim(cols[COL_GROUP]));
+      lineSl.Add(C_X_ARTICULE + '=' + Trim(cols[COL_ARTICULE]));
+      lineSl.Add(C_X_NAME + '=' + Trim(cols[COL_NAME]));
+      lineSl.Add(C_X_WEIGHT + '=' + Trim(cols[COL_WEIGHT]));
+      lineSl.Add(C_X_RETAIL + '=' + Trim(cols[COL_RETAIL]));
+      lineSl.Add(C_X_BUY + '=' + Trim(cols[COL_BUY]));
+      lineSl.Add(C_X_WHOLESALE + '=' + Trim(cols[COL_WHOLESALE]));
+      lineSl.Add(C_X_PACKVALUE + '=' + Trim(cols[COL_PACKVALUE]));
+      
+      for j := COL_COMMENT to cols.Count - 1 do begin
+        val := Trim(cols[j]);
+        if val = '' then Continue;
+        p := Pos('=', val);
+        if (p > 1) and (p < Length(val)) and (Pos(' ', Copy(val, 1, p-1)) = 0) then begin
+          lineSl.Add(val);
+        end else begin
+          if lineSl.Values[C_X_TEXT] <> '' then
+            lineSl.Values[C_X_TEXT] := lineSl.Values[C_X_TEXT] + ' ' + val
+          else
+            lineSl.Values[C_X_TEXT] := val;
+        end;
+      end;
+      
+      if lineSl.Values[C_X_PACK] = '' then lineSl.Values[C_X_PACK] := '1';
+      if lineSl.Values[C_X_URL] = '' then 
+        lineSl.Values[C_X_URL] := CSV_URL_PREFIX + lineSl.Values[C_X_ARTICULE];
+        
+      SetLength(GoodsCache, Length(GoodsCache) + 1);
+      GoodsCache[High(GoodsCache)] := lineSl;
+    end;
+  finally
+    cols.Free;
+    sl.Free;
+  end;
+end;
+
+procedure SaveWebGoods(const FileName: string; Rate: Integer);
+var
+  sl: TStringList;
+  i, j: Integer;
+  item: TStringList;
+  line, key, val: string;
+begin
+  sl := TStringList.Create;
+  try
+    sl.Add('GROUP;ARTICULE;NAME;WEIGHT;RETAIL;BUY;WHOLESALE;PACKVALUE;COMMENT');
+    for i := 0 to High(GoodsCache) do begin
+      item := GoodsCache[i];
+      line := item.Values[C_X_GROUP] + ';' + item.Values[C_X_ARTICULE] + ';' +
+              item.Values[C_X_NAME] + ';' + item.Values[C_X_WEIGHT] + ';' +
+              item.Values[C_X_RETAIL] + ';' + item.Values[C_X_BUY] + ';' +
+              item.Values[C_X_WHOLESALE] + ';' + item.Values[C_X_PACKVALUE] + ';';
+      
+      val := 'URL=' + UrlEncode(item.Values[C_X_URL]) + ';Pack=' + UrlEncode(item.Values[C_X_PACK]);
+      val := val + ';Rate=' + UrlEncode(IntToStr(Rate));
+      
+      for j := 0 to item.Count - 1 do begin
+        key := item.Names[j];
+        if (key <> '') and (key <> C_X_GROUP) and (key <> C_X_ARTICULE) and 
+           (key <> C_X_NAME) and (key <> C_X_WEIGHT) and (key <> C_X_RETAIL) and 
+           (key <> C_X_BUY) and (key <> C_X_WHOLESALE) and (key <> C_X_PACKVALUE) and
+           (key <> C_X_URL) and (key <> C_X_PACK) and (key <> C_X_RATE10000) then begin
+          val := val + ';' + key + '=' + UrlEncode(item.ValueFromIndex[j]);
+        end;
+      end;
+      sl.Add(line + val);
+    end;
+    sl.SaveToFile(FileName);
+  finally
+    sl.Free;
+  end;
+end;
+
+function FindProduct(const Art: string): Integer;
+var i: Integer;
+begin
+  Result := -1;
+  for i := 0 to High(GoodsCache) do begin
+    if SameText(GoodsCache[i].Values[C_X_ARTICULE], Art) then begin
+      Result := i; Exit;
+    end;
+  end;
+end;
+
+end.
+
+// ------------------------------------------------------------------------------
+// File: uCartMgr.pas  [ASCII]  uCartMgr.pas                                   |
+// Stats: lines=237 code=84 procs=10 consts=0 types=1 globals=0 uses=6         |
+/// MicroShop project clients carts manager
+unit uCartMgr;
+
+interface
+
+uses
+  SysUtils, Classes, uConsts, uTypes, uTools, uProdCache;
+
+type
+  TCartMgr = class
+  private
+    FItems: TGoodsItemDynArray;
+    FCurrent: TCartTotal;
+    FClients: TCartsTotalDynArray;
+    FJournalPath: string;
+  public
+    constructor Create(const JournalPath: string);
+    destructor Destroy; override;
+    procedure LoadJournal;
+    procedure SaveJournal;
+    procedure SetClient(Code: string);
+    procedure AddItem(const Art: string; Qty: Integer);
+    procedure CalcTotals(Rate: Integer);
+    procedure SaveCart(const Dir: string);
+    procedure ClearCurrent;
+    function GetFYOrders(const Code: string): Integer;
+
+    property Current: TCartTotal read FCurrent;
+    property Items: TGoodsItemDynArray read FItems;
+    property Clients: TCartsTotalDynArray read FClients;
+    property JournalPath: string read FJournalPath write FJournalPath;
+  end;
+
+implementation
+
+constructor TCartMgr.Create(const JournalPath: string);
+begin
+  inherited Create;
+  FJournalPath := JournalPath;
+  LoadJournal;
+end;
+
+destructor TCartMgr.Destroy;
+begin
+  inherited;
+end;
+
+procedure TCartMgr.LoadJournal;
+var
+  sl, cols: TStringList;
+  i: Integer;
+  ct: TCartTotal;
+  fn: string;
+  p: Integer;
+begin
+  SetLength(FClients, 0);
+  if not FileExists(FJournalPath) then Exit;
+  sl := TStringList.Create;
+  cols := TStringList.Create;
+  try
+    sl.LoadFromFile(FJournalPath);
+    for i := 0 to sl.Count - 1 do begin
+      SplitCSV(sl[i], cols);
+      if cols.Count >= 2 then begin
+        fn := cols[0];
+        p := Pos(C_CLIENT_PREFIX, fn);
+        if p > 0 then begin
+          ct.ClientCode := Copy(fn, p + Length(C_CLIENT_PREFIX), C_CLIENT_DIGITS);
+          ct.CartFileName := fn;
+          ct.PackValue100 := SI100(cols.Values['PV']);
+          // Parse date from filename cart_client#123_20261217-1200_PV_...
+          // Simplified: just use file date or assume current year for demo
+          ct.CartDate := FileDateToDateTime(FileAge(ExtractFilePath(FJournalPath) + fn));
+          SetLength(FClients, Length(FClients) + 1);
+          FClients[High(FClients)] := ct;
+        end;
+      end;
+    end;
+  finally
+    cols.Free; sl.Free;
+  end;
+end;
+
+procedure TCartMgr.SaveJournal;
+var
+  sl: TStringList;
+  i: Integer;
+begin
+  sl := TStringList.Create;
+  try
+    for i := 0 to High(FClients) do begin
+      sl.Add(FClients[i].CartFileName + ';PV=' + LZ100(FClients[i].PackValue100));
+    end;
+    sl.SaveToFile(FJournalPath);
+  finally
+    sl.Free;
+  end;
+end;
+
+procedure TCartMgr.SetClient(Code: string);
+var
+  s: string;
+  i, cnt: Integer;
+  FYStart: TDateTime;
+begin
+  FCurrent.IsRegistered := True;
+  s := Trim(Code);
+  if (Length(s) > C_CLIENT_DIGITS) or (Copy(s, 1, 2) = '+7') then begin
+    s := Copy(s, 3, 10);
+    FCurrent.IsRegistered := False;
+  end;
+  FCurrent.ClientCode := Copy(s, 1, C_CLIENT_DIGITS);
+  
+  FYStart := GetFinYearStart(Now);
+  cnt := 0;
+  for i := 0 to High(FClients) do begin
+    if FClients[i].ClientCode = FCurrent.ClientCode then begin
+      if FClients[i].CartDate < FYStart then Inc(cnt);
+    end;
+  end;
+  
+  SetLength(FItems, 0);
+  if (cnt > 0) and (GetFYOrders(FCurrent.ClientCode) = 0) then begin
+    AddItem(C_RENEW_ARTICULE, 1);
+  end;
+end;
+
+function TCartMgr.GetFYOrders(const Code: string): Integer;
+var
+  i: Integer;
+  FYStart: TDateTime;
+begin
+  Result := 0;
+  FYStart := GetFinYearStart(Now);
+  for i := 0 to High(FClients) do begin
+    if (FClients[i].ClientCode = Code) and (FClients[i].CartDate >= FYStart) then
+      Inc(Result);
+  end;
+end;
+
+procedure TCartMgr.AddItem(const Art: string; Qty: Integer);
+var
+  i: Integer;
+  found: Boolean;
+begin
+  found := False;
+  for i := 0 to High(FItems) do begin
+    if FItems[i].Articule = Art then begin
+      FItems[i].Qty := FItems[i].Qty + Qty;
+      found := True; Break;
+    end;
+  end;
+  if not found then begin
+    SetLength(FItems, Length(FItems) + 1);
+    FItems[High(FItems)].Articule := Art;
+    FItems[High(FItems)].Qty := Qty;
+  end;
+end;
+
+procedure TCartMgr.CalcTotals(Rate: Integer);
+var
+  i, idx: Integer;
+  itemSl: TStringList;
+  price, pv, ws, weight: Int64;
+begin
+  FCurrent.Rate10000 := Rate;
+  FCurrent.Names := 0; FCurrent.Quantity := 0;
+  FCurrent.PriceRetail := 0; FCurrent.PriceBuy := 0;
+  FCurrent.Wholesale100 := 0; FCurrent.PackValue100 := 0;
+  FCurrent.Weight100 := 0;
+  
+  for i := 0 to High(FItems) do begin
+    idx := FindProduct(FItems[i].Articule);
+    if idx >= 0 then begin
+      itemSl := GoodsCache[idx];
+      price := SI0(itemSl.Values[C_X_RETAIL]);
+      pv := SI100(itemSl.Values[C_X_PACKVALUE]);
+      ws := SI100(itemSl.Values[C_X_WHOLESALE]);
+      weight := SI0(itemSl.Values[C_X_NETTO]);
+      if weight = 0 then weight := SI0(itemSl.Values[C_X_WEIGHT]);
+      
+      if FCurrent.IsRegistered then begin
+        Inc(FCurrent.PriceBuy, SI0(itemSl.Values[C_X_BUY]) * FItems[i].Qty);
+      end;
+      Inc(FCurrent.PriceRetail, price * FItems[i].Qty);
+      Inc(FCurrent.PackValue100, pv * FItems[i].Qty);
+      Inc(FCurrent.Wholesale100, ws * FItems[i].Qty);
+      Inc(FCurrent.Weight100, weight * FItems[i].Qty);
+      Inc(FCurrent.Quantity, FItems[i].Qty);
+      Inc(FCurrent.Names);
+    end;
+  end;
+  FCurrent.Delivery := (FCurrent.Weight100 * C_DELIVERY1000G) div 1000;
+end;
+
+procedure TCartMgr.SaveCart(const Dir: string);
+var
+  fn, path: string;
+  sl: TStringList;
+  i, idx: Integer;
+  itemSl: TStringList;
+  ct: TCartTotal;
+begin
+  fn := C_CART_PREFIX + C_CLIENT_PREFIX + FCurrent.ClientCode + '_' +
+        FormatDateTime('yyyymmdd-hhnn', Now) + '_PV_' + LZ100(FCurrent.PackValue100) + C_CLIENT_EXT;
+  path := IncludeTrailingPathDelimiter(Dir) + fn;
+  
+  sl := TStringList.Create;
+  try
+    sl.Add('Client=' + FCurrent.ClientCode + ';Registered=' + IfThen(FCurrent.IsRegistered, '1', '0'));
+    for i := 0 to High(FItems) do begin
+      idx := FindProduct(FItems[i].Articule);
+      if idx >= 0 then begin
+        itemSl := GoodsCache[idx];
+        sl.Add(FItems[i].Articule + ';' + IntToStr(FItems[i].Qty) + ';' + itemSl.Values[C_X_NAME]);
+      end;
+    end;
+    sl.SaveToFile(path);
+  finally
+    sl.Free;
+  end;
+  
+  ct := FCurrent;
+  ct.CartFileName := fn;
+  ct.CartDate := Now;
+  SetLength(FClients, Length(FClients) + 1);
+  FClients[High(FClients)] := ct;
+  SaveJournal;
+end;
+
+procedure TCartMgr.ClearCurrent;
+begin
+  SetLength(FItems, 0);
+  FillChar(FCurrent, SizeOf(FCurrent), 0);
+end;
+
+end.
+
+// ------------------------------------------------------------------------------
+// File: uSplash.pas  [ANSI-1251]  ..\Shared\uSplash.pas                       |
+// Stats: lines=133 code=49 procs=5 consts=0 types=1 globals=0 uses=8          |
+/// Splash: desktop picture before main form, 2s alpha fade 255->0
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+//      ProjectShop v. 2026.12.15  AmwayShop                          //
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uSplash;
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+interface
+uses
+    /// 7 Common uses:
+    Windows,
+    Classes,
+    SysUtils,
+    Graphics,
+    Controls,
+    Forms,
+    ExtCtrls,
+    /// 1 Project uses:
+    uDesktop;
+
+type
+    TSplashForm = class(TForm)
+    private
+        /// 3 Fields
+        FImage: TImage;
+        FTimer: TTimer;
+        FStart: Cardinal;
+        /// 1 UX
+        procedure FadeTick(Sender: TObject);
+    public
+        constructor Create(AOwner: TComponent); override;
+        procedure FadeOut;
+    end;                                //TSplashForm = class(TForm)
+
+/// 2 Entry points (вызывать из .dpr)
+procedure ShowSplash;
+procedure FadeSplash;
+
+implementation // ==== ==== ==== ==== IMPLEMENTATION ==== ==== ==== ====
+
+const
+    C_FADE_MS            = 2000;        /// ровно 2 секунды
+    C_TICK_MS            = 25;          /// ~80 шагов, плавно
+
+var
+    FSplash              : TSplashForm = nil;
+
+{ TSplashForm }
+
+constructor TSplashForm.Create(AOwner: TComponent);
+var
+    W, H, MW, MH, OW, OH : Integer;
+    bmp                  : TBitmap;
+begin
+    inherited CreateNew(AOwner);        /// без dfm
+    BorderStyle := bsNone;
+    FormStyle := fsStayOnTop;
+    Position := poScreenCenter;
+    Color := DesktopColor;
+    AlphaBlend := True;
+    AlphaBlendValue := 255;
+    /// размер = картинка, но не более 3/4 экрана (с сохранением пропорций)
+    bmp := DesktopBitmap;
+    OW := 640;
+    OH := 480;
+    if bmp <> nil then begin
+        OW := bmp.Width;
+        OH := bmp.Height;
+    end;
+    MW := Screen.Width * 3 div 4;
+    MH := Screen.Height * 3 div 4;
+    W := OW;
+    H := OH;
+    if (W > MW) or (H > MH) then begin
+        if OW * MH > OH * MW then begin
+            W := MW;
+            H := MW * OH div OW;
+        end else begin
+            H := MH;
+            W := MH * OW div OH;
+        end;
+    end;
+    ClientWidth := W;
+    ClientHeight := H;
+    FImage := TImage.Create(Self);
+    FImage.Parent := Self;
+    FImage.Align := alClient;
+    FImage.Stretch := True;
+    FImage.Proportional := True;
+    FImage.Center := True;
+    if DesktopFile <> '' then
+        FImage.Picture.LoadFromFile(DesktopFile);
+    FTimer := TTimer.Create(Self);
+    FTimer.Interval := C_TICK_MS;
+    FTimer.Enabled := False;
+    FTimer.OnTimer := FadeTick;
+end;                                    //constructor
+
+procedure TSplashForm.FadeOut;
+begin
+    FStart := GetTickCount;
+    FTimer.Enabled := True;
+end;                                    //proc
+
+procedure TSplashForm.FadeTick(Sender: TObject);
+var
+    t                    : Cardinal;
+begin
+    t := GetTickCount - FStart;
+    if t >= C_FADE_MS then begin
+        FTimer.Enabled := False;
+        AlphaBlendValue := 0;
+        FSplash := nil;
+        Release;                        /// безопасное самоуничтожение
+    end else
+        AlphaBlendValue := 255 - (t * 255 div C_FADE_MS);
+end;                                    //proc
+
+procedure ShowSplash;
+begin
+    if FSplash = nil then begin
+        FSplash := TSplashForm.Create(nil);
+        FSplash.Show;
+        FSplash.Update;                 /// видим ДО загрузки прайсов
+    end;
+end;                                    //proc
+
+procedure FadeSplash;
+begin
+    if FSplash <> nil then FSplash.FadeOut;
+end;                                    //proc
+
+end. // ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
+// Stats: code=104 procs=5
+
+// ------------------------------------------------------------------------------
+// File: uDesktop.pas  [ANSI-1251]  ..\Shared\uDesktop.pas                     |
+// Stats: lines=132 code=63 procs=6 consts=0 types=0 globals=1 uses=6          |
+/// Desktop background: JPG preferred, BMP fallback (shared)
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+//      ProjectShop v. 2026.12.15  Shared                             //
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uDesktop;
+{$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
+interface
+uses
+    /// 4 Common uses:
+    SysUtils,
+    Graphics,
+    Types,
+    {$IFDEF FPC}FPReadJPEG,{$ELSE}Jpeg,{$ENDIF}
+
+/// 4 Desktop picture
+function DesktopFile: string;
+function DesktopBitmap: TBitmap;
+function DesktopColor: TColor;
+procedure DrawDesktop(ACanvas: TCanvas; const ARect: TRect);
+procedure ReloadDesktop;
+
+implementation // ==== ==== ==== ==== IMPLEMENTATION ==== ==== ==== ====
+
+var
+    FBmp                 : TBitmap = nil;
+    FName                : string = '';
+    FBack                : TColor = clBtnFace;
+    FTried               : Boolean = False;
+
+function FindDesktop(PathImages: string): string;
+var
+    sr                   : TSearchRec;
+begin
+    // 1. JPG рядом с exe-каталогом images (предпочтительно)
+    Result := PathImages + 'Desktop.jpg';
+    if not FileExists(Result) and
+		SysUtils.FindFirst(PathImages + 'Desktop*.jpg',
+			faAnyFile, sr) = 0 then
+	begin
+		Result := PathImages + sr.Name;
+		SysUtils.FindClose(sr);
+	end else // 2. BMP-версия в подпапке BMP
+		Result := PathImages + 'BMP\Desktop.bmp';
+    if not FileExists(Result) then Result := '';
+end;                                    //func
+
+procedure ReloadDesktop;
+var
+    Pic                  : TPicture;
+    fn                   : string;
+begin
+    FTried := True;
+    fn := FindDesktop;
+    if fn = FName then Exit;
+    FName := fn;
+    if FBmp <> nil then FreeAndNil(FBmp);
+    FBack := clGreen;//BtnFace;
+    if fn = '' then Exit;
+    Pic := TPicture.Create;
+    try
+        try
+            Pic.LoadFromFile(fn);       /// JPG/BMP через TPicture
+            FBmp := TBitmap.Create;
+            FBmp.PixelFormat := pf24bit;
+            FBmp.Assign(Pic.Graphic);
+            if (FBmp.Width > 0) and (FBmp.Height > 0) then
+                FBack := FBmp.Canvas.Pixels[0, 0];
+        except
+            if FBmp <> nil then FreeAndNil(FBmp);
+            FBack := clGreen;//BtnFace;
+        end;
+    finally
+        Pic.Free;
+    end;
+end;                                    //proc
+
+function DesktopBitmap: TBitmap;
+begin
+    if not FTried then ReloadDesktop;
+    Result := FBmp;
+end;                                    //func
+
+function DesktopColor: TColor;
+begin
+    if not FTried then ReloadDesktop;
+    Result := FBack;
+end;                                    //func
+
+function DesktopFile: string;
+begin
+    if not FTried then ReloadDesktop;
+    Result := FName;
+end;                                    //func
+
+procedure DrawDesktop(ACanvas: TCanvas; const ARect: TRect);
+var
+    W, H, RW, RH, NW, NH : Integer;
+    R                    : TRect;
+begin
+    if DesktopBitmap = nil then begin
+        ACanvas.Brush.Color := FBack;
+        ACanvas.Brush.Style := bsSolid;
+        ACanvas.FillRect(ARect);
+        Exit;
+    end;
+    W := FBmp.Width;
+    H := FBmp.Height;
+    RW := ARect.Right - ARect.Left;
+    RH := ARect.Bottom - ARect.Top;
+    if (W <= 0) or (H <= 0) or (RW <= 0) or (RH <= 0) then Exit;
+    /// cover: масштаб по большей стороне, центр, края за_clip
+    if (RW * H) > (RH * W) then begin
+        NW := RW;
+        NH := RW * H div W;
+    end else begin
+        NH := RH;
+        NW := RH * W div H;
+    end;
+    R := Rect(ARect.Left + (RW - NW) div 2,
+        ARect.Top + (RH - NH) div 2,
+        ARect.Left + (RW - NW) div 2 + NW,
+        ARect.Top + (RH - NH) div 2 + NH);
+    ACanvas.StretchDraw(R, FBmp);
+end;                                    //proc
+initialization
+finalization //== ==== ==== ==== ====  FINALIZATION  ==== ==== ==== ====
+    if FBmp <> nil then FreeAndNil(FBmp);
+
+end. // ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
+// Stats: code=96 procs=6
+
+// ------------------------------------------------------------------------------
+// File: uMainForm.dfm  [ASCII]  uMainForm.dfm                                 |
+// Stats: lines=391 code=0 procs=0 consts=0 types=0 globals=0 uses=0           |
+object MainForm: TMainForm
+  Left = 364
+  Top = 123
+  Width = 758
+  Height = 557
+  Caption = 'MainForm'
+  Color = clBtnFace
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -11
+  Font.Name = 'Tahoma'
+  Font.Style = []
+  KeyPreview = True
+  OldCreateOrder = False
+  OnCreate = FormCreate
+  PixelsPerInch = 96
+  TextHeight = 13
+  object splLeft: TSplitter
+    Left = 185
+    Top = 101
+    Width = 10
+    Height = 356
+    Color = clScrollBar
+    ParentColor = False
+  end
+  object splRight: TSplitter
+    Left = 547
+    Top = 101
+    Width = 10
+    Height = 356
+    Align = alRight
+    Color = clScrollBar
+    ParentColor = False
+  end
+  object pnlLeft: TPanel
+    Left = 0
+    Top = 101
+    Width = 185
+    Height = 356
+    Align = alLeft
+    Caption = 'pnlLeft'
+    TabOrder = 0
+    object pnlProductTools: TPanel
+      Left = 1
+      Top = 1
+      Width = 183
+      Height = 100
+      Align = alTop
+      Caption = 'pnlProductTools'
+      TabOrder = 0
+    end
+    object lbProductList: TListBox
+      Left = 1
+      Top = 101
+      Width = 183
+      Height = 254
+      Align = alClient
+      ItemHeight = 13
+      TabOrder = 1
+      OnDblClick = lbProductListDblClick
+    end
+  end
+  object pnlRight: TPanel
+    Left = 557
+    Top = 101
+    Width = 185
+    Height = 356
+    Align = alRight
+    Caption = 'pnlRight'
+    TabOrder = 1
+    object pnlCartTools: TPanel
+      Left = 1
+      Top = 1
+      Width = 183
+      Height = 100
+      Align = alTop
+      TabOrder = 0
+      DesignSize = (
+        183
+        100)
+      object lblLink: TLabel
+        Left = 1
+        Top = 1
+        Width = 181
+        Height = 30
+        Cursor = crHandPoint
+        Align = alTop
+        Alignment = taRightJustify
+        AutoSize = False
+        Caption = 'https://kz.amway.com/p/0001'
+        Color = clBtnFace
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clHotLight
+        Font.Height = -18
+        Font.Name = 'Tahoma'
+        Font.Style = []
+        ParentColor = False
+        ParentFont = False
+        Layout = tlCenter
+        WordWrap = True
+        OnClick = lblLinkClick
+      end
+      object lblCurrentCart: TLabel
+        Left = 1
+        Top = 74
+        Width = 181
+        Height = 25
+        Align = alBottom
+        Alignment = taCenter
+        AutoSize = False
+        Caption = 'CART:'
+        FocusControl = btnSave
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -16
+        Font.Name = 'Tahoma'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object btnSave: TBitBtn
+        Left = 0
+        Top = 30
+        Width = 101
+        Height = 41
+        Anchors = [akLeft, akTop, akRight]
+        Caption = 'SAVE'
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -16
+        Font.Name = 'Tahoma'
+        Font.Style = []
+        ModalResult = 1
+        ParentFont = False
+        TabOrder = 0
+        OnClick = btnSaveClick
+        Glyph.Data = {
+          DE010000424DDE01000000000000760000002800000024000000120000000100
+          0400000000006801000000000000000000001000000000000000000000000000
+          80000080000000808000800000008000800080800000C0C0C000808080000000
+          FF0000FF000000FFFF00FF000000FF00FF00FFFF0000FFFFFF00333333333333
+          3333333333333333333333330000333333333333333333333333F33333333333
+          00003333344333333333333333388F3333333333000033334224333333333333
+          338338F3333333330000333422224333333333333833338F3333333300003342
+          222224333333333383333338F3333333000034222A22224333333338F338F333
+          8F33333300003222A3A2224333333338F3838F338F33333300003A2A333A2224
+          33333338F83338F338F33333000033A33333A222433333338333338F338F3333
+          0000333333333A222433333333333338F338F33300003333333333A222433333
+          333333338F338F33000033333333333A222433333333333338F338F300003333
+          33333333A222433333333333338F338F00003333333333333A22433333333333
+          3338F38F000033333333333333A223333333333333338F830000333333333333
+          333A333333333333333338330000333333333333333333333333333333333333
+          0000}
+        NumGlyphs = 2
+      end
+      object btnClear: TBitBtn
+        Left = 110
+        Top = 30
+        Width = 75
+        Height = 41
+        Anchors = [akLeft, akTop, akRight]
+        Cancel = True
+        Caption = 'CLEAR'
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -13
+        Font.Name = 'Tahoma'
+        Font.Style = []
+        ModalResult = 3
+        ParentFont = False
+        TabOrder = 1
+        OnClick = btnClearClick
+        Glyph.Data = {
+          DE010000424DDE01000000000000760000002800000024000000120000000100
+          0400000000006801000000000000000000001000000000000000000000000000
+          80000080000000808000800000008000800080800000C0C0C000808080000000
+          FF0000FF000000FFFF00FF000000FF00FF00FFFF0000FFFFFF00333333333333
+          333333333333333333333333000033338833333333333333333F333333333333
+          0000333911833333983333333388F333333F3333000033391118333911833333
+          38F38F333F88F33300003339111183911118333338F338F3F8338F3300003333
+          911118111118333338F3338F833338F3000033333911111111833333338F3338
+          3333F8330000333333911111183333333338F333333F83330000333333311111
+          8333333333338F3333383333000033333339111183333333333338F333833333
+          00003333339111118333333333333833338F3333000033333911181118333333
+          33338333338F333300003333911183911183333333383338F338F33300003333
+          9118333911183333338F33838F338F33000033333913333391113333338FF833
+          38F338F300003333333333333919333333388333338FFF830000333333333333
+          3333333333333333333888330000333333333333333333333333333333333333
+          0000}
+        NumGlyphs = 2
+      end
+    end
+    object lbCarts: TListBox
+      Left = 1
+      Top = 101
+      Width = 183
+      Height = 254
+      Align = alClient
+      ItemHeight = 13
+      TabOrder = 1
+    end
+  end
+  object pnlTop: TPanel
+    Left = 0
+    Top = 0
+    Width = 742
+    Height = 101
+    Align = alTop
+    TabOrder = 2
+    object lblInfo: TLabel
+      Left = 1
+      Top = 51
+      Width = 740
+      Height = 49
+      Align = alClient
+      Alignment = taCenter
+      AutoSize = False
+      Caption = 'NO INFORMATION.'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -20
+      Font.Name = 'Tahoma'
+      Font.Style = [fsBold]
+      ParentFont = False
+      Layout = tlBottom
+      WordWrap = True
+      OnDblClick = lbProductListDblClick
+    end
+    object pnlEdits: TPanel
+      Left = 1
+      Top = 1
+      Width = 740
+      Height = 50
+      Align = alTop
+      TabOrder = 0
+      object lblFind: TLabel
+        Left = 0
+        Top = 0
+        Width = 120
+        Height = 19
+        Alignment = taCenter
+        AutoSize = False
+        Caption = 'FIND:'
+        FocusControl = edtFind
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -16
+        Font.Name = 'Tahoma'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object lblRate10000: TLabel
+        Left = 140
+        Top = 0
+        Width = 120
+        Height = 19
+        Alignment = taCenter
+        AutoSize = False
+        Caption = 'Rate 10000 tg:'
+        FocusControl = edtRate10000
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -16
+        Font.Name = 'Tahoma'
+        Font.Style = []
+        ParentFont = False
+      end
+      object lblFeePercent: TLabel
+        Left = 280
+        Top = 0
+        Width = 120
+        Height = 19
+        Alignment = taCenter
+        AutoSize = False
+        Caption = 'Fee %:'
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -16
+        Font.Name = 'Tahoma'
+        Font.Style = []
+        ParentFont = False
+      end
+      object edtFind: TEdit
+        Left = 0
+        Top = 20
+        Width = 120
+        Height = 30
+        CharCase = ecUpperCase
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -18
+        Font.Name = 'Tahoma'
+        Font.Style = []
+        ParentFont = False
+        TabOrder = 0
+      end
+      object edtRate10000: TEdit
+        Left = 140
+        Top = 20
+        Width = 120
+        Height = 30
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -18
+        Font.Name = 'Tahoma'
+        Font.Style = []
+        ParentFont = False
+        TabOrder = 1
+        Text = '2000'
+        OnChange = edtRateChange
+      end
+      object edtFeePercent: TEdit
+        Left = 280
+        Top = 20
+        Width = 120
+        Height = 30
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -18
+        Font.Name = 'Tahoma'
+        Font.Style = []
+        ParentFont = False
+        TabOrder = 2
+        Text = '10 %'
+      end
+      object lbLog: TListBox
+        Left = 410
+        Top = 1
+        Width = 329
+        Height = 48
+        Align = alRight
+        Anchors = [akLeft, akTop, akRight, akBottom]
+        BorderStyle = bsNone
+        Enabled = False
+        ExtendedSelect = False
+        ItemHeight = 13
+        Items.Strings = (
+          '[0000] Starting Logging of app events...'
+          '[0001] Welcome!'
+          '[0002] Loading...')
+        ParentColor = True
+        TabOrder = 3
+      end
+    end
+  end
+  object pnlBottom: TPanel
+    Left = 0
+    Top = 457
+    Width = 742
+    Height = 61
+    Align = alBottom
+    TabOrder = 3
+    object lblStatus: TLabel
+      Left = 1
+      Top = 1
+      Width = 740
+      Height = 59
+      Align = alClient
+      Alignment = taCenter
+      AutoSize = False
+      Caption = 'STATUS OK.'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -20
+      Font.Name = 'Tahoma'
+      Font.Style = []
+      ParentFont = False
+      Layout = tlCenter
+      WordWrap = True
+    end
+  end
+  object pnlCenter: TPanel
+    Left = 195
+    Top = 101
+    Width = 352
+    Height = 356
+    Align = alClient
+    TabOrder = 4
+    object pbMain: TPaintBox
+      Left = 1
+      Top = 1
+      Width = 350
+      Height = 354
+      Align = alClient
+    end
+  end
+  object Timer1: TTimer
+    OnTimer = Timer1Timer
+    Left = 440
+    Top = 477
+  end
+end
+
+// TOTAL MicroShop: files=10 lines=1344 code=410 procs=50 consts=67 types=14 globals=6 uses=65 comment=78 blank=137

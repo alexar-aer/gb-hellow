@@ -1,0 +1,26 @@
+/// MicroShop project goods rows manipulators
+unit uProdRows;
+
+interface
+
+uses
+    SysUtils,
+    Classes,
+    uConsts,
+    uTypes,
+    uTools;
+
+///Split CSVRow into SL Key=Value strings, return SL.Count
+function CSVToSL(const CSV: string; SL: TStringList): Integer;
+function SLToProduct(SL: TStringList): TProduct;
+function SLToCartTotal(SL: TStringList): TCartTotal;
+
+/// Create SL with Goods (CSV) rows
+function GoodsItemsToSL(GoodItems:TGoodsItemDynArray; SL:TStringList): Integer;
+
+interface
+
+implementation
+
+end.
+
