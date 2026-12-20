@@ -9,21 +9,30 @@ uses
     uConsts,
     uTypes;
 
-function LZ(const V: Integer; Width: Integer = 2): string;
+function Max(A, B: TValue): TValue;
+function Min(A, B: TValue): TValue;
+function LZ(const V: TValue; Width: Integer = 2): string; overload;
+function LZ(const V: string; Width: Integer = 2): string; overload;
 function SI0(const S: string; DefVal: Integer = 0): Integer;
 function SI100(const S: string; MaxDecimals: Integer = 2): Integer;
-function LZ100(const V: Integer): string;
+function LZ100(const V: TValue; const DecSep: string =
+    C_DECIMAL_SEP): string;
+function MaxSymbols(const S: string; const Count: Integer = 80):
+    string;
+function TrimComment(const line: string): string;
 function IfThen(const What: Boolean; const IfTrue,
     IfFalse: Integer): Integer; overload;
 function IfThen(const What: Boolean; const IfTrue: string;
-    const IfFalse: string = ''): string; overload;
+    const IfFalse: string): string; overload;
+function DoBounds(const V, A, B: TValue): TValue;
 
 function UrlEncode(const S: string): string;
 function UrlDecode(const S: string): string;
 procedure SplitCSV(const S: string; OutList: TStrings;
-    const Sep: string = CSV_SEPARATOR);
+    const Sep: TCharSet = [CSV_SEPARATOR]);
 
 function GetEmptyCartTotal: TCartTotal;
+function GetEmptyCartGroup: TCartGroup;
 function GetFinYearStart(D: TDateTime): TDateTime;
 
 function LogDate: string; overload;
@@ -31,11 +40,13 @@ function LogDate(const DT: TDateTime): string; overload;
 function YMDToDateDef(const YMD: string; const Def: TDateTime):
     TDateTime;
 function LogFilePath: string;
-procedure WriteLog(const S: string);
-procedure Error(const S: string);
-procedure Debug(const S: string); overload;
-procedure Debug(const S: string; const AValue: TValue); overload;
-procedure Info(const S: string);
+function WriteLog(const S: string; const LogLevel: Integer =
+    C_LOG_INFO): string;
+function Error(const S: string): string;
+function Debug(const S: string): string; overload;
+function Debug(const S: string; const AValue: TValue): string;
+overload;
+function Info(const S: string): string;
 
 /// Find codes in DynArrays and return first index else = C_DEFAULT
 function IndexOf(Arr: TCartsTotalDynArray; Entity:
@@ -46,19 +57,59 @@ function IndexOf(Arr: TProductGroupDynArray; Entity: string):
     Integer; overload;
 function IndexOf(Arr: TCartGroupDynArray; Entity:
     TClientCode): Integer; overload;
+
+function InIndex(const AIndex: Integer; Arr: TIntegerDynArray):
+    Boolean; overload;
+function InIndex(const AIndex: Integer; Arr: TGoodsItemDynArray):
+    Boolean; overload;
+function InIndex(const AIndex: Integer; Arr: TCartGroupDynArray):
+    Boolean; overload;
+function InIndex(const AIndex: Integer; Arr: TProductGroupDynArray):
+    Boolean; overload;
+function InIndex(const AIndex: Integer; Arr: TStringListDynArray):
+    Boolean; overload;
+
+function LogException(E: Exception; const AWhere: string;
+    const ALevel: Integer = C_LOG_CRITICAL): string;
+procedure InstallCriticalFilter;
 implementation
 uses
+    Windows,
     DateUtils;
 var
     FLogInitialized      : Boolean;
     FLogPath             : string = '';
     FStartDate           : TDateTime;
 
-function LZ(const V: Integer; Width: Integer): string;
+function Max(A, B: TValue): TValue;
 begin
-    Result := IntToStr(V);
-    while Length(Result) < Width do Result := '0' + Result;
+    if A > B then Result := A else Result := B;
 end;
+
+function Min(A, B: TValue): TValue;
+begin
+    if A < B then Result := A else Result := B;
+end;
+
+function LZ(const V: TValue; Width: Integer): string;
+begin
+    if V < 0 then
+        Result := '-' + LZ(-V, Max(Width - 1, 1))
+    else begin
+        Result := IntToStr(V);
+        while Length(Result) < Width do Result := '0' + Result;
+    end;                                //else if V < 0
+end;                                    //func
+
+function LZ(const V: string; Width: Integer = 2): string;
+begin
+    if (Length(V) > 0) and (V[1] = '-') then
+        Result := '-' + LZ(Copy(V, 2, MaxInt), Width)
+    else begin
+        Result := Trim(V);
+        while Length(Result) < Width do Result := '0' + Result;
+    end;                                //else if V < 0
+end;                                    //func
 
 function SI0(const S: string; DefVal: Integer): Integer;
 var
@@ -103,21 +154,41 @@ begin
     end;
 end;
 
-function LZ100(const V: Integer): string;
+function LZ100(const V: TValue; const DecSep: string =
+    C_DECIMAL_SEP): string;
 begin
-    Result := LZ(V div 100) + ',' + LZ(V mod 100);
+    Result := LZ(V div 100) + DecSep + LZ(V mod 100);
+end;
+
+function MaxSymbols(const S: string; const Count: Integer = 80):
+    string;
+begin
+    if Count < 0 then
+        Result := Copy(S, Max(Length(S) + Count, 1), -Count)
+    else Result := Copy(S, 1, Count);
+end;                                    //func
+
+function TrimComment(const line: string): string;
+begin
+    Result := Copy(line, 1, Pos(C_COMMENT, line)
+        - Length(C_COMMENT));
 end;
 
 function IfThen(const What: Boolean; const IfTrue,
-    IfFalse: Integer): Integer; overload;
+    IfFalse: Integer): Integer;
 begin
     if What then Result := IfTrue else Result := IfFalse;
 end;
 
 function IfThen(const What: Boolean; const IfTrue: string;
-    const IfFalse: string = ''): string; overload;
+    const IfFalse: string): string;
 begin
     if What then Result := IfTrue else Result := IfFalse;
+end;
+
+function DoBounds(const V, A, B: TValue): TValue;
+begin                                   ///Return A<=V<=B
+    Result := Max(Min(V, B), A);
 end;
 
 function UrlEncode(const S: string): string;
@@ -159,20 +230,21 @@ begin
 end;
 
 procedure SplitCSV(const S: string; OutList: TStrings;
-    const Sep: string = CSV_SEPARATOR);
+    const Sep: TCharSet = [CSV_SEPARATOR]);
 var
     i, start             : Integer;
 begin
     OutList.Clear;
     start := 1;
     for i := 1 to Length(S) do begin
-        if Pos(S[i], Sep) > 0 then begin
+        if (S[i] in Sep) then begin
             OutList.Add(Copy(S, start, i - start));
             start := i + 1;
         end;
     end;
-    OutList.Add(Copy(S, start, Length(S) - start + 1));
-end;
+    // add tail of S
+    OutList.Add(Copy(S, start, MaxInt));
+end;                                    //proc
 
 function GetEmptyCartTotal: TCartTotal;
 begin
@@ -180,6 +252,8 @@ begin
         IsRegistered := True;
         ClientCode := '';
         CartFileName := '';
+        CartDate := Now;
+        ClientOrder := C_ZERO;
         Names := C_ZERO;
         Quantity := C_ZERO;
         PriceRetail := C_ZERO;
@@ -189,8 +263,16 @@ begin
         Rate10000 := C_ZERO;
         Weight100 := C_ZERO;
         Delivery := C_ZERO;
-        CartDate := Now;
     end;                                //with
+end;
+
+function GetEmptyCartGroup: TCartGroup;
+begin
+    with Result do begin
+        ClientCode := '';
+        Expanded := False;
+        CartIdx := C_DEFAULT;
+    end;
 end;
 
 function GetFinYearStart(D: TDateTime): TDateTime;
@@ -221,9 +303,10 @@ begin
     DecodeDate(Result, Y, M, D);
 
     if Length(YMD) >= 8 then begin
-        Y := Si0(copy(YMD, 1, 4), Y);
-        M := Si0(copy(YMD, 5, 2), M);
-        D := Si0(copy(YMD, 7, 2), D);
+        Y := DoBounds(Si0(copy(YMD, 1, 4), Y), 2000, 2099);
+        M := DoBounds(Si0(copy(YMD, 5, 2), M), 1, 12);
+        D := DoBounds(Si0(copy(YMD, 7, 2), D),
+            1, DayOf(EndOfAMonth(Y, M)));
         Result := EncodeDate(Y, M, D);
     end;
 end;
@@ -242,44 +325,46 @@ begin
     Result := FLogPath;
 end;                                    //func
 
-procedure WriteLog(const S: string);
+function WriteLog(const S: string; const LogLevel: Integer =
+    C_LOG_INFO): string;
 var
     f                    : TextFile;
     line                 : string;
 begin
-    if FLogInitialized then begin
+    if ((LogLevel <= C_LOG_LEVEL) or (LogLevel <= C_LOG_ERROR))
+        and FLogInitialized then begin
         line := LogDate + ' ' + S;
         AssignFile(f, LogFilePath);
         if FileExists(LogFilePath) then Append(f) else Rewrite(f);
         try
-            Writeln(f, line);
+            Writeln(f, LogDate + ' ' + S);
         finally
             CloseFile(f);
         end;
     end;                                //if
 end;                                    //proc
 
-procedure Error(const S: string);
+function Error(const S: string): string;
 begin
     if C_LOG_LEVEL >= C_LOG_ERROR then
-        WriteLog('ERROR: ' + S);
+        Result := WriteLog('ERROR: ' + S);
 end;
 
-procedure Debug(const S: string);
+function Debug(const S: string): string;
 begin
     if C_LOG_LEVEL >= C_LOG_DEBUG then
-        WriteLog('DEBUG: ' + S);
+        Result := WriteLog('DEBUG: ' + S);
 end;
 
-procedure Debug(const S: string; const AValue: TValue);
+function Debug(const S: string; const AValue: TValue): string;
 begin
-    Debug(S + '=' + LZ(AValue, C_CLIENT_DIGITS));
+    Result := Debug(S + '=' + LZ(AValue, C_CLIENT_DIGITS));
 end;
 
-procedure Info(const S: string);
+function Info(const S: string): string;
 begin
     if C_LOG_LEVEL >= C_LOG_INFO then
-        WriteLog(' INFO: ' + S);
+        Result := WriteLog(' INFO: ' + S);
 end;
 
 /// Find codes in DynArrays and return first index else = C_DEFAULT
@@ -322,7 +407,7 @@ begin
     Result := C_DEFAULT;
     i := 0;
     while (Result = C_DEFAULT) and (i < Length(Arr)) do begin
-        if SameText(Arr[i].Name, Entity) then
+        if SameText(Arr[i].Group, Entity) then
             Result := i
         else
             Inc(i);
@@ -344,6 +429,74 @@ begin
     end;                                //while
 end;                                    //func
 
+function InIndex(const AIndex: Integer; Arr: TIntegerDynArray):
+    Boolean; overload;
+begin
+    Result := (AIndex >= 0) and (AIndex < Length(Arr));
+end;
+
+function InIndex(const AIndex: Integer; Arr: TGoodsItemDynArray):
+    Boolean; overload;
+begin
+    Result := (AIndex >= 0) and (AIndex < Length(Arr));
+end;
+
+function InIndex(const AIndex: Integer; Arr: TCartGroupDynArray):
+    Boolean;
+begin
+    Result := (AIndex >= 0) and (AIndex < Length(Arr));
+end;
+
+function InIndex(const AIndex: Integer; Arr: TProductGroupDynArray):
+    Boolean; overload;
+begin
+    Result := (AIndex >= 0) and (AIndex < Length(Arr));
+end;
+
+function InIndex(const AIndex: Integer; Arr: TStringListDynArray):
+    Boolean;
+begin
+    Result := (AIndex >= 0) and (AIndex < Length(Arr));
+end;
+
+function LogException(E: Exception; const AWhere: string;
+    const ALevel: Integer = C_LOG_CRITICAL): string;
+begin
+    Result := WriteLog(AWhere + ' ' + E.ClassName + ': ' + E.Message
+        + ' @' + IntToHex(Cardinal(ExceptAddr), 8), ALevel);
+end;
+
+/// Last-chance SEH-фильтр: то, что не поймал ни один try/except
+/// (финализация, чужие потоки). Пишет Critical и тихо завершает процесс.
+
+function CriticalFilter(P: PExceptionRecord): Longint; stdcall;
+begin
+    WriteLog('CRITICAL SEH code=' +
+        IntToHex(Cardinal(P^.ExceptionCode), 8)
+        + ' addr=' + IntToHex(Cardinal(P^.ExceptionAddress), 8)
+        + ' at ' + IntToHex(Cardinal(@P), 8), C_LOG_CRITICAL);
+    Result := EXCEPTION_EXECUTE_HANDLER; /// =1, без диалога Windows
+end;                                    //func
+
+//function CriticalFilter(P: PExceptionPointers): Longint; stdcall;
+//begin
+//    try
+//        WriteLog('CRITICAL SEH code='
+//            + IntToHex(Cardinal(P^.ExceptionRecord^.ExceptionCode), 8)
+//            + ' addr='
+//            + IntToHex(Cardinal(P^.ExceptionRecord^.ExceptionAddress),
+//            8),
+//            C_LOG_CRITICAL);
+//    except
+//    end;
+//    Result := EXCEPTION_EXECUTE_HANDLER;  /// тихое завершение без диалога
+//end;                                    //func
+
+procedure InstallCriticalFilter;
+begin
+    SetUnhandledExceptionFilter(@CriticalFilter);
+end;                                    //proc
+
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 initialization
     if not FLogInitialized then begin
@@ -351,10 +504,15 @@ initialization
         Info('LOGLEVEL @' + LZ(C_LOG_LEVEL, 0) + ' started in: ' +
             LogFilePath);
         FLogInitialized := True;
+        InstallCriticalFilter;
     end else
         Error('Log recreating attempting!');
+
 finalization
-    Info('LOG closed.');
+    try
+        Info('LOG closed.');
+    except
+    end;
     FLogInitialized := False;
 end.
 

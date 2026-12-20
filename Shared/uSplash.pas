@@ -26,12 +26,13 @@ type
         FStart: Cardinal;
         /// 1 UX
         procedure FadeTick(Sender: TObject);
+        procedure FormClick(Sender: TObject);
     public
         constructor Create(AOwner: TComponent); override;
         procedure FadeOut;
     end;                                //TSplashForm = class(TForm)
 
-/// 2 Entry points (вызывать из .dpr)
+    /// 2 Entry points (вызывать из .dpr)
 procedure ShowSplash;
 procedure FadeSplash;
 
@@ -44,7 +45,7 @@ const
 var
     FSplash              : TSplashForm = nil;
 
-{ TSplashForm }
+    { TSplashForm }
 
 constructor TSplashForm.Create(AOwner: TComponent);
 var
@@ -93,6 +94,7 @@ begin
     FTimer.Interval := C_TICK_MS;
     FTimer.Enabled := False;
     FTimer.OnTimer := FadeTick;
+    if FSplash <> nil then FSplash.OnClick := FormClick;
 end;                                    //constructor
 
 procedure TSplashForm.FadeOut;
@@ -129,5 +131,11 @@ begin
     if FSplash <> nil then FSplash.FadeOut;
 end;                                    //proc
 
+procedure TSplashForm.FormClick(Sender: TObject);
+begin
+    FadeSplash;
+end;
+
 end. // ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
 // Stats: code=104 procs=5
+

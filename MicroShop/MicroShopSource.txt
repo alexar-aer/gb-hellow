@@ -1,18 +1,19 @@
 //******************************************************************************
 //----------------------------- Project: MicroShop -----------------------------
 //  Main    : MicroShop.dpr                                                    |
-//  Date    : ??, 17.12.2026 17:55:58                                          |
+//  Date    : ??, 20.12.2026 23:39:48                                          |
 //  Root    : C:\DEV\Projects\gb-hellow\MicroShop\                             |
-//  Files   : 10                                                               |
+//  Files   : 14                                                               |
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 
 // ------------------------------------------------------------------------------
 // File: MicroShop.dpr  [ASCII]  MicroShop.dpr                                 |
-// Stats: lines=22 code=0 procs=0 consts=0 types=0 globals=0 uses=16           |
+// Stats: lines=35 code=0 procs=0 consts=0 types=0 globals=0 uses=29           |
 program MicroShop;
 
 uses
   Forms,
+  SysUtils,
   uMainForm in 'uMainForm.pas' {MainForm},
   uConsts in 'uConsts.pas',
   uTypes in 'uTypes.pas',
@@ -20,26 +21,37 @@ uses
   uProdCache in 'uProdCache.pas',
   uCartMgr in 'uCartMgr.pas',
   uSplash in '..\Shared\uSplash.pas',
-  uDesktop in '..\Shared\uDesktop.pas';
+  uDesktop in '..\Shared\uDesktop.pas',
+  uProdRows in 'uProdRows.pas',
+  uPalette in '..\Shared\uPalette.pas',
+  uGroups in 'uGroups.pas',
+  uClientPrices in 'uClientPrices.pas';
 
 {$R *.res}
 
 begin
-  Application.Initialize;
-  Application.Title := 'MicroShop';
-  Application.CreateForm(TMainForm, MainForm);
-  Application.Run;
+    Application.Initialize;
+    Application.Title := 'MicroShop';
+    Application.CreateForm(TMainForm, MainForm);
+  ShowSplash;
+    try
+        Application.Run;
+    except
+        on E: Exception do
+            WriteLog('CRITICAL[run]: ' + E.ClassName + ': ' +
+                E.Message,
+                C_LOG_CRITICAL);
+    end;
 end.
 
 
 // ------------------------------------------------------------------------------
 // File: uMainForm.pas  [ANSI-1251]  uMainForm.pas                             |
-// Stats: lines=406 code=118 procs=15 consts=0 types=1 globals=1 uses=19       |
-/// MicroShop main form module
+// Stats: lines=1104 code=401 procs=46 consts=0 types=1 globals=27 uses=25     |
+/// MicroShop main form: TreeView groups/clients, colored product list
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 unit uMainForm;
-
 interface
-
 uses
     Windows,
     Messages,
@@ -53,13 +65,19 @@ uses
     StdCtrls,
     ExtCtrls,
     ShellAPI,
+    Buttons,
     JPEG,
+    ComCtrls,
     uConsts,
     uTypes,
     uTools,
     uProdCache,
     uCartMgr,
-    Buttons;
+    uDesktop,
+    uSplash,
+    uGroups,
+    uClientPrices,
+    uPalette;
 
 type
     TMainForm = class(TForm)
@@ -69,10 +87,12 @@ type
         pnlBottom: TPanel;
         pnlCenter: TPanel;
         pnlEdits: TPanel;
-        splLeft: TSplitter;
-        splRight: TSplitter;
         pnlProductTools: TPanel;
         pnlCartTools: TPanel;
+        splLeft: TSplitter;
+        splRight: TSplitter;
+        splProductTool: TSplitter;
+        splClients: TSplitter;
         pbMain: TPaintBox;
         lbProductList: TListBox;
         lbCarts: TListBox;
@@ -80,170 +100,875 @@ type
         lblStatus: TLabel;
         lblLink: TLabel;
         lblFind: TLabel;
-        edtFind: TEdit;
         lblRate10000: TLabel;
+        lblFeePercent: TLabel;
+        lblCurrentCart: TLabel;
+        lblCurrentGroup: TLabel;
+        edtFind: TEdit;
         edtRate10000: TEdit;
         edtFeePercent: TEdit;
-        lblFeePercent: TLabel;
         lbLog: TListBox;
         btnSave: TBitBtn;
         btnClear: TBitBtn;
         Timer1: TTimer;
-        lblCurrentCart: TLabel;
+        chkAllCheck: TCheckBox;
+        chkUncheckAll: TCheckBox;
+        tvGroups: TTreeView;
+        tvClients: TTreeView;
         procedure FormCreate(Sender: TObject);
         procedure FormDestroy(Sender: TObject);
         procedure Timer1Timer(Sender: TObject);
         procedure pbMainPaint(Sender: TObject);
         procedure lblLinkClick(Sender: TObject);
         procedure edtRateChange(Sender: TObject);
-        procedure lbCartsDblClick(Sender: TObject);
         procedure btnSaveClick(Sender: TObject);
         procedure btnClearClick(Sender: TObject);
         procedure lbProductListDblClick(Sender: TObject);
+        procedure lbCartsDblClick(Sender: TObject);
+        procedure edtFindChange(Sender: TObject);
+        procedure chkAllCheckClick(Sender: TObject);
+        procedure chkUncheckAllClick(Sender: TObject);
+        procedure FormResize(Sender: TObject);
+        procedure FormKeyDown(Sender: TObject; var Key: Word;
+            Shift: TShiftState);
+        procedure FormKeyPress(Sender: TObject; var Key: Char);
+        procedure lblInfoDblClick(Sender: TObject);
+        procedure lbCartsClick(Sender: TObject);
+        procedure lblLinkMouseMove(Sender: TObject; Shift:
+            TShiftState; X,
+            Y: Integer);
+        procedure tvClientsCustomDrawItem(Sender: TCustomTreeView;
+            Node: TTreeNode; State: TCustomDrawState; var DefaultDraw:
+                Boolean);
     private
-        //    pnlLeft, pnlRight, pnlTop, pnlBottom: TPanel;
-        //	pnlCenter, pnlEdits, pnlProductTools, pnlCartTools: TPanel;
-        //    splLeft, splRight: TSplitter;
-        //	lbProductList, lbCarts: TListBox;
-        //    pbMain: TPaintBox;
-        //    lblInfo, lblLink, lblStatus: TLabel;
-        //    lblFind, lblRate10000, lblFeePercent, lblCurrentCart: TLabel;
-        //	edtFind, edtRate10000, edtFeePercent: TEdit;
-        //    btnSave, btnClear: TButton;
-        //    Timer1: TTimer;
-
         FCartMgr: TCartMgr;
-        FRoot, FPricesDir, FImagesDir, FWebDir, FCartsDir, FLogsDir:
-            string;
+        FRoot, FPricesDir, FImagesDir,
+            FWebDir, FCartsDir, FLogsDir: string;
         FCurrentImg: TBitmap;
-        FCurrentArt: string;
-
+        FBaseTree: TGroupTree;
+        FClientTrees: array of TGroupTree;
+        FListItems: TIntegerDynArray;   /// индексы в Tree.Cache
+        FListTree: TGroupTree;          /// источник текущего списка
+        FListArticles: TStringList;
+        FClientPriced: TStringList;     /// артикулы клиентского прайса
+        FClientCodes: TStringList;
+        FMarkArts, FSeenCarts: TStringList;  //жирное выделение особых позиций
+        FGroupBack: TColor;
+        FListBacks: array of TColor;
+        FFilter: string;
+        FStartedAt: Cardinal;
         procedure LoadImage(const Art: string);
+        procedure RefreshGroupTrees;
+        procedure FillTvGroups;
+        procedure AddGroupNode(AParent: TTreeNode; ANode: TGroupNode);
+        procedure tvGroupsChange(Sender: TObject; Node: TTreeNode);
+        procedure RefreshClientTrees;
+        procedure tvClientsChange(Sender: TObject; Node: TTreeNode);
+        procedure tvClientsDblClick(Sender: TObject);
         procedure RefreshProductList;
         procedure RefreshCartList;
+        procedure RefreshClientPriced;
+        procedure UpdateGroupColor;
+        procedure lbProductListDrawItem(Control: TWinControl;
+            Index: Integer; Rect: TRect; State: TOwnerDrawState);
+        procedure Log(const S: string; const LogLevel: Integer =
+            C_LOG_INFO);
+        procedure SelectProduct(AIndex: Integer);
+        procedure ShowProductInfo(AIndex: Integer);
+        procedure EditCartItem(AIndex: Integer);
+        procedure EditProductPrice(AIndex: Integer);
         procedure AddToCart(const Art: string);
+        procedure ChangeQty(ADelta: Integer);
+        procedure NewCartRequest;
+        procedure OpenCartForClient(const ACode: string);
         procedure CheckAndLoadGoods;
+        procedure UpdateStatus;
+        procedure RebuildMarks;         //особое выделение строк листов
     public
+        CurrentProductIdx: Integer;
+        CurrentProductArticule: TArticule;
+        procedure AppException(Sender: TObject; E: Exception);
     end;
 
 var
     MainForm             : TMainForm;
 
 implementation
-
 {$R *.dfm}
-// DFM is bypassed via dynamic creation, but required by Delphi IDE if not removed.
-// To compile without DFM, remove {$R *.dfm} and ensure FormCreate handles all UI.
+
+{ ==== lifecycle ==== }
 
 procedure TMainForm.FormCreate(Sender: TObject);
 begin
-    MainForm.DoubleBuffered := True;
+    Application.OnException := AppException;
+    InstallCriticalFilter;
+    DoubleBuffered := True;
     pnlCenter.DoubleBuffered := True;
-
     FRoot := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)))
         + C_FOLDER_ROOT;
-    FPricesDir := IncludeTrailingPathDelimiter(FRoot + DirSep +
+    FPricesDir := IncludeTrailingPathDelimiter(FRoot + C_DIR_SEP +
         C_FOLDER_PRICES);
-    FImagesDir := IncludeTrailingPathDelimiter(FRoot + DirSep +
+    FImagesDir := IncludeTrailingPathDelimiter(FRoot + C_DIR_SEP +
         C_FOLDER_IMAGES);
-    FWebDir := IncludeTrailingPathDelimiter(FRoot + DirSep +
+    FWebDir := IncludeTrailingPathDelimiter(FRoot + C_DIR_SEP +
         C_FOLDER_WEB);
-    FCartsDir := IncludeTrailingPathDelimiter(FRoot + DirSep +
+    FCartsDir := IncludeTrailingPathDelimiter(FRoot + C_DIR_SEP +
         C_FOLDER_CARTS);
-    FLogsDir := IncludeTrailingPathDelimiter(FRoot + DirSep +
+    FLogsDir := IncludeTrailingPathDelimiter(FRoot + C_DIR_SEP +
         C_FOLDER_LOGS);
-
     ForceDirectories(FPricesDir);
     ForceDirectories(FImagesDir);
     ForceDirectories(FWebDir);
     ForceDirectories(FCartsDir);
     ForceDirectories(FLogsDir);
-
-    FCartMgr := TCartMgr.Create(FLogsDir + C_JOURNAL_FILE);
-    if FileExists(FCartMgr.JournalPath) then
-        lbLog.Items.LoadFromFile(FCartMgr.JournalPath);
+    uDesktop.PathImages := FImagesDir;
+    ClientPricesDir := FPricesDir;
+    FCartMgr := TCartMgr.Create(FCartsDir, FLogsDir + C_JOURNAL_FILE);
+    if FileExists(FCartMgr.JournalFile) then
+        lbLog.Items.LoadFromFile(FCartMgr.JournalFile);
     FCurrentImg := TBitmap.Create;
-
+    FListArticles := TStringList.Create;
+    FClientPriced := TStringList.Create;
+    FClientCodes := TStringList.Create;
+    FBaseTree := TGroupTree.Create;
+    CurrentProductIdx := C_DEFAULT;
+    CurrentProductArticule := '';
+    /// списки: владелец-отрисовка для цвета/жирного/акцента
+    lbProductList.Style := lbOwnerDrawFixed;
+    lbProductList.OnDrawItem := lbProductListDrawItem;
+    tvGroups.OnChange := tvGroupsChange;
+    tvClients.OnChange := tvClientsChange;
+    tvClients.OnDblClick := tvClientsDblClick;
+    OnKeyDown := FormKeyDown;
+    OnKeyPress := FormKeyPress;
+    pnlLeft.Width := ClientWidth div 4;
+    pnlRight.Width := ClientWidth div 4;
     lblInfo.Caption := 'Выберите товар';
     edtRate10000.Text := IntToStr(C_RATE_10000TENGE);
     lblRate10000.Caption := '&Kурс 10000 тенге:';
+    edtFeePercent.Text := IntToStr(C_FEE_COMISSION) + ' %';
+    lblFeePercent.Caption := 'Комиссия %';
     btnSave.Caption := 'Сохранить заказ';
     btnClear.Caption := 'Очистить';
-
     Timer1.Interval := C_Timer_Interval;
-
+    Log('MicroShop started.');
     CheckAndLoadGoods;
-    RefreshProductList;
-end;
+    RefreshGroupTrees;
+    RefreshClientTrees;
+    RefreshCartList;
+    FStartedAt := GetTickCount;
+    Timer1.Tag := 2500;
+end;                                    //proc
 
 procedure TMainForm.FormDestroy(Sender: TObject);
+var
+    i                    : Integer;
 begin
     Timer1.Enabled := False;
-    ClearCache;
-    FCurrentImg.Free;
-    FCartMgr.Free;
-end;
+    try
+        lbProductList.Clear;
+        lbCarts.Clear;
+        tvGroups.Items.Clear;
+        tvClients.Items.Clear;
+        ClearCache;
+        for i := 0 to High(FClientTrees) do FClientTrees[i].Free;
+        FBaseTree.Free;
+    except
+        on E: Exception do
+            LogException(E, 'EXC[Destroy.cache]:', C_LOG_ERROR);
+    end;
+    try
+        FreeAndNil(FCurrentImg);
+    except
+    end;
+    try
+        FreeAndNil(FListArticles);
+    except
+    end;
+    try
+        FreeAndNil(FClientPriced);
+    except
+    end;
+    try
+        FreeAndNil(FClientCodes);
+    except
+    end;
+    try
+        FreeAndNil(FCartMgr);
+    except
+    end;
+    try
+        Log('MicroShop closed.');
+    except
+    end;
+end;                                    //proc
+
+procedure TMainForm.AppException(Sender: TObject; E: Exception);
+begin
+    LogException(E, 'EXC[VCL.OnException]:');
+end;                                    //proc
+
+{ ==== goods loading ==== }
 
 procedure TMainForm.CheckAndLoadGoods;
-var
-    fn                   : string;
-    fAge                 : Integer;
 begin
-    fn := FPricesDir + CSV_FILE_NAME;
-    if FileExists(fn) then begin
-        fAge := FileAge(fn);
-        if (fAge <> -1) and (FileDateToDateTime(fAge) > LastModify)
-            then begin
-            LoadGoods(fn);
+    if FileExists(FPricesDir + CSV_FILE_NAME) then begin
+        if FileDateToDateTime(FileAge(FPricesDir + CSV_FILE_NAME)) >
+            LastModify then begin
+            LoadGoods(FPricesDir + CSV_FILE_NAME);
             SaveWebGoods(FWebDir + C_WEB_GOODS_NAME,
                 SI0(edtRate10000.Text));
-            RefreshProductList;
+            RefreshGroupTrees;
+            RefreshClientPriced;
+            if CurrentProductArticule <> '' then begin
+                CurrentProductIdx :=
+                    FindProduct(CurrentProductArticule);
+                if InIndex(CurrentProductIdx, GoodsCache) then
+                    ShowProductInfo(CurrentProductIdx);
+            end;
+            lblStatus.Caption :=
+                Format('Загружено: %d тов. / пропущено: %d',
+                [Length(GoodsCache), LastDropped]);
+            Log('Goods loaded: ' + LZ(Length(GoodsCache)) +
+                ', skipped '
+                + LZ(LastDropped) + '.', C_LOG_INFO);
+            pbMain.Invalidate;
         end;
-    end;
-end;
+    end else
+        Error('GOODS File [' + FPricesDir + CSV_FILE_NAME +
+            '] not found!');
+end;                                    //proc
 
 procedure TMainForm.Timer1Timer(Sender: TObject);
+var
+    Elapsed              : Cardinal;
 begin
-    CheckAndLoadGoods;
-end;
+    try
+        CheckAndLoadGoods;
+        if Timer1.Tag > 0 then begin
+            Elapsed := GetTickCount - FStartedAt;
+            if Integer(Elapsed) >= Timer1.Tag then begin
+                FadeSplash;
+                Timer1.Tag := 0;
+            end;
+        end;
+    except
+        on E: Exception do
+            LogException(E, 'EXC[Timer1]:', C_LOG_ERROR);
+    end;
+end;                                    //proc
+
+{ ==== group trees ==== }
+
+procedure TMainForm.RefreshGroupTrees;
+var
+    i, n                 : Integer;
+    codes                : TStringList;
+    cache                : TStringListDynArray;
+    sel                  : string;
+begin
+    sel := '';
+    if tvGroups.Selected <> nil then
+        sel := TGroupNode(tvGroups.Selected.Data).Path;
+    for i := 0 to High(FClientTrees) do FClientTrees[i].Free;
+    SetLength(FClientTrees, 0);
+    /// корень = имя текущего прайса
+    FBaseTree.Build(ExtractFileName(CSV_FILE_NAME), GoodsCache,
+        False);
+    /// клиентские прайсы — отдельные корневые группы
+    codes := TStringList.Create;
+    try
+        ListClientPriceCodes(codes);
+        SetLength(FClientTrees, codes.Count);
+        for i := 0 to codes.Count - 1 do begin
+            FClientTrees[i] := TGroupTree.Create;
+            SetLength(cache, 0);
+            LoadGoodsInto(cache, ClientPriceFile(codes[i]));
+            FClientTrees[i].Build(ClientPriceName(codes[i]), cache,
+                True);
+        end;
+    finally
+        codes.Free;
+    end;
+    FillTvGroups;
+    n := 0;
+    while (n < tvGroups.Items.Count) and (sel <> '')
+        and (TGroupNode(tvGroups.Items[n].Data).Path <> sel) do
+        Inc(n);
+    if n < tvGroups.Items.Count then tvGroups.Items[n].Selected := True
+    else if tvGroups.Items.Count > 0 then
+        tvGroups.Items[0].Selected := True;
+end;                                    //proc
+
+procedure TMainForm.AddGroupNode(AParent: TTreeNode; ANode:
+    TGroupNode);
+var
+    tn                   : TTreeNode;
+    i                    : Integer;
+begin
+    tn := tvGroups.Items.AddChildObject(AParent,
+        ANode.Name + ' (' + LZ(ANode.SubCount, 1) + ')', ANode);
+    for i := 0 to High(ANode.Kids) do AddGroupNode(tn, ANode.Kids[i]);
+end;                                    //proc
+
+procedure TMainForm.FillTvGroups;
+var
+    i                    : Integer;
+    tn                   : TTreeNode;
+begin
+    tvGroups.Items.BeginUpdate;
+    try
+        tvGroups.Items.Clear;
+        tn := tvGroups.Items.AddChildObject(nil, FBaseTree.Root.Name,
+            FBaseTree.Root);
+        for i := 0 to High(FBaseTree.Root.Kids) do
+            AddGroupNode(tn, FBaseTree.Root.Kids[i]);
+        tn.Expand(False);
+        for i := 0 to High(FClientTrees) do begin
+            tn := tvGroups.Items.AddChildObject(nil,
+                FClientTrees[i].Root.Name,
+                FClientTrees[i].Root);
+            tn.Expand(False);
+        end;
+    finally
+        tvGroups.Items.EndUpdate;
+    end;
+end;                                    //proc
+
+procedure TMainForm.tvGroupsChange(Sender: TObject; Node: TTreeNode);
+begin
+    if Node = nil then Exit;
+    lblCurrentGroup.Caption := 'GROUP: '
+        + TGroupNode(Node.Data).Path;
+    UpdateGroupColor;
+    RefreshProductList;
+end;                                    //proc
+
+procedure TMainForm.UpdateGroupColor;
+var
+    node                 : TGroupNode;
+    html                 : string;
+begin
+    node := nil;
+    if tvGroups.Selected <> nil then
+        node := TGroupNode(tvGroups.Selected.Data);
+    html := '';
+    if node <> nil then html := node.EffectiveColor;
+    /// цвет из прайса (#RRGGBB); нет — системный/гамма
+    FGroupBack := ParseColor(html, ListBack);
+    lbProductList.Color := FGroupBack;
+    lbProductList.Font.Color := ContrastColor(FGroupBack);
+    lbProductList.Invalidate;
+end;                                    //proc
+
+procedure TMainForm.chkAllCheckClick(Sender: TObject);
+begin
+    tvGroups.FullCollapse;
+end;                                    //proc
+
+procedure TMainForm.chkUncheckAllClick(Sender: TObject);
+begin
+    tvGroups.FullExpand;
+end;                                    //proc
+
+{ ==== product list ==== }
 
 procedure TMainForm.RefreshProductList;
 var
-    i                    : Integer;
-    grp, lastGrp         : string;
+    node                 : TGroupNode;
+    idxArr               : TIntegerDynArray;
+    i, k                 : Integer;
+    SL                   : TStringList;
+    art, nm              : string;
 begin
+    FListTree := nil;
+    SetLength(FListItems, 0);
+    FListArticles.Clear;
     lbProductList.Items.BeginUpdate;
     try
         lbProductList.Clear;
-        lastGrp := '';
-        for i := 0 to High(GoodsCache) do begin
-            grp := GoodsCache[i].Values[C_X_GROUP];
-            if grp <> lastGrp then begin
-                lbProductList.Items.Add('[' + grp + ']');
-                lastGrp := grp;
+        if tvGroups.Selected <> nil then begin
+            node := TGroupNode(tvGroups.Selected.Data);
+            FListTree := node.Tree;
+            node.Collect(idxArr); /// текущая группа + все вложенные
+            for k := 0 to High(idxArr) do begin
+                SL := FListTree.Cache[idxArr[k]];
+                if SL = nil then Continue;
+                art := SL.Values[C_X_ARTICULE];
+                nm := SL.Values[C_X_NAME];
+                if (FFilter <> '') and (Pos(FFilter, UpperCase(art)) =
+                    0)
+                    and (Pos(FFilter, UpperCase(nm)) = 0) then
+                    Continue;
+                i := Length(FListItems);
+                SetLength(FListItems, i + 1);
+                FListItems[i] := idxArr[k];
+                FListArticles.Add(art);
+                lbProductList.Items.Add(art + C_SPACE + nm);
             end;
-            lbProductList.Items.AddObject(
-                GoodsCache[i].Values[C_X_ARTICULE] + C_SPACE +
-                Copy(GoodsCache[i].Values[C_X_NAME], 1,
-                    C_StringMaxLen),
-                TObject(i)
-                );
         end;
     finally
         lbProductList.Items.EndUpdate;
     end;
-end;
+    lbProductList.Invalidate;
+end;                                    //proc
+
+procedure TMainForm.lbProductListDrawItem(Control: TWinControl;
+    Index: Integer; Rect: TRect; State: TOwnerDrawState);
+var
+    lb                   : TListBox;
+    art                  : string;
+    back, fc             : TColor;
+begin
+    lb := Control as TListBox;
+    art := '';
+    if (Index >= 0) and (Index < FListArticles.Count) then
+        art := FListArticles[Index];
+    back := lb.Color;
+    if odSelected in State then back := DarkenColor(back, 70);
+    fc := ContrastColor(back);
+    /// акцентный цвет — товар есть в клиентском прайсе
+    if FClientPriced.IndexOf(art) >= 0 then
+        fc := AccentColor(lb.Color);
+    lb.Canvas.Brush.Color := back;
+    lb.Canvas.Font.Color := fc;
+    /// жирный — товар в текущей корзине
+    if FCartMgr.IndexOfItem(art) >= 0 then
+        lb.Canvas.Font.Style := [fsBold]
+    else lb.Canvas.Font.Style := [];
+    lb.Canvas.FillRect(Rect);
+    lb.Canvas.TextOut(Rect.Left + 2, Rect.Top + 1, lb.Items[Index]);
+    lb.Canvas.Font.Style := [];
+end;                                    //proc
+
+procedure TMainForm.SelectProduct(AIndex: Integer);
+begin
+    if (FListTree <> nil) and InIndex(AIndex, FListTree.Cache) then
+        begin
+        CurrentProductIdx := AIndex;
+        CurrentProductArticule :=
+            FListTree.Cache[AIndex].Values[C_X_ARTICULE];
+        ShowProductInfo(AIndex);
+        LoadImage(CurrentProductArticule);
+        pbMain.Invalidate;
+    end;
+end;                                    //proc
+
+procedure TMainForm.ShowProductInfo(AIndex: Integer);
+var
+    SL                   : TStringList;
+    rate, price          : TValue;
+    art, nm, key         : string;
+begin
+    if (FListTree = nil) or not InIndex(AIndex, FListTree.Cache) then
+        Exit;
+    SL := FListTree.Cache[AIndex];
+    art := SL.Values[C_X_ARTICULE];
+    rate := SI0(edtRate10000.Text);
+    key := IfThen(FCartMgr.Current.IsRegistered, C_X_BUY, C_X_RETAIL);
+    price := SI0(SL.Values[key]);
+    nm := SL.Values[C_X_NAME]
+        + IfThen(FCartMgr.Current.IsRegistered, ' VIP', '');
+    lblInfo.Caption := art + C_SPACE + nm + ' | ' + LZ(price) +
+        ' тг / '
+        + LZ(price * rate div 10000, 1) + ' руб';
+    lblLink.Caption := SL.Values[C_X_URL];
+    CurrentProductArticule := art;
+    Info('Selected: ' + art);
+end;                                    //proc
+
+procedure TMainForm.lbProductListDblClick(Sender: TObject);
+var
+    i                    : Integer;
+begin
+    i := lbProductList.ItemIndex;
+    if InIndex(i, FListItems) then
+        AddToCart(FListTree.Cache[FListItems[i]].Values[C_X_ARTICULE])
+end;                                    //proc
+
+procedure TMainForm.edtFindChange(Sender: TObject);
+begin
+    FFilter := UpperCase(Trim(edtFind.Text));
+    RefreshProductList;
+end;                                    //proc
+
+{ ==== client prices editing ==== }
+
+procedure TMainForm.EditProductPrice(AIndex: Integer);
+var
+    SL                   : TStringList;
+    art, key, s, code    : string;
+    base, cur, v         : TValue;
+    reg                  : Boolean;
+begin
+    code := FCartMgr.Current.ClientCode;
+    if (code = '') or not InIndex(AIndex, FListItems) then Exit;
+    SL := FListTree.Cache[FListItems[AIndex]];
+    art := SL.Values[C_X_ARTICULE];
+    reg := FCartMgr.Current.IsRegistered;
+    key := IfThen(reg, C_X_BUY, C_X_RETAIL);
+    base := SI0(SL.Values[key]);
+    cur := GetClientPrice(code, art, key, base);
+    s := IntToStr(cur);
+    if InputQuery('Цена ' + art, IfThen(reg, 'Buy', 'Retail')
+        + ' (тенге, стандарт ' + IntToStr(base) + '):', s) then begin
+        v := SI0(s, cur);
+        if v = base then
+            RemoveClientPrice(code, art)
+        else
+            SetClientPrice(code, SL, key, v);
+        RefreshClientPriced;
+        RefreshGroupTrees;
+        RefreshProductList;
+        Log('Price ' + art + ' -> ' + LZ(v, 1), C_LOG_INFO);
+    end;
+end;                                    //proc
+
+procedure TMainForm.RefreshClientPriced;
+begin
+    if FCartMgr.Current.ClientCode <> '' then
+        ClientPricedArticles(FCartMgr.Current.ClientCode,
+            FClientPriced)
+    else FClientPriced.Clear;
+    lbProductList.Invalidate;
+end;                                    //proc
+
+{ ==== clients tree / carts ==== }
+
+procedure TMainForm.RefreshClientTrees;
+var
+    i                    : Integer;
+    sr                   : TSearchRec;
+    tn                   : TTreeNode;
+    code, fn, cname      : string;
+begin
+    FClientCodes.Clear;
+    for i := 0 to High(FCartMgr.Clients) do
+        if FClientCodes.IndexOf(FCartMgr.Clients[i].ClientCode) < 0
+            then
+            FClientCodes.Add(FCartMgr.Clients[i].ClientCode);
+    ListClientPriceCodes(FClientCodes);
+    tvClients.Items.BeginUpdate;
+    try
+        tvClients.Items.Clear;
+        for i := 0 to FClientCodes.Count - 1 do begin
+            code := FClientCodes[i];
+            cname := C_CLIENT_PREFIX + LZ(code, C_CLIENT_DIGITS
+                + IfThen((code <> '') and (code[1] = '+'), 2, 0));
+            tn := tvClients.Items.AddChildObject(nil, cname
+                + IfThen(FCartMgr.ClientIsRegistered(code), ' [VIP]',
+                ' [клиент]'),
+                Pointer(i + 1));
+            if FindFirst(FCartsDir + C_CART_PREFIX + cname + '*'
+                + C_CLIENT_EXT, faAnyFile, sr) = 0 then begin
+                try
+                    repeat
+                        if (sr.Attr and faDirectory) = 0 then
+                            tvClients.Items.AddChildObject(tn,
+                                sr.Name, nil);
+                    until FindNext(sr) <> 0;
+                finally
+                    FindClose(sr);
+                end;
+            end;
+            fn := ClientPriceName(code);
+            if FileExists(FPricesDir + fn) then
+                tvClients.Items.AddChildObject(tn, fn, Pointer(-1));
+        end;
+    finally
+        tvClients.Items.EndUpdate;
+    end;
+end;                                    //proc
+
+procedure TMainForm.tvClientsChange(Sender: TObject; Node: TTreeNode);
+var
+    fn                   : string;
+begin
+    if (Node = nil) then Exit;
+    if (Node.Parent = nil) then begin
+        RebuildMarks;
+        UpdateStatus;
+    end else begin
+        fn := FCartsDir + Node.Text;
+        /// строка старого файла корзины есть на диске -> товары в lbCarts
+        if (Integer(Node.Data) = 0) and FileExists(fn) then begin
+            FCartMgr.LoadCartFromFile(fn);
+            FCartMgr.CalcTotals(SI0(edtRate10000.Text));
+            FSeenCarts.Add(fn);
+            RebuildMarks;
+            RefreshProductList;
+            RefreshCartList;
+            UpdateStatus;
+            Log('Cart loaded: ' + Node.Text, C_LOG_INFO);
+        end;
+    end;                                //else if
+end;                                    //proc
+
+procedure TMainForm.tvClientsDblClick(Sender: TObject);
+var
+    Node                 : TTreeNode;
+    code, fn             : string;
+begin
+    Node := tvClients.Selected;
+    if Node = nil then Exit;
+    if (Node.Parent <> nil) and (Integer(Node.Data) = 0) then begin
+        /// двойной клик по корзине: новый код + товары из файла
+        fn := FCartsDir + Node.Text;
+        if not FileExists(fn) then Exit;
+        code := FCartMgr.Current.ClientCode;
+        if InputQuery('Новая корзина?',
+            'Введите код клиента или телефон (+7...):', code) then
+                begin
+            FCartMgr.SetClient(code);
+            FCartMgr.LoadCartFromFile(fn);
+            FCartMgr.CalcTotals(SI0(edtRate10000.Text));
+            RefreshClientPriced;
+            RefreshCartList;
+            RefreshProductList;
+            UpdateStatus;
+            Log('Cart reopened as ' + code + ': ' + Node.Text,
+                C_LOG_INFO);
+        end;
+    end else if Node.Parent = nil then
+        OpenCartForClient(FClientCodes[Integer(Node.Data) - 1]);
+end;                                    //proc
+
+procedure TMainForm.RefreshCartList;
+var
+    i, idx               : Integer;
+begin
+    lbCarts.Items.BeginUpdate;
+    try
+        lbCarts.Clear;
+        for i := 0 to High(FCartMgr.Items) do begin
+            idx := FindProduct(FCartMgr.Items[i].Articule);
+            lbCarts.Items.Add(LZ(FCartMgr.Items[i].Qty, 2) + C_SPACE
+                + C_KEY_VALUE_SEP + C_SPACE
+                + FCartMgr.Items[i].Articule
+                + C_SPACE + GetProductName(idx));
+        end;
+    finally
+        lbCarts.Items.EndUpdate;
+    end;
+    if FCartMgr.Current.ClientCode <> '' then
+        lblCurrentCart.Caption := 'Текущая:' +
+            FCartMgr.Current.ClientCode
+    else lblCurrentCart.Caption := 'Корзина пуста';
+    lbProductList.Invalidate;           /// жирный шрифт обновился
+end;                                    //proc
+
+procedure TMainForm.lbCartsDblClick(Sender: TObject);
+begin
+    EditCartItem(lbCarts.ItemIndex);
+end;                                    //proc
+
+procedure TMainForm.OpenCartForClient(const ACode: string);
+var
+    code                 : string;
+begin
+    code := ACode;
+    if InputQuery('Новая корзина?',
+        'Введите код клиента или телефон (+7...):', code) then begin
+        FCartMgr.SetClient(code);
+        FCartMgr.CalcTotals(SI0(edtRate10000.Text));
+        Log('Новая корзина: ' + FCartMgr.Current.ClientCode);
+        RefreshClientPriced;
+        RefreshCartList;
+        RefreshProductList;
+        UpdateStatus;
+    end;
+end;                                    //proc
+
+{ ==== cart operations ==== }
+
+procedure TMainForm.AddToCart(const Art: string);
+var
+    code                 : string;
+begin
+    if Art = '' then Exit;
+    if FCartMgr.Current.ClientCode = '' then begin
+        code := '';
+        if not InputQuery('Новая корзина?',
+            'Введите код клиента или телефон (+7...):', code) then
+            Exit;
+        FCartMgr.SetClient(code);
+        RefreshClientPriced;
+    end;
+    FCartMgr.AddItem(Art, 1);
+    FCartMgr.CalcTotals(SI0(edtRate10000.Text));
+    Info('+' + Art + ' (всего ' + LZ(FCartMgr.Current.Quantity) +
+        ')');
+    RefreshCartList;
+    UpdateStatus;
+end;                                    //proc
+
+procedure TMainForm.ChangeQty(ADelta: Integer);
+var
+    i                    : Integer;
+begin
+    i := lbCarts.ItemIndex;
+    if not InIndex(i, FCartMgr.Items) then Exit;
+    FCartMgr.Items[i].Qty := FCartMgr.Items[i].Qty + ADelta;
+    if FCartMgr.Items[i].Qty < 1 then FCartMgr.Items[i].Qty := 1;
+    FCartMgr.CalcTotals(SI0(edtRate10000.Text));
+    RefreshCartList;
+    UpdateStatus;
+    lbCarts.ItemIndex := i;
+end;                                    //proc
+
+procedure TMainForm.EditCartItem(AIndex: Integer);
+var
+    s                    : string;
+    q                    : Integer;
+begin
+    if not InIndex(AIndex, FCartMgr.Items) then Exit;
+    s := IntToStr(FCartMgr.Items[AIndex].Qty);
+    if InputQuery('Количество', 'Введите кол-во (0 — удалить):', s)
+        then begin
+        q := SI0(s, 0);
+        if q <= 0 then FCartMgr.RemoveItem(AIndex)
+        else FCartMgr.Items[AIndex].Qty := q;
+        FCartMgr.CalcTotals(SI0(edtRate10000.Text));
+        RefreshCartList;
+        UpdateStatus;
+    end;
+end;                                    //proc
+
+procedure TMainForm.NewCartRequest;
+var
+    code                 : string;
+    dlg                  : TForm;
+    res                  : TModalResult;
+    i                    : Integer;
+    btn                  : TButton;
+begin
+    if Length(FCartMgr.Items) > 0 then begin
+        dlg := CreateMessageDialog('Сохранить корзину '
+            + FCartMgr.Current.ClientCode + '?',
+            mtConfirmation, [mbYes, mbNo, mbCancel]);
+        try
+            for i := 0 to dlg.ComponentCount - 1 do
+                if dlg.Components[i] is TButton then begin
+                    btn := TButton(dlg.Components[i]);
+                    case btn.ModalResult of
+                        mrYes: btn.Caption :=
+                            'Сохранить под новым кодом клиента';
+                        mrNo: btn.Caption := 'Очистить корзину';
+                        mrCancel: btn.Caption := 'Отмена';
+                    end;
+                    btn.Width := 190;
+                end;
+            dlg.Width := 620;
+            res := dlg.ShowModal;
+        finally
+            dlg.Free;
+        end;
+        if res = mrCancel then Exit;
+        if res = mrYes then begin
+            code := FCartMgr.Current.ClientCode;
+            if not InputQuery('Сохранить под новым кодом',
+                'Код клиента:', code) then Exit;
+            FCartMgr.SaveAs(code);
+            RefreshClientTrees;
+        end else
+            FCartMgr.ClearCurrent;
+    end;
+    code := FCartMgr.Current.ClientCode; /// вставлен текущий код
+    if InputQuery('Новая корзина?',
+        'Введите код клиента или телефон (+7...):', code) then begin
+        FCartMgr.SetClient(code);
+        FCartMgr.CalcTotals(SI0(edtRate10000.Text));
+        RefreshClientPriced;
+        RefreshCartList;
+        RefreshProductList;
+        UpdateStatus;
+    end;
+end;                                    //proc
+
+procedure TMainForm.btnSaveClick(Sender: TObject);
+begin
+    if FCartMgr.Current.ClientCode = '' then
+        ShowMessage('Корзина пуста')
+    else begin
+        FCartMgr.SaveCart(FCartsDir);
+        ShowMessage('Заказ сохранен: ' +
+            FCartMgr.Current.CartFileName);
+        Log('Заказ сохранен: ' + FCartMgr.Current.CartFileName);
+        FCartMgr.ClearCurrent;
+        RefreshClientTrees;
+        RefreshCartList;
+        RefreshProductList;
+        UpdateStatus;
+    end;
+end;                                    //proc
+
+procedure TMainForm.btnClearClick(Sender: TObject);
+begin
+    if FCartMgr.Current.ClientCode <> '' then
+        if MessageDlg('Очистить корзину #' +
+            FCartMgr.Current.ClientCode + '?',
+            mtConfirmation, [mbYes, mbNo], 0) = mrYes then begin
+            FCartMgr.ClearCurrent;
+            Log('Корзина очищена');
+            RefreshCartList;
+            RefreshProductList;
+            UpdateStatus;
+        end;
+end;                                    //proc
+
+{ ==== keyboard ==== }
+
+procedure TMainForm.FormKeyDown(Sender: TObject; var Key: Word;
+    Shift: TShiftState);
+begin
+    if ActiveControl is TCustomEdit then Exit;
+    case Key of
+        VK_INSERT: begin
+                NewCartRequest;
+                Key := 0;
+            end;
+        VK_DELETE: begin
+                if (ssCtrl in Shift) or (ssShift in Shift) then begin
+                    FCartMgr.ClearCurrent;
+                    Log('Корзина очищена клавишей', C_LOG_INFO);
+                end else if lbCarts.ItemIndex >= 0 then
+                    FCartMgr.RemoveItem(lbCarts.ItemIndex);
+                FCartMgr.CalcTotals(SI0(edtRate10000.Text));
+                RefreshCartList;
+                UpdateStatus;
+                Key := 0;
+            end;
+    end;
+end;                                    //proc
+
+procedure TMainForm.FormKeyPress(Sender: TObject; var Key: Char);
+begin
+    if ActiveControl is TCustomEdit then Exit;
+    case Key of
+        '+', '=': begin
+                if lbCarts.ItemIndex >= 0 then ChangeQty(1)
+                else if lbProductList.ItemIndex >= 0 then
+                    AddToCart(FListArticles[lbProductList.ItemIndex]);
+                Key := #0;
+            end;
+        '-': begin
+                ChangeQty(-1);          /// до 1 включительно
+                Key := #0;
+            end;
+    end;
+end;                                    //proc
+
+{ ==== misc ==== }
 
 procedure TMainForm.LoadImage(const Art: string);
 var
     sr                   : TSearchRec;
-    path                 : string;
     jpg                  : TJPEGImage;
 begin
     FCurrentImg.Width := 0;
     FCurrentImg.Height := 0;
-    path := FImagesDir + Art + GOODS_ImageMask;
-    if FindFirst(path, faAnyFile, sr) = 0 then begin
+    if (Art <> '') and (FindFirst(FImagesDir + Art + GOODS_ImageMask,
+        faAnyFile, sr) = 0) then begin
         try
             jpg := TJPEGImage.Create;
             try
@@ -256,7 +981,7 @@ begin
         end;
         FindClose(sr);
     end;
-end;
+end;                                    //proc
 
 procedure TMainForm.pbMainPaint(Sender: TObject);
 var
@@ -264,209 +989,206 @@ var
     aspect               : Double;
     w, h                 : Integer;
 begin
-    pbMain.Canvas.Brush.Color := clBtnFace;
-    pbMain.Canvas.FillRect(pbMain.ClientRect);
-    if (FCurrentImg.Width > 0) and (FCurrentImg.Height > 0) then begin
-        aspect := FCurrentImg.Width / FCurrentImg.Height;
-        w := pbMain.Width;
-        h := Round(w / aspect);
-        if h > pbMain.Height then begin
-            h := pbMain.Height;
-            w := Round(h * aspect);
+    try
+        DrawDesktop(pbMain.Canvas, pbMain.ClientRect);
+        if (FCurrentImg.Width > 0) and (FCurrentImg.Height > 0) then
+            begin
+            aspect := FCurrentImg.Width / FCurrentImg.Height;
+            w := pbMain.Width;
+            h := Round(w / aspect);
+            if h > pbMain.Height - 20 then begin
+                h := pbMain.Height - 20;
+                w := Round(h * aspect);
+            end;
+            r := Rect((pbMain.Width - w) div 2, (pbMain.Height - h)
+                div
+                2,
+                (pbMain.Width + w) div 2, (pbMain.Height + h) div 2);
+            pbMain.Canvas.Brush.Color := clBlack;
+            pbMain.Canvas.FrameRect(r);
+            InflateRect(r, -2, -2);
+            pbMain.Canvas.StretchDraw(r, FCurrentImg);
         end;
-        r := Rect((pbMain.Width - w) div 2, (pbMain.Height - h) div 2,
-            (pbMain.Width + w) div 2, (pbMain.Height + h) div 2);
-        pbMain.Canvas.StretchDraw(r, FCurrentImg);
+    except
+        on E: Exception do
+            LogException(E, 'EXC[pbMain.Paint]:', C_LOG_ERROR);
     end;
-end;
+end;                                    //proc
 
 procedure TMainForm.lblLinkClick(Sender: TObject);
 begin
     if lblLink.Caption <> '' then
         ShellExecute(0, 'open', PChar(lblLink.Caption), nil, nil,
             SW_SHOWNORMAL);
-end;
+end;                                    //proc
 
 procedure TMainForm.edtRateChange(Sender: TObject);
 begin
     SaveWebGoods(FWebDir + C_WEB_GOODS_NAME, SI0(edtRate10000.Text));
     FCartMgr.CalcTotals(SI0(edtRate10000.Text));
     RefreshCartList;
-end;
+    UpdateStatus;
+    if CurrentProductArticule <> '' then
+        ShowProductInfo(CurrentProductIdx);
+end;                                    //proc
 
-procedure TMainForm.AddToCart(const Art: string);
+procedure TMainForm.UpdateStatus;
 var
-    code                 : string;
+    rate, total          : TValue;
 begin
-    if Art = '' then Exit;
-    if FCartMgr.Current.ClientCode = '' then begin
-        if not InputQuery('Новая корзина',
-            'Введите код клиента или телефон (+7...):', code) then Exit;
-        FCartMgr.SetClient(code);
+    rate := SI0(edtRate10000.Text);
+    if FCartMgr.Current.IsRegistered then begin
+        total := (FCartMgr.Current.PriceBuy * rate) div 10000;
+        lblStatus.Caption :=
+            Format('Итого VIP: %d руб | PV: %s | %d поз.',
+            [total, LZ100(FCartMgr.Current.PackValue100),
+            FCartMgr.Current.Names]);
+    end else begin
+        total := (FCartMgr.Current.PriceRetail * rate) div 10000;
+        lblStatus.Caption :=
+            Format('Сумма клиента: %d руб. за %d поз.',
+            [total, FCartMgr.Current.Names]);
     end;
-    FCartMgr.AddItem(Art, 1);
-    FCartMgr.CalcTotals(SI0(edtRate10000.Text));
-    RefreshCartList;
-end;
+end;                                    //proc
 
-procedure TMainForm.RefreshCartList;
+procedure TMainForm.Log(const S: string; const LogLevel: Integer);
+begin
+    WriteLog(S, LogLevel);
+    lbLog.Items.Add('[' + LogDate + '] ' + S);
+    while lbLog.Items.Count > C_LOG_MAX_LINES do
+        lbLog.Items.Delete(0);
+end;                                    //proc
+
+procedure TMainForm.FormResize(Sender: TObject);
+begin
+    pnlLeft.Width := ClientWidth div 4;
+    pnlRight.Width := ClientWidth div 4;
+end;                                    //proc
+
+procedure TMainForm.lblInfoDblClick(Sender: TObject);
 var
     i                    : Integer;
-    idx                  : Integer;
-    itemSl               : TStringList;
 begin
-    lbCarts.Items.BeginUpdate;
+    i := lbProductList.ItemIndex;
+    if InIndex(i, FListItems) and
+        (FCartMgr.Current.ClientCode <> '') then begin
+        SelectProduct(i);
+        EditProductPrice(i);
+    end;
+end;                                    //proc
+
+procedure TMainForm.lbCartsClick(Sender: TObject);
+var
+    Idx                  : Integer;
+begin
+    Idx := lbCarts.ItemIndex;
+    if InIndex(Idx, FCartMgr.Items) then begin
+        Idx := FindProduct(FCartMgr.Items[Idx].Articule);
+        if Idx <> C_DEFAULT then begin
+            SelectProduct(Idx);
+        end;                            //InIndex Products
+    end;                                //InIndex Cart
+end;                                    //proc
+
+procedure TMainForm.lblLinkMouseMove(Sender: TObject; Shift:
+    TShiftState;
+    X, Y: Integer);
+begin
+    lblLink.Font.Color := clHotLight;
+end;
+
+procedure TMainForm.RebuildMarks;
+var
+    node                 : TTreeNode;
+    sl, row              : TStringList;
+    i                    : Integer;
+    fn                   : string;
+begin
+    FMarkArts.Clear;
+    FMarkArts.Sorted := True;
+    FMarkArts.Duplicates := dupIgnore;
+    node := tvClients.Selected;
+    sl := TStringList.Create;
+    row := TStringList.Create;
     try
-        lbCarts.Clear;
-        if FCartMgr.Current.ClientCode <> '' then begin
-            lbCarts.Items.Add('Клиент: ' + FCartMgr.Current.ClientCode
-                +
-                IfThen(FCartMgr.Current.IsRegistered, ' (Рег)',
-                    ' (Гость)'));
-            for i := 0 to High(FCartMgr.Items) do begin
-                idx := FindProduct(FCartMgr.Items[i].Articule);
-                if idx >= 0 then begin
-                    itemSl := GoodsCache[idx];
-                    lbCarts.Items.Add(
-                        LZ(FCartMgr.Items[i].Qty, 2) + C_SPACE +
-                            C_KEY_VALUE_SEPARATOR + C_SPACE +
-                        FCartMgr.Items[i].Articule + ' ' +
-                            itemSl.Values[C_X_NAME]
-                        );
-                end;
-            end;
-            lblStatus.Caption := Format('Итого: %d руб | PV: %s',
-                [(FCartMgr.Current.PriceRetail *
-                    FCartMgr.Current.Rate10000) div 10000,
-                LZ100(FCartMgr.Current.PackValue100)]);
-        end else begin
-            lblStatus.Caption := 'Корзина пуста';
+        if (node <> nil) and (node.Parent <> nil)
+            and (node.ImageIndex <> 1) then begin
+            sl.Add(FCartsDir + node.Text); /// одна корзина
+        end else if (node <> nil) and (node.Parent = nil) then
+            ListClientCarts(node.Text, sl, FCartsDir)  /// все корзины клиента
+        else
+            for i := 0 to High(FCartMgr.Items) do /// текущая корзина
+                FMarkArts.Add(FCartMgr.Items[i].Articule);
+        for i := 0 to sl.Count - 1 do begin
+            fn := sl[i];
+            if FileExists(fn) then begin
+                LoadCartArticles(fn, row);  /// uProdCache: CSVToGoodSL -> art
+                FMarkArts.AddStrings(row);
+            end;                        //if FileExists
         end;
     finally
-        lbCarts.Items.EndUpdate;
+        row.Free;
+        sl.Free;
     end;
-end;
+end;                                    //proc
 
-procedure TMainForm.lbCartsDblClick(Sender: TObject);
+procedure TMainForm.tvClientsCustomDraw(Sender: TCustomTreeView;
+    Node: TTreeNode; State: TCustomDrawState; var DefaultDraw:
+        Boolean);
 var
-    code                 : string;
-    qtyStr               : string;
-    idx, i               : Integer;
-    art                  : string;
+    fn                   : string;
 begin
-    if lbCarts.ItemIndex <= 0 then begin
-        // Dbl click on empty or header
-        if InputQuery('Новая корзина', 'Код клиента:', code) then begin
-            FCartMgr.SetClient(code);
-            FCartMgr.CalcTotals(SI0(edtRate10000.Text));
-            RefreshCartList;
-        end;
-    end else begin
-        // Dbl click on item
-        i := lbCarts.ItemIndex - 1;
-        if (i >= 0) and (i <= High(FCartMgr.Items)) then begin
-            art := FCartMgr.Items[i].Articule;
-            qtyStr := IntToStr(FCartMgr.Items[i].Qty);
-            if InputQuery('Количество',
-                'Введите кол-во (0 для удаления):', qtyStr) then begin
-                idx := StrToIntDef(qtyStr, -1);
-                if idx = 0 then begin
-                    // Delete logic (simplified: clear and re-add)
-                end else if idx > 0 then begin
-                    FCartMgr.Items[i].Qty := idx;
-                    FCartMgr.CalcTotals(SI0(edtRate10000.Text));
-                    RefreshCartList;
-                end;
-            end;
-        end;
-    end;
-end;
-
-procedure TMainForm.btnSaveClick(Sender: TObject);
-begin
-    if FCartMgr.Current.ClientCode = '' then begin
-        ShowMessage('Корзина пуста');
-        Exit;
-    end;
-    FCartMgr.SaveCart(FCartsDir);
-    ShowMessage('Заказ сохранен: ' + FCartMgr.Current.CartFileName);
-    FCartMgr.ClearCurrent;
-    RefreshCartList;
-end;
-
-procedure TMainForm.btnClearClick(Sender: TObject);
-begin
-    if FCartMgr.Current.ClientCode = '' then Exit;
-    if MessageDlg('Очистить корзину #' + FCartMgr.Current.ClientCode +
-        '?',
-        mtConfirmation, [mbYes, mbNo], 0) = mrYes then begin
-        FCartMgr.ClearCurrent;
-        RefreshCartList;
-    end;
-end;
-
-procedure TMainForm.lbProductListDblClick(Sender: TObject);
-var
-    idx                  : Integer;
-    itemSl               : TStringList;
-    rate, price          : Int64;
-begin
-    if lbProductList.ItemIndex < 0 then Exit;
-    idx :=
-        Integer(lbProductList.Items.Objects[lbProductList.ItemIndex]);
-    if idx < 0 then begin
-        AddToCart(FCurrentArt);         // Click on header or empty
-        Exit;
-    end;
-
-    itemSl := GoodsCache[idx];
-    FCurrentArt := itemSl.Values[C_X_ARTICULE];
-
-    rate := SI0(edtRate10000.Text);
-    if FCartMgr.Current.IsRegistered then
-        price := SI0(itemSl.Values[C_X_BUY])
-    else
-        price := SI0(itemSl.Values[C_X_RETAIL]);
-
-    lblInfo.Caption := Format('%s %s | %d тг / %d руб',
-        [FCurrentArt, itemSl.Values[C_X_NAME], price, (price * rate)
-            div 10000]);
-    lblLink.Caption := itemSl.Values[C_X_URL];
-
-    LoadImage(FCurrentArt);
-    pbMain.Invalidate;
-
-    if Sender = lbProductList then AddToCart(FCurrentArt);
-end;
-
+    Sender.Canvas.Font.Style := [];
+    Sender.Canvas.Font.Color := FontColor;
+    if Node.ImageIndex = 1 then
+        Sender.Canvas.Font.Color := clGray /// корзина без файла
+    else if (Node.Parent <> nil) then begin
+        fn := FCartsDir + Node.Text;
+        if FSeenCarts.IndexOf(fn) < 0 then
+            Sender.Canvas.Font.Style := [fsBold]; /// новая корзина
+    end else if ClientHasUnseenCart(Node.Text) then
+        Sender.Canvas.Font.Style := [fsBold];  /// клиент с новым заказом
+end;                                    //proc
 end.
+// ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
 
 
 // ------------------------------------------------------------------------------
-// File: uConsts.pas  [ASCII]  uConsts.pas                                     |
-// Stats: lines=82 code=0 procs=0 consts=67 types=0 globals=0 uses=0           |
+// File: uConsts.pas  [ANSI-1251]  uConsts.pas                                 |
+// Stats: lines=140 code=0 procs=0 consts=92 types=0 globals=1 uses=0          |
 /// MicroShop project constants
 unit uConsts;
 
 interface
 
+{$IFDEF MSWINDOWS}
 const
+    /// в D7 Windows.pas этой константы нет — объявляем сами
+    EXCEPTION_EXECUTE_HANDLER = 1;
+{$ENDIF}
+
+const
+    C_COMMENT            = '\\';
     C_SPACE              = ' ';
     C_WhiteSpace         = [#0..' '];
     C_DecimalSeparators  = [',', '.'];
+    C_DECIMAL_SEP        = '.';
+    C_Numbers            = ['0'..'9'];
     C_StringMaxLen       = 20;
     C_ZERO               = 0;
     C_DEFAULT            = -1;
     C_NEGATIVE100        = -100;
     CRLF                 = #13#10;
-    DirSep               = '\';
+    C_DIR_SEP            = '\';
+    C_KEY_VALUE_SEP      = '=';
+    C_UNDERSCORE         = '_';
     CSV_SEPARATOR        = ';';
-    C_KEY_VALUE_SEPARATOR = '=';
-    CSV_FILE_NAME        = 'goods.csv';
-    CART_FILE_NAME       = 'cart.txt';
-    GOODS_ImageMask      = '*.jpg';
-    CSV_URL_PREFIX       = 'https://kz.amway.com/p/';
-    
+    C_X_SEP              = '|';
+    C_WEB_SEP            = '&';
+    C_STRINGS_SEPARATORS = [C_UNDERSCORE,
+        CSV_SEPARATOR, C_X_SEP, C_WEB_SEP];
+    C_URL_PREFIX         = 'https://kz.amway.com/p/';
+
     C_FOLDER_ROOT        = 'data';
     C_FOLDER_TOOLS       = 'tools';
     C_FOLDER_LOGS        = 'logs';
@@ -475,8 +1197,22 @@ const
     C_FOLDER_COMMENTS    = 'comments';
     C_FOLDER_PRICES      = 'prices';
     C_FOLDER_CARTS       = 'carts';
-    C_WEB_GOODS_NAME     = 'amway_goods.csv';
-    
+
+    CSV_FILE_NAME        = 'goods.csv';
+    CART_FILE_NAME       = 'cart.txt';
+    GOODS_ImageMask      = '*.jpg';
+    C_WEB_GOODS_NAME     = 'web_goods.csv';
+    C_JOURNAL_FILE       = 'CartJournal.txt';
+
+    C_YMD_FORMAT         = 'YYYYMMDD-HHNNSS';
+    C_LOG_CRITICAL       = 0;
+    C_LOG_ERROR          = 1;
+    C_LOG_DEBUG          = 2;
+    C_LOG_INFO           = 3;
+    C_LOG_LEVEL          : Word = C_LOG_INFO;
+    C_LOG_PREFIX         = 'log_';
+    C_LOG_EXT            = '.log';
+    C_LOG_MAX_LINES      = 500;
     C_RATE_10000TENGE    = 2000;
     C_FEE_COMISSION      = 10;
     C_DELIVERY           = 0;
@@ -484,7 +1220,7 @@ const
     C_RATE_WHOLESALE_PV  = 780;
     CSV_CHECK_INTERVAL   = 30;
     C_Timer_Interval     = 100;
-    
+
     C_X_GROUP            = 'group';
     C_X_ARTICULE         = 'art';
     C_X_NAME             = 'name';
@@ -504,15 +1240,43 @@ const
     C_X_URL              = 'url';
     C_X_RATE_WHOLESALE_PV = 'ratepv';
     C_X_TEXT             = 'text';
- 
-    C_JOURNAL_FILE       = 'CartJournal.txt';
+    C_X_ORDER            = 'order';
+    C_X_VIP              = 'vip';
+    C_X_GROUP_BACK_COLOR = 'groupbackcolor';
+    C_CORE_KEYS          = C_X_SEP + C_X_GROUP
+        + C_X_SEP + C_X_ARTICULE
+        + C_X_SEP + C_X_NAME
+        + C_X_SEP + C_X_WEIGHT
+        + C_X_SEP + C_X_RETAIL
+        + C_X_SEP + C_X_BUY
+        + C_X_SEP + C_X_WHOLESALE
+        + C_X_SEP + C_X_PACKVALUE
+        + C_X_SEP + C_X_URL
+        + C_X_SEP + C_X_RATE10000
+        + C_X_SEP;
+    C_EXT_KEYS           = C_CORE_KEYS + C_X_BARCODE
+        + C_X_SEP + C_X_DELIVERY
+        + C_X_SEP + C_X_NETTO
+        + C_X_SEP + C_X_PACK
+        + C_X_SEP + C_X_RUB_BUY
+        + C_X_SEP + C_X_RUB_RETAIL
+        + C_X_SEP + C_X_STOCK
+        + C_X_SEP + C_X_RATE_WHOLESALE_PV
+        + C_X_SEP + C_X_TEXT
+        + C_X_SEP + C_X_ORDER
+        + C_X_SEP + C_X_VIP
+        + C_X_SEP + C_X_GROUP_BACK_COLOR
+        + C_X_SEP;
+
     C_CART_PREFIX        = 'cart_';
-    C_CLIENT_PREFIX      = 'client#';
-    C_CLIENT_EXT         = '.csv';
-    C_CLIENT_DIGITS      = 10;
+    C_CLIENT_PREFIX      = 'client';
+    C_CLIENT_EXT         = '.csv';      //exclusive client prices
+    C_CLIENT_DIGITS      = 10;          //если начало кода='+', то +2
     C_RENEW_ARTICULE     = '254013';
     C_RENEW_TENGE        = 2800;
 
+    CSV_HEADER           = 'GROUP;ARTICULE;NAME;WEIGHT'
+        + ';RETAIL;BUY;WHOLESALE;PACKVALUE;COMMENT';
     COL_GROUP            = 0;
     COL_ARTICULE         = 1;
     COL_NAME             = 2;
@@ -524,13 +1288,18 @@ const
     COL_COMMENT          = 8;
     CSV_FIELDS_COUNT     = 9;
 
+    C_GROUP_PREFIX       = '[+] ';
+    C_GROUP_OPEN_PREFIX  = '[-] ';
+    C_INDENT             = '   ';
 implementation
 
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 end.
 
+
 // ------------------------------------------------------------------------------
-// File: uTypes.pas  [ASCII]  uTypes.pas                                       |
-// Stats: lines=42 code=0 procs=0 consts=0 types=11 globals=0 uses=2           |
+// File: uTypes.pas  [ANSI-1251]  uTypes.pas                                   |
+// Stats: lines=73 code=0 procs=0 consts=0 types=22 globals=0 uses=2           |
 /// MicroShop project types
 unit uTypes;
 
@@ -544,17 +1313,22 @@ type
     TValue = Int64;
     TFileEnc = (feUTF8, feANSI, feOEM);
     TArticule = string[C_StringMaxLen];
+    TGoodName = string[C_StringMaxLen * 10];
+    TClientCode = string[C_StringMaxLen];
+    TGroupName = string[C_StringMaxLen * 4];
+    TCharSet = set of char;
 
     TCartTotal = record
         IsRegistered: Boolean;
-        ClientCode: string[C_CLIENT_DIGITS];
+        ClientCode: TClientCode;
         CartFileName: string;
+        CartDate: TDateTime;
+        ClientOrder: Integer;
         Names, Quantity: TValue;
         PriceRetail, PriceBuy: TValue;
         Wholesale100, PackValue100: TValue;
         Rate10000, Weight100: TValue;
         Delivery: TValue;
-        CartDate: TDateTime;
     end;
 
     TGoodsItem = record
@@ -569,14 +1343,40 @@ type
     TCartsTotalDynArray = array of TCartTotal;
     TFieldMapping = array[0..CSV_FIELDS_COUNT - 1] of Integer;
 
+    TProductGroup = record
+        Group: TGroupName;
+        Expanded: Boolean;
+        Items: TIntegerDynArray;        /// индексы в GoodsCache
+    end;
+    TProductGroupDynArray = array of TProductGroup;
+
+    TCartGroup = record
+        ClientCode: TClientCode;
+        Expanded: Boolean;
+        CartIdx: Integer; /// индекс в FCarts (TCartMgr.FClients)
+    end;
+    TCartGroupDynArray = array of TCartGroup;
+
+    /// Вариант строки, что лежит в Objects[i] в lbProductList / lbCarts
+    TListItemKind = (likNone, likGroupHeader, likProduct,
+        likCartHeader, likCartItem);
+
+    /// Payload для Objects[] в lbProductList / lbCarts
+    PItemTag = ^TItemTag;
+    TItemTag = record
+        Kind: TListItemKind;
+        Index: Integer; /// индекс в FProductGroups / FCartGroups / GoodsCache / Items
+    end;
+
 implementation
 
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 end.
 
 
 // ------------------------------------------------------------------------------
-// File: uTools.pas  [ASCII]  uTools.pas                                       |
-// Stats: lines=154 code=66 procs=10 consts=0 types=0 globals=2 uses=3         |
+// File: uTools.pas  [ANSI-1251]  uTools.pas                                   |
+// Stats: lines=518 code=188 procs=39 consts=0 types=0 globals=10 uses=6       |
 /// MicroShop project tools
 unit uTools;
 
@@ -585,27 +1385,110 @@ interface
 uses
     SysUtils,
     Classes,
-    uConsts;
+    uConsts,
+    uTypes;
 
-function LZ(const V: Integer; Width: Integer = 2): string;
+function Max(A, B: TValue): TValue;
+function Min(A, B: TValue): TValue;
+function LZ(const V: TValue; Width: Integer = 2): string; overload;
+function LZ(const V: string; Width: Integer = 2): string; overload;
 function SI0(const S: string; DefVal: Integer = 0): Integer;
 function SI100(const S: string; MaxDecimals: Integer = 2): Integer;
-function LZ100(const V: Integer): string;
-function UrlEncode(const S: string): string;
-function UrlDecode(const S: string): string;
-procedure SplitCSV(const S: string; OutList: TStrings);
-function GetFinYearStart(D: TDateTime): TDateTime;
+function LZ100(const V: TValue; const DecSep: string =
+    C_DECIMAL_SEP): string;
+function MaxSymbols(const S: string; const Count: Integer = 80):
+    string;
+function TrimComment(const line: string): string;
 function IfThen(const What: Boolean; const IfTrue,
     IfFalse: Integer): Integer; overload;
 function IfThen(const What: Boolean; const IfTrue: string;
-    const IfFalse: string = ''): string; overload;
-implementation
+    const IfFalse: string): string; overload;
+function DoBounds(const V, A, B: TValue): TValue;
 
-function LZ(const V: Integer; Width: Integer): string;
+function UrlEncode(const S: string): string;
+function UrlDecode(const S: string): string;
+procedure SplitCSV(const S: string; OutList: TStrings;
+    const Sep: TCharSet = [CSV_SEPARATOR]);
+
+function GetEmptyCartTotal: TCartTotal;
+function GetEmptyCartGroup: TCartGroup;
+function GetFinYearStart(D: TDateTime): TDateTime;
+
+function LogDate: string; overload;
+function LogDate(const DT: TDateTime): string; overload;
+function YMDToDateDef(const YMD: string; const Def: TDateTime):
+    TDateTime;
+function LogFilePath: string;
+function WriteLog(const S: string; const LogLevel: Integer =
+    C_LOG_INFO): string;
+function Error(const S: string): string;
+function Debug(const S: string): string; overload;
+function Debug(const S: string; const AValue: TValue): string;
+overload;
+function Info(const S: string): string;
+
+/// Find codes in DynArrays and return first index else = C_DEFAULT
+function IndexOf(Arr: TCartsTotalDynArray; Entity:
+    TClientCode): Integer; overload;
+function IndexOf(Arr: TGoodsItemDynArray; Entity: TArticule):
+    Integer; overload;
+function IndexOf(Arr: TProductGroupDynArray; Entity: string):
+    Integer; overload;
+function IndexOf(Arr: TCartGroupDynArray; Entity:
+    TClientCode): Integer; overload;
+
+function InIndex(const AIndex: Integer; Arr: TIntegerDynArray):
+    Boolean; overload;
+function InIndex(const AIndex: Integer; Arr: TGoodsItemDynArray):
+    Boolean; overload;
+function InIndex(const AIndex: Integer; Arr: TCartGroupDynArray):
+    Boolean; overload;
+function InIndex(const AIndex: Integer; Arr: TProductGroupDynArray):
+    Boolean; overload;
+function InIndex(const AIndex: Integer; Arr: TStringListDynArray):
+    Boolean; overload;
+
+function LogException(E: Exception; const AWhere: string;
+    const ALevel: Integer = C_LOG_CRITICAL): string;
+procedure InstallCriticalFilter;
+implementation
+uses
+    Windows,
+    DateUtils;
+var
+    FLogInitialized      : Boolean;
+    FLogPath             : string = '';
+    FStartDate           : TDateTime;
+
+function Max(A, B: TValue): TValue;
 begin
-    Result := IntToStr(V);
-    while Length(Result) < Width do Result := '0' + Result;
+    if A > B then Result := A else Result := B;
 end;
+
+function Min(A, B: TValue): TValue;
+begin
+    if A < B then Result := A else Result := B;
+end;
+
+function LZ(const V: TValue; Width: Integer): string;
+begin
+    if V < 0 then
+        Result := '-' + LZ(-V, Max(Width - 1, 1))
+    else begin
+        Result := IntToStr(V);
+        while Length(Result) < Width do Result := '0' + Result;
+    end;                                //else if V < 0
+end;                                    //func
+
+function LZ(const V: string; Width: Integer = 2): string;
+begin
+    if (Length(V) > 0) and (V[1] = '-') then
+        Result := '-' + LZ(Copy(V, 2, MaxInt), Width)
+    else begin
+        Result := Trim(V);
+        while Length(Result) < Width do Result := '0' + Result;
+    end;                                //else if V < 0
+end;                                    //func
 
 function SI0(const S: string; DefVal: Integer): Integer;
 var
@@ -650,9 +1533,41 @@ begin
     end;
 end;
 
-function LZ100(const V: Integer): string;
+function LZ100(const V: TValue; const DecSep: string =
+    C_DECIMAL_SEP): string;
 begin
-    Result := LZ(V div 100) + ',' + LZ(V mod 100);
+    Result := LZ(V div 100) + DecSep + LZ(V mod 100);
+end;
+
+function MaxSymbols(const S: string; const Count: Integer = 80):
+    string;
+begin
+    if Count < 0 then
+        Result := Copy(S, Max(Length(S) + Count, 1), -Count)
+    else Result := Copy(S, 1, Count);
+end;                                    //func
+
+function TrimComment(const line: string): string;
+begin
+    Result := Copy(line, 1, Pos(C_COMMENT, line)
+        - Length(C_COMMENT));
+end;
+
+function IfThen(const What: Boolean; const IfTrue,
+    IfFalse: Integer): Integer;
+begin
+    if What then Result := IfTrue else Result := IfFalse;
+end;
+
+function IfThen(const What: Boolean; const IfTrue: string;
+    const IfFalse: string): string;
+begin
+    if What then Result := IfTrue else Result := IfFalse;
+end;
+
+function DoBounds(const V, A, B: TValue): TValue;
+begin                                   ///Return A<=V<=B
+    Result := Max(Min(V, B), A);
 end;
 
 function UrlEncode(const S: string): string;
@@ -693,19 +1608,50 @@ begin
     end;
 end;
 
-procedure SplitCSV(const S: string; OutList: TStrings);
+procedure SplitCSV(const S: string; OutList: TStrings;
+    const Sep: TCharSet = [CSV_SEPARATOR]);
 var
     i, start             : Integer;
 begin
     OutList.Clear;
     start := 1;
     for i := 1 to Length(S) do begin
-        if S[i] = CSV_SEPARATOR then begin
+        if (S[i] in Sep) then begin
             OutList.Add(Copy(S, start, i - start));
             start := i + 1;
         end;
     end;
-    OutList.Add(Copy(S, start, Length(S) - start + 1));
+    // add tail of S
+    OutList.Add(Copy(S, start, MaxInt));
+end;                                    //proc
+
+function GetEmptyCartTotal: TCartTotal;
+begin
+    with Result do begin
+        IsRegistered := True;
+        ClientCode := '';
+        CartFileName := '';
+        CartDate := Now;
+        ClientOrder := C_ZERO;
+        Names := C_ZERO;
+        Quantity := C_ZERO;
+        PriceRetail := C_ZERO;
+        PriceBuy := C_ZERO;
+        Wholesale100 := C_ZERO;
+        PackValue100 := C_ZERO;
+        Rate10000 := C_ZERO;
+        Weight100 := C_ZERO;
+        Delivery := C_ZERO;
+    end;                                //with
+end;
+
+function GetEmptyCartGroup: TCartGroup;
+begin
+    with Result do begin
+        ClientCode := '';
+        Expanded := False;
+        CartIdx := C_DEFAULT;
+    end;
 end;
 
 function GetFinYearStart(D: TDateTime): TDateTime;
@@ -717,405 +1663,932 @@ begin
     else Result := EncodeDate(Y - 1, 9, 1);
 end;
 
-function IfThen(const What: Boolean; const IfTrue,
-    IfFalse: Integer): Integer; overload;
+function LogDate: string;
 begin
-    if What then Result := IfTrue else Result := IfFalse;
+    Result := FormatDateTime(C_YMD_FORMAT, Now);
 end;
 
-function IfThen(const What: Boolean; const IfTrue: string;
-    const IfFalse: string = ''): string; overload;
+function LogDate(const DT: TDateTime): string;
 begin
-    if What then Result := IfTrue else Result := IfFalse;
+    Result := FormatDateTime(C_YMD_FORMAT, DT);
 end;
 
+function YMDToDateDef(const YMD: string; const Def: TDateTime):
+    TDateTime;
+var
+    Y, M, D              : Word;
+begin
+    Result := Def;
+    DecodeDate(Result, Y, M, D);
+
+    if Length(YMD) >= 8 then begin
+        Y := DoBounds(Si0(copy(YMD, 1, 4), Y), 2000, 2099);
+        M := DoBounds(Si0(copy(YMD, 5, 2), M), 1, 12);
+        D := DoBounds(Si0(copy(YMD, 7, 2), D),
+            1, DayOf(EndOfAMonth(Y, M)));
+        Result := EncodeDate(Y, M, D);
+    end;
+end;
+
+function LogFilePath: string;
+var
+    root                 : string;
+begin
+    if FLogPath = '' then begin
+        root := ExtractFilePath(ParamStr(0)) + C_FOLDER_ROOT
+            + C_DIR_SEP + C_FOLDER_LOGS + C_DIR_SEP;
+        ForceDirectories(root);
+        FLogPath := root + C_LOG_PREFIX + LogDate(FStartDate) +
+            C_LOG_EXT;
+    end;
+    Result := FLogPath;
+end;                                    //func
+
+function WriteLog(const S: string; const LogLevel: Integer =
+    C_LOG_INFO): string;
+var
+    f                    : TextFile;
+    line                 : string;
+begin
+    if ((LogLevel <= C_LOG_LEVEL) or (LogLevel <= C_LOG_ERROR))
+        and FLogInitialized then begin
+        line := LogDate + ' ' + S;
+        AssignFile(f, LogFilePath);
+        if FileExists(LogFilePath) then Append(f) else Rewrite(f);
+        try
+            Writeln(f, LogDate + ' ' + S);
+        finally
+            CloseFile(f);
+        end;
+    end;                                //if
+end;                                    //proc
+
+function Error(const S: string): string;
+begin
+    if C_LOG_LEVEL >= C_LOG_ERROR then
+        Result := WriteLog('ERROR: ' + S);
+end;
+
+function Debug(const S: string): string;
+begin
+    if C_LOG_LEVEL >= C_LOG_DEBUG then
+        Result := WriteLog('DEBUG: ' + S);
+end;
+
+function Debug(const S: string; const AValue: TValue): string;
+begin
+    Result := Debug(S + '=' + LZ(AValue, C_CLIENT_DIGITS));
+end;
+
+function Info(const S: string): string;
+begin
+    if C_LOG_LEVEL >= C_LOG_INFO then
+        Result := WriteLog(' INFO: ' + S);
+end;
+
+/// Find codes in DynArrays and return first index else = C_DEFAULT
+
+function IndexOf(Arr: TCartsTotalDynArray; Entity:
+    TClientCode): Integer; overload;
+var
+    i                    : Integer;
+begin
+    Result := C_DEFAULT;
+    i := 0;
+    while (Result = C_DEFAULT) and (i < Length(Arr)) do begin
+        if SameText(Arr[i].ClientCode, Entity) then
+            Result := i
+        else
+            Inc(i);
+    end;                                //while
+end;                                    //func
+
+function IndexOf(Arr: TGoodsItemDynArray; Entity: TArticule):
+    Integer; overload;
+var
+    i                    : Integer;
+begin
+    Result := C_DEFAULT;
+    i := 0;
+    while (Result = C_DEFAULT) and (i < Length(Arr)) do begin
+        if SameText(Arr[i].Articule, Entity) then
+            Result := i
+        else
+            Inc(i);
+    end;                                //while
+end;                                    //func
+
+function IndexOf(Arr: TProductGroupDynArray; Entity: string):
+    Integer; overload;
+var
+    i                    : Integer;
+begin
+    Result := C_DEFAULT;
+    i := 0;
+    while (Result = C_DEFAULT) and (i < Length(Arr)) do begin
+        if SameText(Arr[i].Group, Entity) then
+            Result := i
+        else
+            Inc(i);
+    end;                                //while
+end;                                    //func
+
+function IndexOf(Arr: TCartGroupDynArray; Entity:
+    TClientCode): Integer; overload;
+var
+    i                    : Integer;
+begin
+    Result := C_DEFAULT;
+    i := 0;
+    while (Result = C_DEFAULT) and (i < Length(Arr)) do begin
+        if SameText(Arr[i].ClientCode, Entity) then
+            Result := i
+        else
+            Inc(i);
+    end;                                //while
+end;                                    //func
+
+function InIndex(const AIndex: Integer; Arr: TIntegerDynArray):
+    Boolean; overload;
+begin
+    Result := (AIndex >= 0) and (AIndex < Length(Arr));
+end;
+
+function InIndex(const AIndex: Integer; Arr: TGoodsItemDynArray):
+    Boolean; overload;
+begin
+    Result := (AIndex >= 0) and (AIndex < Length(Arr));
+end;
+
+function InIndex(const AIndex: Integer; Arr: TCartGroupDynArray):
+    Boolean;
+begin
+    Result := (AIndex >= 0) and (AIndex < Length(Arr));
+end;
+
+function InIndex(const AIndex: Integer; Arr: TProductGroupDynArray):
+    Boolean; overload;
+begin
+    Result := (AIndex >= 0) and (AIndex < Length(Arr));
+end;
+
+function InIndex(const AIndex: Integer; Arr: TStringListDynArray):
+    Boolean;
+begin
+    Result := (AIndex >= 0) and (AIndex < Length(Arr));
+end;
+
+function LogException(E: Exception; const AWhere: string;
+    const ALevel: Integer = C_LOG_CRITICAL): string;
+begin
+    Result := WriteLog(AWhere + ' ' + E.ClassName + ': ' + E.Message
+        + ' @' + IntToHex(Cardinal(ExceptAddr), 8), ALevel);
+end;
+
+/// Last-chance SEH-фильтр: то, что не поймал ни один try/except
+/// (финализация, чужие потоки). Пишет Critical и тихо завершает процесс.
+
+function CriticalFilter(P: PExceptionRecord): Longint; stdcall;
+begin
+    WriteLog('CRITICAL SEH code=' +
+        IntToHex(Cardinal(P^.ExceptionCode), 8)
+        + ' addr=' + IntToHex(Cardinal(P^.ExceptionAddress), 8)
+        + ' at ' + IntToHex(Cardinal(@P), 8), C_LOG_CRITICAL);
+    Result := EXCEPTION_EXECUTE_HANDLER; /// =1, без диалога Windows
+end;                                    //func
+
+//function CriticalFilter(P: PExceptionPointers): Longint; stdcall;
+//begin
+//    try
+//        WriteLog('CRITICAL SEH code='
+//            + IntToHex(Cardinal(P^.ExceptionRecord^.ExceptionCode), 8)
+//            + ' addr='
+//            + IntToHex(Cardinal(P^.ExceptionRecord^.ExceptionAddress),
+//            8),
+//            C_LOG_CRITICAL);
+//    except
+//    end;
+//    Result := EXCEPTION_EXECUTE_HANDLER;  /// тихое завершение без диалога
+//end;                                    //func
+
+procedure InstallCriticalFilter;
+begin
+    SetUnhandledExceptionFilter(@CriticalFilter);
+end;                                    //proc
+
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+initialization
+    if not FLogInitialized then begin
+        FStartDate := Now;
+        Info('LOGLEVEL @' + LZ(C_LOG_LEVEL, 0) + ' started in: ' +
+            LogFilePath);
+        FLogInitialized := True;
+        InstallCriticalFilter;
+    end else
+        Error('Log recreating attempting!');
+
+finalization
+    try
+        Info('LOG closed.');
+    except
+    end;
+    FLogInitialized := False;
 end.
 
 
 // ------------------------------------------------------------------------------
-// File: uProdCache.pas  [ASCII]  uProdCache.pas                               |
-// Stats: lines=136 code=30 procs=4 consts=0 types=0 globals=2 uses=5          |
+// File: uProdCache.pas  [ANSI-1251]  uProdCache.pas                           |
+// Stats: lines=208 code=81 procs=12 consts=0 types=0 globals=5 uses=6         |
 /// MicroShop project goods cache
 unit uProdCache;
 
 interface
 
 uses
-  SysUtils, Classes, uConsts, uTypes, uTools;
+    SysUtils,
+    Classes,
+    uConsts,
+    uTypes,
+    uTools,
+    uProdRows;
 
 var
-  GoodsCache: TStringListDynArray;
-  LastModify: TDateTime;
+    GoodsCache           : TStringListDynArray;
+    LastModify           : TDateTime;
+    LastDropped          : Integer;     //Пропущено строк при загрузке
 
+    /// 7 Cache API
+procedure Reindex;
+function FindProduct(const Art: string): Integer;
+function ProductSL(const Art: string): TStringList;
 procedure LoadGoods(const FileName: string);
 procedure SaveWebGoods(const FileName: string; Rate: Integer);
-function FindProduct(const Art: string): Integer;
 procedure ClearCache;
+function LoadGoodsInto(var Cache: TStringListDynArray;
+    const FileName: string): Integer;
+procedure FreeCache(var Cache: TStringListDynArray);
+
+/// Serializing values
+function GetProductName(const Art: string): TGoodName; overload;
+function GetProductName(const AIndex: integer): TGoodName; overload;
+function GetProductValue(const Art: string;
+    const XKey: string = C_X_PACKVALUE): TValue;
+function GetProductString(const Art: string;
+    const XKey: string = C_X_NAME): string;
 
 implementation
+var
+    FByArt               : TStringList;
 
-procedure ClearCache;
-var i: Integer;
+function LoadGoodsInto(var Cache: TStringListDynArray;
+    const FileName: string): Integer;
+var
+    sl, lineSL           : TStringList;
+    i, n, dropped        : Integer;
+    row                  : string;
 begin
-  for i := 0 to High(GoodsCache) do GoodsCache[i].Free;
-  SetLength(GoodsCache, 0);
-end;
+    FreeCache(Cache);
+    Result := 0;
+    if not FileExists(FileName) then Exit;
+    sl := TStringList.Create;
+    try
+        sl.LoadFromFile(FileName);
+        dropped := sl.Count;
+        for i := 1 to sl.Count - 1 do begin
+            lineSL := nil;
+            row := Trim(sl[i]);
+            if Pos(row, C_COMMENT) > 0 then begin
+                //Clear comments
+                row := Copy(row, 1, Pos(row, C_COMMENT) -
+                    Length(C_COMMENT));
+            end;
+            if row <> '' then begin
+                Dec(dropped);
+                n := CSVToGoodSL(row, lineSL);
+                if (n = 0) or (lineSL = nil) or
+                    (lineSL.Values[C_X_ARTICULE] = '') then lineSL.Free
+                else begin
+                    Dec(dropped, n);
+                    SetLength(Cache, Length(Cache) + 1);
+                    Cache[High(Cache)] := lineSL;
+                end;
+            end;
+        end;
+        LastDropped := dropped;
+        Result := Length(Cache);
+    finally
+        sl.Free;
+    end;
+end;                                    //func
+
+procedure FreeCache(var Cache: TStringListDynArray);
+var
+    i                    : Integer;
+begin
+    if Length(Cache) > 0 then begin
+        for i := 0 to High(Cache) do Cache[i].Free;
+        SetLength(Cache, 0);
+    end;
+    if FByArt <> nil then FByArt.Clear;
+end;                                    //proc
 
 procedure LoadGoods(const FileName: string);
-var
-  sl, cols, lineSl: TStringList;
-  i, j, p: Integer;
-  row, key, val: string;
 begin
-  ClearCache;
-  if not FileExists(FileName) then Exit;
-  
-  sl := TStringList.Create;
-  cols := TStringList.Create;
-  try
-    sl.LoadFromFile(FileName);
+    ClearCache;
+    LoadGoodsInto(GoodsCache, FileName);
+    Reindex;
     LastModify := FileDateToDateTime(FileAge(FileName));
-    
-    for i := 1 to sl.Count - 1 do begin
-      row := Trim(sl[i]);
-      if row = '' then Continue;
-      
-      SplitCSV(row, cols);
-      if cols.Count < CSV_FIELDS_COUNT then Continue;
-      
-      lineSl := TStringList.Create;
-      lineSl.CaseSensitive := False;
-      
-      lineSl.Add(C_X_GROUP + '=' + Trim(cols[COL_GROUP]));
-      lineSl.Add(C_X_ARTICULE + '=' + Trim(cols[COL_ARTICULE]));
-      lineSl.Add(C_X_NAME + '=' + Trim(cols[COL_NAME]));
-      lineSl.Add(C_X_WEIGHT + '=' + Trim(cols[COL_WEIGHT]));
-      lineSl.Add(C_X_RETAIL + '=' + Trim(cols[COL_RETAIL]));
-      lineSl.Add(C_X_BUY + '=' + Trim(cols[COL_BUY]));
-      lineSl.Add(C_X_WHOLESALE + '=' + Trim(cols[COL_WHOLESALE]));
-      lineSl.Add(C_X_PACKVALUE + '=' + Trim(cols[COL_PACKVALUE]));
-      
-      for j := COL_COMMENT to cols.Count - 1 do begin
-        val := Trim(cols[j]);
-        if val = '' then Continue;
-        p := Pos('=', val);
-        if (p > 1) and (p < Length(val)) and (Pos(' ', Copy(val, 1, p-1)) = 0) then begin
-          lineSl.Add(val);
-        end else begin
-          if lineSl.Values[C_X_TEXT] <> '' then
-            lineSl.Values[C_X_TEXT] := lineSl.Values[C_X_TEXT] + ' ' + val
-          else
-            lineSl.Values[C_X_TEXT] := val;
-        end;
-      end;
-      
-      if lineSl.Values[C_X_PACK] = '' then lineSl.Values[C_X_PACK] := '1';
-      if lineSl.Values[C_X_URL] = '' then 
-        lineSl.Values[C_X_URL] := CSV_URL_PREFIX + lineSl.Values[C_X_ARTICULE];
-        
-      SetLength(GoodsCache, Length(GoodsCache) + 1);
-      GoodsCache[High(GoodsCache)] := lineSl;
-    end;
-  finally
-    cols.Free;
-    sl.Free;
-  end;
-end;
+    Info('LoadGoods: "' + FileName + '". Goods: '
+        + LZ(Length(GoodsCache)) + '. Skipped: ' + LZ(LastDropped) +
+        '.');
+end;                                    //proc
+
+procedure ClearCache;
+begin
+    FreeCache(GoodsCache);
+end;                                    //proc
+
+function GetProductName(const Art: string): TGoodName;
+begin
+    Result := MaxSymbols(
+        GetProductString(Art, C_X_NAME),
+        SizeOf(TGoodName));
+end;                                    //func
+
+function GetProductName(const AIndex: integer): TGoodName; overload;
+begin
+    if InIndex(AIndex, GoodsCache) then begin
+        Result := MaxSymbols(
+            GoodsCache[AIndex].Values[C_X_NAME],
+            SizeOf(TGoodName));
+    end else
+        Result := '!Index #' + LZ(AIndex) + ' not found!';
+end;                                    //func
+
+function GetProductValue(const Art: string;
+    const XKey: string = C_X_PACKVALUE): TValue;
+var
+    S                    : string;
+begin
+    S := GetProductString(Art, XKey);
+    if (S <> '') and (S[1] <> '!') then
+        Result := SI0(S, C_DEFAULT)
+    else Result := C_DEFAULT;
+end;                                    //func
+
+function GetProductString(const Art: string;
+    const XKey: string = C_X_NAME): string;
+var
+    Idx                  : Integer;
+begin
+    Idx := FindProduct(Art);
+    if Idx <> C_DEFAULT then begin
+        Result := GoodsCache[Idx].Values[XKey];
+    end else
+        Result := '!Articule #' + Art + ' not found!';
+end;                                    //func
 
 procedure SaveWebGoods(const FileName: string; Rate: Integer);
 var
-  sl: TStringList;
-  i, j: Integer;
-  item: TStringList;
-  line, key, val: string;
+    sl                   : TStringList;
+    i                    : Integer;
 begin
-  sl := TStringList.Create;
-  try
-    sl.Add('GROUP;ARTICULE;NAME;WEIGHT;RETAIL;BUY;WHOLESALE;PACKVALUE;COMMENT');
-    for i := 0 to High(GoodsCache) do begin
-      item := GoodsCache[i];
-      line := item.Values[C_X_GROUP] + ';' + item.Values[C_X_ARTICULE] + ';' +
-              item.Values[C_X_NAME] + ';' + item.Values[C_X_WEIGHT] + ';' +
-              item.Values[C_X_RETAIL] + ';' + item.Values[C_X_BUY] + ';' +
-              item.Values[C_X_WHOLESALE] + ';' + item.Values[C_X_PACKVALUE] + ';';
-      
-      val := 'URL=' + UrlEncode(item.Values[C_X_URL]) + ';Pack=' + UrlEncode(item.Values[C_X_PACK]);
-      val := val + ';Rate=' + UrlEncode(IntToStr(Rate));
-      
-      for j := 0 to item.Count - 1 do begin
-        key := item.Names[j];
-        if (key <> '') and (key <> C_X_GROUP) and (key <> C_X_ARTICULE) and 
-           (key <> C_X_NAME) and (key <> C_X_WEIGHT) and (key <> C_X_RETAIL) and 
-           (key <> C_X_BUY) and (key <> C_X_WHOLESALE) and (key <> C_X_PACKVALUE) and
-           (key <> C_X_URL) and (key <> C_X_PACK) and (key <> C_X_RATE10000) then begin
-          val := val + ';' + key + '=' + UrlEncode(item.ValueFromIndex[j]);
-        end;
-      end;
-      sl.Add(line + val);
+    if Length(GoodsCache) = 0 then Exit;
+    sl := TStringList.Create;
+    try
+        sl.Add(CSV_HEADER);
+        for i := 0 to High(GoodsCache) do
+            if GoodsCache[i] <> nil then
+                sl.Add(GetProductWebRow(GoodsCache[i]));
+        sl.SaveToFile(FileName);
+    finally
+        sl.Free;
     end;
-    sl.SaveToFile(FileName);
-  finally
-    sl.Free;
-  end;
-end;
+end;                                    //proc
 
 function FindProduct(const Art: string): Integer;
-var i: Integer;
+var
+    i                    : Integer;
 begin
-  Result := -1;
-  for i := 0 to High(GoodsCache) do begin
-    if SameText(GoodsCache[i].Values[C_X_ARTICULE], Art) then begin
-      Result := i; Exit;
-    end;
-  end;
-end;
+    Result := C_DEFAULT;
+    if (FByArt = nil) or (Art = '') then Exit;
+    if FByArt.Find(UpperCase(Art), i) then
+        Result := Integer(FByArt.Objects[i]);
+end;                                    //func
 
+function ProductSL(const Art: string): TStringList;
+var
+    i                    : Integer;
+begin
+    i := FindProduct(Art);
+    if i <> C_DEFAULT then Result := GoodsCache[i]
+    else Result := nil;
+end;                                    //func
+
+procedure Reindex;
+var
+    i                    : Integer;
+begin
+    if FByArt = nil then begin
+        FByArt := TStringList.Create;
+        FByArt.Sorted := True;
+        FByArt.Duplicates := dupIgnore;
+        FByArt.CaseSensitive := False;
+    end;
+    FByArt.Clear;
+    for i := 0 to High(GoodsCache) do
+        if GoodsCache[i] <> nil then
+            FByArt.AddObject(UpperCase(GoodsCache[i].Values[C_X_ARTICULE]),
+                TObject(i));
+end;                                    //proc
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+initialization
+finalization
+    if FByArt <> nil then FByArt.Free;
 end.
 
+
 // ------------------------------------------------------------------------------
-// File: uCartMgr.pas  [ASCII]  uCartMgr.pas                                   |
-// Stats: lines=237 code=84 procs=10 consts=0 types=1 globals=0 uses=6         |
+// File: uCartMgr.pas  [ANSI-1251]  uCartMgr.pas                               |
+// Stats: lines=474 code=147 procs=21 consts=0 types=1 globals=0 uses=11       |
 /// MicroShop project clients carts manager
 unit uCartMgr;
 
 interface
 
 uses
-  SysUtils, Classes, uConsts, uTypes, uTools, uProdCache;
+    SysUtils,
+    Classes,
+    uConsts,
+    uTypes,
+    uTools,
+    uProdCache,
+    uProdRows,
+    uGroups,
+    uClientPrices;
 
 type
-  TCartMgr = class
-  private
-    FItems: TGoodsItemDynArray;
-    FCurrent: TCartTotal;
-    FClients: TCartsTotalDynArray;
-    FJournalPath: string;
-  public
-    constructor Create(const JournalPath: string);
-    destructor Destroy; override;
-    procedure LoadJournal;
-    procedure SaveJournal;
-    procedure SetClient(Code: string);
-    procedure AddItem(const Art: string; Qty: Integer);
-    procedure CalcTotals(Rate: Integer);
-    procedure SaveCart(const Dir: string);
-    procedure ClearCurrent;
-    function GetFYOrders(const Code: string): Integer;
+    TCartMgr = class
+    private
+        FItems: TGoodsItemDynArray;
+        FCurrent: TCartTotal;
+        FClientCarts: TCartsTotalDynArray;
+        FJournalPath: string;
+        FCartGroups: TCartGroupDynArray;
+        FCartsPath: string;
+    public
+        constructor Create(const CartsPath, JournalFile: string);
+        destructor Destroy; override;
+        procedure LoadJournal;
+        procedure SaveJournal;
+        procedure SetClient(Code: string);
+        function IndexOfItem(const AArt: string): Integer;
+        procedure AddItem(const Art: string; Qty: Integer);
+        procedure RemoveItem(const AIndex: Integer);
+        function ClientIsRegistered(const Code: string): Boolean;
+        procedure CalcTotals(Rate: Integer);
+        procedure SaveCart(const Dir: string);
+        procedure LoadCartFromFile(const AFileName: string);
+        procedure SaveAs(const ANewCode: string);
+        procedure ClearCurrent;
+        function GetFYOrdersPV(const Code: string): TValue;
 
-    property Current: TCartTotal read FCurrent;
-    property Items: TGoodsItemDynArray read FItems;
-    property Clients: TCartsTotalDynArray read FClients;
-    property JournalPath: string read FJournalPath write FJournalPath;
-  end;
+        procedure RebuildCartGroups;
+        function CartGroupCount: Integer;
+        function CartGroup(const AIndex: Integer): TCartGroup;
+        procedure ToggleCartGroup(const AIndex: Integer);
+        function FindCartGroupByClient(const Code: string): Integer;
+        function ClientCarts(const Code: string; out Indices:
+            TIntegerDynArray): Integer;
+
+        property Current: TCartTotal read FCurrent;
+        property Items: TGoodsItemDynArray read FItems;
+        property CartGroups: TCartGroupDynArray read FCartGroups;
+        property Clients: TCartsTotalDynArray read FClientCarts;
+        property JournalFile: string read FJournalPath write
+            FJournalPath;
+        property CartsPath: string read FCartsPath write FCartsPath;
+    end;
 
 implementation
+uses StrUtils,
+    DateUtils;
 
-constructor TCartMgr.Create(const JournalPath: string);
+constructor TCartMgr.Create(const CartsPath, JournalFile: string);
 begin
-  inherited Create;
-  FJournalPath := JournalPath;
-  LoadJournal;
+    inherited Create;
+    FJournalPath := JournalFile;
+    FCartsPath := CartsPath;
+    LoadJournal;
+    RebuildCartGroups;
 end;
 
 destructor TCartMgr.Destroy;
 begin
-  inherited;
+    inherited;
 end;
 
 procedure TCartMgr.LoadJournal;
 var
-  sl, cols: TStringList;
-  i: Integer;
-  ct: TCartTotal;
-  fn: string;
-  p: Integer;
+    sl, cols, clients    : TStringList;
+    i                    : Integer;
+    ct                   : TCartTotal;
+    fn                   : string;
+    p                    : Integer;
 begin
-  SetLength(FClients, 0);
-  if not FileExists(FJournalPath) then Exit;
-  sl := TStringList.Create;
-  cols := TStringList.Create;
-  try
-    sl.LoadFromFile(FJournalPath);
-    for i := 0 to sl.Count - 1 do begin
-      SplitCSV(sl[i], cols);
-      if cols.Count >= 2 then begin
-        fn := cols[0];
-        p := Pos(C_CLIENT_PREFIX, fn);
-        if p > 0 then begin
-          ct.ClientCode := Copy(fn, p + Length(C_CLIENT_PREFIX), C_CLIENT_DIGITS);
-          ct.CartFileName := fn;
-          ct.PackValue100 := SI100(cols.Values['PV']);
-          // Parse date from filename cart_client#123_20261217-1200_PV_...
-          // Simplified: just use file date or assume current year for demo
-          ct.CartDate := FileDateToDateTime(FileAge(ExtractFilePath(FJournalPath) + fn));
-          SetLength(FClients, Length(FClients) + 1);
-          FClients[High(FClients)] := ct;
+    SetLength(FClientCarts, 0);
+    if not FileExists(FJournalPath) then Exit;
+    sl := TStringList.Create;
+    cols := TStringList.Create;
+    clients := TStringList.Create;
+    clients.Duplicates := dupIgnore;
+    clients.CaseSensitive := False;
+    try
+        sl.LoadFromFile(FJournalPath);
+        for i := 0 to sl.Count - 1 do begin
+            // Collect old carts...
+            SplitCSV(sl[i], cols);
+            if cols.Count >= 2 then begin
+                fn := cols[0];
+                p := Pos(C_CLIENT_PREFIX, fn);
+                if p > 0 then begin
+                    Inc(p, Length(C_CLIENT_PREFIX));
+                    ct.ClientCode := Copy(fn, p, C_CLIENT_DIGITS);
+                    Inc(p, C_CLIENT_DIGITS);
+                    if (Length(ct.ClientCode) > 0)
+                        and (ct.ClientCode[1] = '+') then begin
+                        //Retail Client number +1(234)567-89-01 = 12 symbols
+                        ct.ClientCode := ct.ClientCode
+                            + Copy(fn, p, 2);
+                        Inc(p, 2);
+                        ct.IsRegistered := False;
+                    end else
+                        ct.IsRegistered := True;
+                    Debug('old Cart FName ' + fn +
+                        '. Position of YMD', p);
+
+                    ct.CartFileName := fn;
+                    ct.PackValue100 := SI100(cols.Values['PV']);
+                    ct.Names := SI0(cols.Values['names'], 1);
+                    ct.Quantity := SI0(cols.Values[C_X_STOCK], 1);
+                    //ct.PackValue100 := SI100(cols.Values['PV']);
+
+                    // Get cart date from file date
+                    if FileExists(FCartsPath + fn) then
+                        ct.CartDate := FileDateToDateTime(
+                            FileAge(FCartsPath + fn))
+                    else
+                        ct.CartDate := StartOfTheYear(Now); //YYYY0101
+                    if (p <= Length(fn)) and (fn[p] = '_') then
+                        inc(p);
+                    ct.CartDate := YMDToDateDef(Copy(fn, p, 8),
+                        ct.CartDate);
+
+                    SetLength(FClientCarts, Length(FClientCarts) + 1);
+                    FClientCarts[High(FClientCarts)] := ct;
+                    clients.Add(ct.ClientCode);
+                end;
+            end;
         end;
-      end;
+        i := clients.Count;
+        while i > 0 do begin
+            Dec(i);
+            p := IndexOf(FClientCarts, clients[i]); //first record
+            ct := FClientCarts[p];
+            while p < Length(FClientCarts) - 1 do begin
+                Inc(p);
+                if SameText(FClientCarts[p].ClientCode, clients[i])
+                    then begin
+                    Inc(ct.Quantity, FClientCarts[p].Quantity);
+                    Inc(ct.PriceRetail, FClientCarts[p].PriceRetail);
+                    Inc(ct.PriceBuy, FClientCarts[p].PriceBuy);
+                    Inc(ct.Wholesale100,
+                        FClientCarts[p].Wholesale100);
+                    Inc(ct.PackValue100,
+                        FClientCarts[p].PackValue100);
+                    //Fresh Rate
+                    ct.Rate10000 := FClientCarts[p].Rate10000;
+                    Inc(ct.Weight100, FClientCarts[p].Weight100);
+                    Inc(ct.Delivery, FClientCarts[p].Delivery);
+                end;
+            end;
+
+        end;                            //while i>0
+    finally
+        cols.Free;
+        sl.Free;
+        clients.Free;
     end;
-  finally
-    cols.Free; sl.Free;
-  end;
 end;
 
 procedure TCartMgr.SaveJournal;
 var
-  sl: TStringList;
-  i: Integer;
+    sl                   : TStringList;
+    i                    : Integer;
 begin
-  sl := TStringList.Create;
-  try
-    for i := 0 to High(FClients) do begin
-      sl.Add(FClients[i].CartFileName + ';PV=' + LZ100(FClients[i].PackValue100));
+    sl := TStringList.Create;
+    try
+        for i := 0 to High(FClientCarts) do begin
+            sl.Add(FClientCarts[i].CartFileName + ';PV=' +
+                LZ100(FClientCarts[i].PackValue100));
+        end;
+        sl.SaveToFile(FJournalPath);
+    finally
+        sl.Free;
     end;
-    sl.SaveToFile(FJournalPath);
-  finally
-    sl.Free;
-  end;
 end;
 
 procedure TCartMgr.SetClient(Code: string);
 var
-  s: string;
-  i, cnt: Integer;
-  FYStart: TDateTime;
+    s                    : string;
+    i, Cnt, FYcnt        : Integer;
+    FYStart              : TDateTime;
 begin
-  FCurrent.IsRegistered := True;
-  s := Trim(Code);
-  if (Length(s) > C_CLIENT_DIGITS) or (Copy(s, 1, 2) = '+7') then begin
-    s := Copy(s, 3, 10);
-    FCurrent.IsRegistered := False;
-  end;
-  FCurrent.ClientCode := Copy(s, 1, C_CLIENT_DIGITS);
-  
-  FYStart := GetFinYearStart(Now);
-  cnt := 0;
-  for i := 0 to High(FClients) do begin
-    if FClients[i].ClientCode = FCurrent.ClientCode then begin
-      if FClients[i].CartDate < FYStart then Inc(cnt);
+    FCurrent.IsRegistered := True;
+    s := Trim(Code);
+    if (s <> '') and (s[1] = '+') then //If phone as code then UNregistered client
+        FCurrent.IsRegistered := False;
+    FCurrent.ClientCode := MaxSymbols(s, C_StringMaxLen);
+
+    FYStart := GetFinYearStart(Now);
+    cnt := 0;
+    FYcnt := 0;
+    for i := 0 to High(FClientCarts) do begin
+        // Count Client orders
+        if SameText(FClientCarts[i].ClientCode, FCurrent.ClientCode)
+            then begin
+            Inc(Cnt);
+            // Count of current FinYear Client Orders
+            if FClientCarts[i].CartDate >= FYStart then Inc(FYcnt);
+        end;
     end;
-  end;
-  
-  SetLength(FItems, 0);
-  if (cnt > 0) and (GetFYOrders(FCurrent.ClientCode) = 0) then begin
-    AddItem(C_RENEW_ARTICULE, 1);
-  end;
+
+    SetLength(FItems, 0);
+    // Add into first Order at current FinanceYear
+    // an RENEW fee for Registered client.
+    if FCurrent.IsRegistered and (Cnt > 0) and (FYcnt = 0) then
+        AddItem(C_RENEW_ARTICULE, 1);
+    FCurrent.ClientOrder := FYcnt + 1;
 end;
 
-function TCartMgr.GetFYOrders(const Code: string): Integer;
+function TCartMgr.GetFYOrdersPV(const Code: string): TValue;
 var
-  i: Integer;
-  FYStart: TDateTime;
+    i                    : Integer;
+    FYStart              : TDateTime;
 begin
-  Result := 0;
-  FYStart := GetFinYearStart(Now);
-  for i := 0 to High(FClients) do begin
-    if (FClients[i].ClientCode = Code) and (FClients[i].CartDate >= FYStart) then
-      Inc(Result);
-  end;
-end;
+    Result := C_ZERO;
+    FYStart := GetFinYearStart(Now);
+    for i := 0 to High(FClientCarts) do begin
+        if SameText(FClientCarts[i].ClientCode, Code)
+            and (FClientCarts[i].CartDate >= FYStart) then begin
+            Inc(Result, FClientCarts[i].PackValue100);
+        end;                            //if
+    end;                                //for i
+end;                                    //func
 
 procedure TCartMgr.AddItem(const Art: string; Qty: Integer);
 var
-  i: Integer;
-  found: Boolean;
+    i                    : Integer;
+    Found                : Boolean;
 begin
-  found := False;
-  for i := 0 to High(FItems) do begin
-    if FItems[i].Articule = Art then begin
-      FItems[i].Qty := FItems[i].Qty + Qty;
-      found := True; Break;
+    Found := False;
+    i := 0;
+    while (not Found) and (i < Length(FItems)) do begin
+        if FItems[i].Articule = Art then begin
+            FItems[i].Qty := FItems[i].Qty + Qty;
+            Found := True;
+        end else Inc(i);
+    end;                                //while i
+    if not Found then begin
+        SetLength(FItems, Length(FItems) + 1);
+        FItems[High(FItems)].Articule := Art;
+        FItems[High(FItems)].Qty := Qty;
     end;
-  end;
-  if not found then begin
-    SetLength(FItems, Length(FItems) + 1);
-    FItems[High(FItems)].Articule := Art;
-    FItems[High(FItems)].Qty := Qty;
-  end;
 end;
 
 procedure TCartMgr.CalcTotals(Rate: Integer);
 var
-  i, idx: Integer;
-  itemSl: TStringList;
-  price, pv, ws, weight: Int64;
+    i, idx               : Integer;
+    itemSL               : TStringList;
+    price, buy, ws, pv,
+        weight, qty      : TValue;
 begin
-  FCurrent.Rate10000 := Rate;
-  FCurrent.Names := 0; FCurrent.Quantity := 0;
-  FCurrent.PriceRetail := 0; FCurrent.PriceBuy := 0;
-  FCurrent.Wholesale100 := 0; FCurrent.PackValue100 := 0;
-  FCurrent.Weight100 := 0;
-  
-  for i := 0 to High(FItems) do begin
-    idx := FindProduct(FItems[i].Articule);
-    if idx >= 0 then begin
-      itemSl := GoodsCache[idx];
-      price := SI0(itemSl.Values[C_X_RETAIL]);
-      pv := SI100(itemSl.Values[C_X_PACKVALUE]);
-      ws := SI100(itemSl.Values[C_X_WHOLESALE]);
-      weight := SI0(itemSl.Values[C_X_NETTO]);
-      if weight = 0 then weight := SI0(itemSl.Values[C_X_WEIGHT]);
-      
-      if FCurrent.IsRegistered then begin
-        Inc(FCurrent.PriceBuy, SI0(itemSl.Values[C_X_BUY]) * FItems[i].Qty);
-      end;
-      Inc(FCurrent.PriceRetail, price * FItems[i].Qty);
-      Inc(FCurrent.PackValue100, pv * FItems[i].Qty);
-      Inc(FCurrent.Wholesale100, ws * FItems[i].Qty);
-      Inc(FCurrent.Weight100, weight * FItems[i].Qty);
-      Inc(FCurrent.Quantity, FItems[i].Qty);
-      Inc(FCurrent.Names);
-    end;
-  end;
-  FCurrent.Delivery := (FCurrent.Weight100 * C_DELIVERY1000G) div 1000;
-end;
+    with FCurrent do begin
+        CartDate := Now;
+        Rate10000 := Rate;
+        Names := C_ZERO;
+        PriceRetail := C_ZERO;
+        PriceBuy := C_ZERO;
+        Wholesale100 := C_ZERO;
+        PackValue100 := C_ZERO;
+        Weight100 := C_ZERO;
+        Quantity := C_ZERO;
+
+        for i := 0 to High(FItems) do begin
+            idx := FindProduct(FItems[i].Articule);
+            if idx <> C_DEFAULT then begin
+                itemSL := GoodsCache[idx];
+                qty := FItems[i].Qty;
+                price := SI0(itemSL.Values[C_X_RETAIL]);
+                buy := SI0(itemSL.Values[C_X_BUY]);
+                pv := SI100(itemSL.Values[C_X_PACKVALUE]);
+                ws := SI100(itemSL.Values[C_X_WHOLESALE]);
+                weight := SI0(itemSL.Values[C_X_NETTO]);
+
+                Inc(PriceBuy, buy * qty);
+                Inc(PriceRetail, price * qty);
+                Inc(Wholesale100, ws * qty);
+                Inc(PackValue100, pv * qty);
+                Inc(Weight100, weight * qty);
+                Inc(Quantity, qty);
+                Inc(Names);
+            end;                        //if Idx
+        end;                            //for i
+        Delivery := (Weight100 * C_DELIVERY1000G) div 1000;
+
+    end;                                //with FCurrent
+end;                                    //proc
 
 procedure TCartMgr.SaveCart(const Dir: string);
 var
-  fn, path: string;
-  sl: TStringList;
-  i, idx: Integer;
-  itemSl: TStringList;
-  ct: TCartTotal;
+    fn, path             : string;
+    sl                   : TStringList;
+    ct                   : TCartTotal;
 begin
-  fn := C_CART_PREFIX + C_CLIENT_PREFIX + FCurrent.ClientCode + '_' +
-        FormatDateTime('yyyymmdd-hhnn', Now) + '_PV_' + LZ100(FCurrent.PackValue100) + C_CLIENT_EXT;
-  path := IncludeTrailingPathDelimiter(Dir) + fn;
-  
-  sl := TStringList.Create;
-  try
-    sl.Add('Client=' + FCurrent.ClientCode + ';Registered=' + IfThen(FCurrent.IsRegistered, '1', '0'));
-    for i := 0 to High(FItems) do begin
-      idx := FindProduct(FItems[i].Articule);
-      if idx >= 0 then begin
-        itemSl := GoodsCache[idx];
-        sl.Add(FItems[i].Articule + ';' + IntToStr(FItems[i].Qty) + ';' + itemSl.Values[C_X_NAME]);
-      end;
+    fn := C_CART_PREFIX + C_CLIENT_PREFIX
+        + LZ(FCurrent.ClientCode, C_CLIENT_DIGITS)
+        + C_UNDERSCORE + LogDate + C_CLIENT_EXT;
+    path := IncludeTrailingPathDelimiter(Dir) + fn;
+    sl := TStringList.Create;
+    try
+        CartTotalToSL(FCurrent, sl);    /// строка 1: итоги (KV)
+        GoodsItemsToSL(FItems, sl); /// строки товаров = web-формат + qty
+        sl.SaveToFile(path);
+    finally
+        sl.Free;
     end;
-    sl.SaveToFile(path);
-  finally
-    sl.Free;
-  end;
-  
-  ct := FCurrent;
-  ct.CartFileName := fn;
-  ct.CartDate := Now;
-  SetLength(FClients, Length(FClients) + 1);
-  FClients[High(FClients)] := ct;
-  SaveJournal;
-end;
+    FCurrent.CartFileName := fn;
+    FCurrent.CartDate := Now;
+    ct := FCurrent;
+    SetLength(FClientCarts, Length(FClientCarts) + 1);
+    FClientCarts[High(FClientCarts)] := ct;
+    SaveJournal;
+end;                                    //proc
+
+procedure TCartMgr.LoadCartFromFile(const AFileName: string);
+var
+    line                 : string;
+    sl, row              : TStringList;
+    i, q                 : Integer;
+begin
+    if not FileExists(AFileName) then Exit;
+    sl := TStringList.Create;
+    row := TStringList.Create;
+    try
+        sl.LoadFromFile(AFileName);
+        SetLength(FItems, 0);
+        for i := 0 to sl.Count - 1 do begin
+            line := TrimComment(sl[i]);
+            if CSVToGoodSL(line, row) > 0 then begin
+                q := SI0(row.Values[C_X_STOCK], 1);
+                AddItem(row.Values[C_X_ARTICULE], q);
+            end;
+        end;                            //for i
+    finally
+        row.Free;
+        sl.Free;
+    end;
+end;                                    //proc
+
+procedure TCartMgr.SaveAs(const ANewCode: string);
+begin
+    FCurrent.ClientCode := ANewCode;
+    SaveCart(FCartsPath);
+    ClearCurrent;
+end;                                    //proc
+
+function TCartMgr.IndexOfItem(const AArt: string): Integer;
+begin
+    Result := IndexOf(FItems, AArt);
+end;                                    //func
 
 procedure TCartMgr.ClearCurrent;
 begin
-  SetLength(FItems, 0);
-  FillChar(FCurrent, SizeOf(FCurrent), 0);
+    SetLength(FItems, 0);
+    FCurrent := GetEmptyCartTotal;
 end;
+
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+
+function TCartMgr.CartGroupCount: Integer;
+begin
+    Result := Length(FCartGroups);
+end;
+
+procedure TCartMgr.RebuildCartGroups;
+var
+    codes, keep          : TStringList;
+    i, g, k              : Integer;
+begin
+    keep := TStringList.Create;         /// Сохраняем Expanded по кодам
+    keep.CaseSensitive := False;
+    codes := TStringList.Create;
+    codes.Sorted := True;
+    codes.Duplicates := dupIgnore;
+    try
+        // Save expanded groups
+        for i := 0 to High(FCartGroups) do
+            if FCartGroups[i].Expanded then
+                keep.Add(FCartGroups[i].ClientCode + '=1');
+        for i := 0 to High(FClientCarts) do
+            codes.Add(FClientCarts[i].ClientCode);
+        SetLength(FCartGroups, codes.Count);
+        for g := 0 to codes.Count - 1 do begin
+            FCartGroups[g].ClientCode := codes[g];
+            k := keep.IndexOfName(codes[g]);
+            FCartGroups[g].Expanded := k >= 0;
+            FCartGroups[g].CartIdx := C_DEFAULT;
+        end;
+    finally
+        codes.Free;
+        keep.Free;
+    end;
+end;                                    //proc
+
+function TCartMgr.CartGroup(const AIndex: Integer): TCartGroup;
+begin
+    if InIndex(AIndex, FCartGroups) then
+        Result := FCartGroups[AIndex]
+    else Result := GetEmptyCartGroup;
+end;
+
+function TCartMgr.ClientCarts(const Code: string;
+    out Indices: TIntegerDynArray): Integer;
+var
+    Idx                  : Integer;
+begin
+    SetLength(Indices, 0);
+    Result := 0;
+    for Idx := 0 to High(FClientCarts) do
+        if SameText(FClientCarts[Idx].ClientCode, Code) then begin
+            SetLength(Indices, Result + 1);
+            Indices[Result] := Idx;
+            Inc(Result);
+        end;
+end;                                    //func
+
+function TCartMgr.FindCartGroupByClient(const Code: string): Integer;
+var
+    i                    : Integer;
+begin
+    Result := C_DEFAULT;
+    i := 0;
+    while (Result = C_DEFAULT) and (i < Length(FCartGroups)) do
+        if SameText(FCartGroups[i].ClientCode, Code) then
+            Result := i
+        else Inc(i);
+end;                                    //func
+
+procedure TCartMgr.ToggleCartGroup(const AIndex: Integer);
+begin
+    if InIndex(AIndex, FCartGroups) then
+        FCartGroups[AIndex].Expanded := not
+            FCartGroups[AIndex].Expanded;
+end;                                    //proc
+
+function TCartMgr.ClientIsRegistered(const Code: string): Boolean;
+var
+    i                    : Integer;
+begin
+    if SameText(Code, FCurrent.ClientCode) then begin
+        Result := FCurrent.IsRegistered;
+    end else begin
+        Result := True;
+        for i := 0 to High(FClientCarts) do
+            if SameText(FClientCarts[i].ClientCode, Code) then begin
+                Result := FClientCarts[i].IsRegistered;
+                Exit;
+            end;                        //while i
+    end;                                //else if SameText
+end;                                    //func
+
+procedure TCartMgr.RemoveItem(const AIndex: integer);
+var
+    i                    : Integer;
+begin
+    if (AIndex >= 0) and (AIndex < High(FItems)) then begin
+        for i := AIndex to High(FItems) - 1 do
+            FItems[i] := FItems[i + 1];
+        SetLength(FItems, Length(FItems) - 1);
+    end;                                //if
+end;                                    //proc
 
 end.
 
+
 // ------------------------------------------------------------------------------
 // File: uSplash.pas  [ANSI-1251]  ..\Shared\uSplash.pas                       |
-// Stats: lines=133 code=49 procs=5 consts=0 types=1 globals=0 uses=8          |
+// Stats: lines=141 code=53 procs=6 consts=0 types=1 globals=0 uses=8          |
 /// Splash: desktop picture before main form, 2s alpha fade 255->0
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 //      ProjectShop v. 2026.12.15  AmwayShop                          //
@@ -1144,12 +2617,13 @@ type
         FStart: Cardinal;
         /// 1 UX
         procedure FadeTick(Sender: TObject);
+        procedure FormClick(Sender: TObject);
     public
         constructor Create(AOwner: TComponent); override;
         procedure FadeOut;
     end;                                //TSplashForm = class(TForm)
 
-/// 2 Entry points (вызывать из .dpr)
+    /// 2 Entry points (вызывать из .dpr)
 procedure ShowSplash;
 procedure FadeSplash;
 
@@ -1162,7 +2636,7 @@ const
 var
     FSplash              : TSplashForm = nil;
 
-{ TSplashForm }
+    { TSplashForm }
 
 constructor TSplashForm.Create(AOwner: TComponent);
 var
@@ -1211,6 +2685,7 @@ begin
     FTimer.Interval := C_TICK_MS;
     FTimer.Enabled := False;
     FTimer.OnTimer := FadeTick;
+    if FSplash <> nil then FSplash.OnClick := FormClick;
 end;                                    //constructor
 
 procedure TSplashForm.FadeOut;
@@ -1247,12 +2722,18 @@ begin
     if FSplash <> nil then FSplash.FadeOut;
 end;                                    //proc
 
+procedure TSplashForm.FormClick(Sender: TObject);
+begin
+    FadeSplash;
+end;
+
 end. // ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
 // Stats: code=104 procs=5
 
+
 // ------------------------------------------------------------------------------
 // File: uDesktop.pas  [ANSI-1251]  ..\Shared\uDesktop.pas                     |
-// Stats: lines=132 code=63 procs=6 consts=0 types=0 globals=1 uses=6          |
+// Stats: lines=160 code=79 procs=6 consts=0 types=0 globals=3 uses=5          |
 /// Desktop background: JPG preferred, BMP fallback (shared)
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 //      ProjectShop v. 2026.12.15  Shared                             //
@@ -1264,15 +2745,20 @@ uses
     /// 4 Common uses:
     SysUtils,
     Graphics,
-    Types,
-    {$IFDEF FPC}FPReadJPEG,{$ELSE}Jpeg,{$ENDIF}
+{$IFDEF FPC}FPReadJPEG,
+{$ELSE}Jpeg,
+{$ENDIF}
+    Types;
 
 /// 4 Desktop picture
 function DesktopFile: string;
 function DesktopBitmap: TBitmap;
 function DesktopColor: TColor;
-procedure DrawDesktop(ACanvas: TCanvas; const ARect: TRect);
+procedure DrawDesktop(ACanvas: TCanvas; const ARect: TRect;
+    ACover: Boolean = False);
 procedure ReloadDesktop;
+var
+    PathImages           : string;
 
 implementation // ==== ==== ==== ==== IMPLEMENTATION ==== ==== ==== ====
 
@@ -1282,20 +2768,19 @@ var
     FBack                : TColor = clBtnFace;
     FTried               : Boolean = False;
 
-function FindDesktop(PathImages: string): string;
+function FindDesktop: string;
 var
     sr                   : TSearchRec;
 begin
     // 1. JPG рядом с exe-каталогом images (предпочтительно)
     Result := PathImages + 'Desktop.jpg';
-    if not FileExists(Result) and
-		SysUtils.FindFirst(PathImages + 'Desktop*.jpg',
-			faAnyFile, sr) = 0 then
-	begin
-		Result := PathImages + sr.Name;
-		SysUtils.FindClose(sr);
-	end else // 2. BMP-версия в подпапке BMP
-		Result := PathImages + 'BMP\Desktop.bmp';
+    if (not FileExists(Result)) and
+        (SysUtils.FindFirst(PathImages + 'Desktop*.jpg',
+        faAnyFile, sr) = 0) then begin
+        Result := PathImages + sr.Name;
+        SysUtils.FindClose(sr);
+    end else                            // 2. BMP-версия в подпапке BMP
+        Result := PathImages + 'BMP\Desktop.bmp';
     if not FileExists(Result) then Result := '';
 end;                                    //func
 
@@ -1305,11 +2790,11 @@ var
     fn                   : string;
 begin
     FTried := True;
-    fn := FindDesktop;
+    fn := FindDesktop();
     if fn = FName then Exit;
     FName := fn;
     if FBmp <> nil then FreeAndNil(FBmp);
-    FBack := clGreen;//BtnFace;
+    FBack := clGreen;                   //BtnFace;
     if fn = '' then Exit;
     Pic := TPicture.Create;
     try
@@ -1322,7 +2807,7 @@ begin
                 FBack := FBmp.Canvas.Pixels[0, 0];
         except
             if FBmp <> nil then FreeAndNil(FBmp);
-            FBack := clGreen;//BtnFace;
+            FBack := clGreen;           //BtnFace;
         end;
     finally
         Pic.Free;
@@ -1347,7 +2832,8 @@ begin
     Result := FName;
 end;                                    //func
 
-procedure DrawDesktop(ACanvas: TCanvas; const ARect: TRect);
+procedure DrawDesktop(ACanvas: TCanvas; const ARect: TRect;
+    ACover: Boolean = False);
 var
     W, H, RW, RH, NW, NH : Integer;
     R                    : TRect;
@@ -1363,33 +2849,1015 @@ begin
     RW := ARect.Right - ARect.Left;
     RH := ARect.Bottom - ARect.Top;
     if (W <= 0) or (H <= 0) or (RW <= 0) or (RH <= 0) then Exit;
-    /// cover: масштаб по большей стороне, центр, края за_clip
-    if (RW * H) > (RH * W) then begin
-        NW := RW;
-        NH := RW * H div W;
+    ACanvas.Brush.Color := FBack;
+    ACanvas.Brush.Style := bsSolid;
+    ACanvas.FillRect(ARect);
+    if ACover then begin
+        /// cover: масштаб по большей стороне, центр, края за_clip
+        if (RW * H)>(RH * W) then begin
+            NW := RW;
+            NH := RW * H div W;
+        end else begin
+            NH := RH;
+            NW := RH * W div H;
+        end;
     end else begin
-        NH := RH;
-        NW := RH * W div H;
-    end;
+        /// contain: картинка целиком ВНУТРИ ARect, пропорции сохранены
+        if (W * RH)>(RW * H) then begin
+            NW := RW;
+            NH := RW * H div W;
+        end else begin
+            NH := RH;
+            NW := RH * W div H;
+        end;
+    end;                                //else if ACover
+    if NW < 1 then NW := 1;
+    if NH < 1 then NH := 1;
+
     R := Rect(ARect.Left + (RW - NW) div 2,
         ARect.Top + (RH - NH) div 2,
         ARect.Left + (RW - NW) div 2 + NW,
         ARect.Top + (RH - NH) div 2 + NH);
+    /// Clamping — за границы ARect не рисуем никогда
+    if R.Left < ARect.Left then R.Left := ARect.Left;
+    if R.Top < ARect.Top then R.Top := ARect.Top;
+    if R.Right > ARect.Right then R.Right := ARect.Right;
+    if R.Bottom > ARect.Bottom then R.Bottom := ARect.Bottom;
     ACanvas.StretchDraw(R, FBmp);
 end;                                    //proc
 initialization
 finalization //== ==== ==== ==== ====  FINALIZATION  ==== ==== ==== ====
+  try
     if FBmp <> nil then FreeAndNil(FBmp);
-
+  except
+  end;
 end. // ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
 // Stats: code=96 procs=6
 
+
+// ------------------------------------------------------------------------------
+// File: uProdRows.pas  [ANSI-1251]  uProdRows.pas                             |
+// Stats: lines=280 code=84 procs=9 consts=0 types=0 globals=1 uses=7          |
+/// MicroShop project goods rows manipulators
+unit uProdRows;
+
+interface
+
+uses
+    SysUtils,
+    Classes,
+    uConsts,
+    uTypes,
+    uTools;
+
+///Split CSVRow into SL Key=Value strings, return SL.Count
+function CSVToSL(const CSV: string; var SL: TStringList): Integer;
+function CSVToGoodSL(const CSV: string; var SL: TStringList): Integer;
+function SLToCartTotal(SL: TStringList): TCartTotal;
+function SLToCSV(SL: TStringList): string;
+
+/// Create SL with GoodItems/CartTotal (CSV) rows
+function GoodsItemsToSL(GoodItems: TGoodsItemDynArray;
+    var SL: TStringList): Integer;
+function CartTotalToSL(CartTotal: TCartTotal;
+    var SL: TStringList): Integer;
+
+function GetProductCSV(const Art: string): string;
+function GetProductWebRow(SL: TStringList): string;
+implementation
+uses
+    uProdCache,
+    uPalette;
+
+///Split CSVRow into SL Key=Value strings, return SL.Count
+
+function CSVToSL(const CSV: string; var SL: TStringList): Integer;
+begin
+    if SL = nil then SL := TStringList.Create
+    else SL.Clear;
+
+    SplitCSV(CSV, SL, [CSV_SEPARATOR]);
+    Result := SL.Count;
+end;                                    //func
+
+function CSVToGoodSL(const CSV: string; var SL: TStringList): Integer;
+var
+    cols                 : TStringList;
+    i, p                 : Integer;
+    s                    : string;
+    rate, value          : TValue;
+
+    function GetColKV(const ColNum: integer;
+        const XKey: string): string;
+    begin
+        Result := XKey + C_KEY_VALUE_SEP + Trim(cols[ColNum]);
+    end;                                //func
+
+begin
+    Result := C_ZERO;
+    if (CSV = '') then Exit;
+    if SL = nil then SL := TStringList.Create
+    else SL.Clear;
+
+    cols := TStringList.Create;
+    try
+        SplitCSV(CSV, cols);
+        if cols.Count >= CSV_FIELDS_COUNT - 1 then begin
+            with SL do begin
+                CaseSensitive := False;
+
+                Add(GetColKV(COL_GROUP, C_X_GROUP));
+                Add(GetColKV(COL_ARTICULE, C_X_ARTICULE));
+                Add(GetColKV(COL_NAME, C_X_NAME));
+                Add(GetColKV(COL_WEIGHT, C_X_WEIGHT));
+                Add(GetColKV(COL_RETAIL, C_X_RETAIL));
+                Add(GetColKV(COL_BUY, C_X_BUY));
+                Add(GetColKV(COL_WHOLESALE, C_X_WHOLESALE));
+                Add(GetColKV(COL_PACKVALUE, C_X_PACKVALUE));
+
+                for i := COL_COMMENT to cols.Count - 1 do begin
+                    s := Trim(cols[i]);
+                    if s = '' then Continue;
+                    /// Add KV-values
+                    p := Pos(C_KEY_VALUE_SEP, s);
+                    if (p > 1) and (Pos(C_SPACE,
+                        Copy(s, 1, p - 1)) = 0) then begin
+                        Add(s);         // Single keywords only
+                    end else begin      //add special XKey "TEXT"
+                        if Values[C_X_TEXT] <> '' then
+                            Values[C_X_TEXT] :=
+                                Values[C_X_TEXT] + C_X_SEP + s
+                        else
+                            Add(C_X_TEXT + C_KEY_VALUE_SEP + s);
+                    end;
+                end;
+
+                /// Filling in the default values
+
+                if Values[C_X_PACK] = '' then
+                    Values[C_X_PACK] := '1';
+                if Values[C_X_URL] = '' then
+                    Values[C_X_URL] := C_URL_PREFIX +
+                        Values[C_X_ARTICULE];
+                // Get Rate 1 RUB for 10000 TENGE
+                rate := Si0(Values[C_X_RATE10000], C_RATE_10000TENGE);
+                Values[C_X_RATE10000] := LZ(rate);
+                // Calc RUB of Retail
+                value := Si0(Values[C_X_RETAIL], 0);
+                Values[C_X_RUB_RETAIL] := LZ(rate * value div 10000);
+                // Calc RUB of Buy
+                value := Si0(Values[C_X_BUY], 0);
+                Values[C_X_RUB_BUY] := LZ(rate * value div 10000);
+                // Calc RUB PV-RATE of 1 pcs in FixedDecimal(2)-format
+                value := Si100(Values[C_X_WHOLESALE], 2);
+                Values[C_X_RATE_WHOLESALE_PV] := LZ(value *
+                    C_RATE_WHOLESALE_PV div 100 * rate div 10000);
+                // Calc NETTO-weight in grams of 1 pcs
+                s := Values[C_X_WEIGHT];
+                if s = '' then begin
+                    s := '100';         //Default 100 grams
+                    value := 100;
+                end else begin
+                    p := 0; //Search end of first integer in S
+                    for i := 1 to Length(s) do begin
+                        if s[i] in C_Numbers then
+                            p := i else if p > 0 then Break;
+                    end;
+                    value := Si0(Copy(s, 1, p), 0);
+                end;                    //else if s=''
+                Values[C_X_NETTO] := LZ(value);
+                // Calc Delivery sum of 1 pcs
+                p := Si0(Values[C_X_DELIVERY], C_DELIVERY1000G);
+                if p = 0 then p := C_DELIVERY1000G;
+                Values[C_X_DELIVERY] := LZ(value * p div 1000);
+
+            end;                        //with SL
+            Result := SL.Count;
+        end;
+    finally
+        cols.Free;
+    end;                                //finally try TStringList
+end;                                    //func
+
+function GetProductCSV(const Art: string): string;
+var
+    Idx                  : Integer;
+    SL                   : TStringList;
+begin
+    Result := '';
+    Idx := FindProduct(Art);
+    if Idx <> C_DEFAULT then begin
+        SL := GoodsCache[Idx];
+        if SL <> nil then begin
+            SL.Delimiter := CSV_SEPARATOR;
+            Result := SL.DelimitedText;
+        end;                            //if SL
+    end;                                //if Idx
+end;                                    //func
+
+function GetProductWebRow(SL: TStringList): string;
+var
+    j                    : Integer;
+    key, val, v          : string;
+    Rate                 : TValue;
+begin
+    Rate := si0(SL.Values[C_X_RATE10000], C_RATE_10000TENGE);
+    Result := SL.Values[C_X_GROUP] + ';' + SL.Values[C_X_ARTICULE] +
+        ';'
+        + SL.Values[C_X_NAME] + ';' + SL.Values[C_X_WEIGHT] + ';'
+        + SL.Values[C_X_RETAIL] + ';' + SL.Values[C_X_BUY] + ';'
+        + SL.Values[C_X_WHOLESALE] + ';' + SL.Values[C_X_PACKVALUE] +
+        ';';
+    val := 'URL=' + UrlEncode(SL.Values[C_X_URL])
+        + ';Pack=' + UrlEncode(SL.Values[C_X_PACK]);
+    if Rate > 0 then val := val + ';Rate=' + LZ(Rate, 1);
+    for j := 0 to SL.Count - 1 do begin
+        key := SL.Names[j];
+        if (key = '') or
+            (Pos(C_X_SEP + key + C_X_SEP, C_CORE_KEYS) > 0) then
+            Continue;
+        v := SL.ValueFromIndex[j];
+        /// CHG: цвет группы в web уходит ТОЛЬКО в HTML-форме
+        if SameText(key, C_X_GROUP_BACK_COLOR) then
+            v := NormalizeColorHTML(v);
+        val := val + ';' + key + '=' + UrlEncode(v);
+    end;
+    Result := Result + val;
+end;                                    //func
+
+function GoodsItemsToSL(GoodItems: TGoodsItemDynArray;
+    var SL: TStringList): Integer;
+var
+    i                    : Integer;
+    src                  : string;
+    row                  : TStringList;
+begin
+    if SL = nil then SL := TStringList.Create;
+    Result := 0;
+    for i := 0 to High(GoodItems) do begin
+        src := GetProductCSV(GoodItems[i].Articule);  /// uProdCache, by Articule
+        if src = '' then Continue;
+        row := TStringList.Create;
+        try
+            row.Delimiter := CSV_SEPARATOR;
+            row.DelimitedText := src;
+            row.Values[C_X_STOCK] := LZ(GoodItems[i].Qty, 1);
+            SL.Add(GetProductWebRow(row));
+            Inc(Result);
+        finally
+            row.Free;
+        end;
+    end;
+end;                                    //func
+
+function CartTotalToSL(CartTotal: TCartTotal; var SL: TStringList):
+    Integer;
+begin
+    if SL = nil then SL := TStringList.Create;
+    with CartTotal do
+        SL.Add(C_X_VIP + C_KEY_VALUE_SEP + IfThen(IsRegistered, '1',
+            '0')
+            + ';' + C_CLIENT_PREFIX + C_KEY_VALUE_SEP + ClientCode
+            + ';' + C_X_ORDER + C_KEY_VALUE_SEP + LZ(ClientOrder, 3)
+            + ';' + C_X_NAME + 's' + C_KEY_VALUE_SEP + LZ(Names, 1)
+            + ';' + C_X_STOCK + C_KEY_VALUE_SEP + LZ(Quantity, 1)
+            + ';' + C_X_RETAIL + C_KEY_VALUE_SEP + LZ(PriceRetail, 1)
+            + ';' + C_X_BUY + C_KEY_VALUE_SEP + LZ(PriceBuy, 1)
+            + ';' + C_X_WHOLESALE + C_KEY_VALUE_SEP +
+            LZ100(Wholesale100)
+            + ';' + C_X_PACKVALUE + C_KEY_VALUE_SEP +
+            LZ100(PackValue100)
+            + ';' + C_X_RATE10000 + C_KEY_VALUE_SEP + LZ(Rate10000, 1)
+            + ';' + C_X_NETTO + C_KEY_VALUE_SEP + LZ100(Weight100)
+            + ';' + C_X_DELIVERY + C_KEY_VALUE_SEP + LZ(Delivery, 1)
+            + ';' + C_X_RUB_RETAIL + C_KEY_VALUE_SEP
+            + LZ(PriceRetail * Rate10000 div 10000, 1)
+            + ';' + C_X_RUB_BUY + C_KEY_VALUE_SEP
+            + LZ(PriceBuy * Rate10000 div 10000, 1));
+    Result := 1;
+end;                                    //func
+
+function SLToCartTotal(SL: TStringList): TCartTotal;
+var
+    kv                   : TStringList;
+begin
+    Result := GetEmptyCartTotal;
+    if (SL = nil) or (SL.Count = 0) then Exit;
+    kv := TStringList.Create;
+    try
+        CSVToSL(SL[0], kv);
+        kv.CaseSensitive := False;
+        Result.IsRegistered := kv.Values[C_X_VIP] <> '0';
+        Result.ClientCode := kv.Values[C_CLIENT_PREFIX];
+        Result.ClientOrder := SI0(kv.Values[C_X_ORDER], 1);
+        Result.Quantity := SI0(kv.Values[C_X_STOCK]);
+        Result.Names := SI0(kv.Values[C_X_NAME + 's']);
+        Result.PriceRetail := SI0(kv.Values[C_X_RETAIL]);
+        Result.PriceBuy := SI0(kv.Values[C_X_BUY]);
+        Result.Wholesale100 := SI100(kv.Values[C_X_WHOLESALE]);
+        Result.PackValue100 := SI100(kv.Values[C_X_PACKVALUE]);
+        Result.Rate10000 := SI0(kv.Values[C_X_RATE10000]);
+        Result.Weight100 := SI100(kv.Values[C_X_NETTO]);
+        Result.Delivery := SI0(kv.Values[C_X_DELIVERY]);
+    finally
+        kv.Free;
+    end;
+end;                                    //func
+
+function SLToCSV(SL: TStringList): string;
+var
+    i                    : Integer;
+begin
+    Result := '';
+    if SL <> nil then
+        for i := 0 to SL.Count - 1 do begin
+            if i > 0 then Result := Result + CSV_SEPARATOR;
+            Result := Result + SL[i];
+        end;
+end;                                    //func
+
+end.
+
+
+// ------------------------------------------------------------------------------
+// File: uPalette.pas  [ANSI-1251]  ..\Shared\uPalette.pas                     |
+// Stats: lines=246 code=113 procs=22 consts=0 types=1 globals=0 uses=9        |
+/// MicroShop palette: accent/contrast/system colors, Day-Night gamma
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uPalette;
+interface
+uses
+    SysUtils,
+    Classes,
+    Windows,
+    Graphics,
+    Controls,
+    Forms,
+    StdCtrls,
+    ComCtrls,
+    ExtCtrls;
+
+type
+    TGammaMode = (gmDay, gmNight);
+
+    /// 3 Color math
+function AccentColor(ABack: TColor): TColor;
+function ContrastColor(ABack: TColor): TColor;
+function DarkenColor(AColor: TColor; APercent: Integer): TColor;
+/// 3 Group colors (KV-aware)
+function GroupBackColor(const AGroup: string; ADef: TColor): TColor;
+function ColorToKV(AColor: TColor): string;
+function KVToColor(const S: string; ADef: TColor): TColor;
+/// 3 Windows-10 standard palette
+function StdPanelBack: TColor;
+function StdListBack: TColor;
+function StdFontColor: TColor;
+/// 7 Gamma Day/Night
+function GammaMode: TGammaMode;
+procedure SetGamma(AMode: TGammaMode);
+procedure ToggleGamma;
+function PanelBack: TColor;
+function ListBack: TColor;
+function FontColor: TColor;
+procedure ApplyGamma(AForm: TForm);
+
+/// 2 HTML colors (#RRGGBB, как в CSS/HTML)
+function TryParseColor(const S: string; out AColor: TColor): Boolean;
+function ParseColor(const S: string; ADef: TColor): TColor;
+function ColorToHTML(AColor: TColor): string; /// '#RRGGBB'
+function ColorToDelphi(AColor: TColor): string; /// '$00BBGGRR'
+function NormalizeColorHTML(const S: string): string;
+
+implementation
+// ==== ==== ==== ==== ==== IMPLEMENTATION ==== ==== ==== ==== ==== ====
+var
+    FGamma               : TGammaMode = gmDay;
+
+const
+    C_HTML_ARTISTRY      = '#FFE4E8'; /// groupbackcolor=#FFE4E8; // нежно-розовый  цвет группы
+    C_HTML_NUTRILITE     = '#C6E6B3'; /// groupbackcolor=#C6E6B3; // травянисто-зелёный цвет группы
+    C_HTML_HOME          = '#D6EAF8'; /// groupbackcolor=#D6EAF8; // бледно-голубой цвет группы
+    C_BACK_ARTISTRY      = $00E8E4FF; /// RGB(255,228,232) нежно-розовый
+    C_BACK_NUTRILITE     = $00B3E6C6; /// RGB(198,230,179) травянисто-зелёный
+    C_BACK_HOME          = $00F8EAD6; /// RGB(214,234,248) бледно-голубой
+    C_NIGHT_PANEL        = $003A3A3A;
+    C_NIGHT_LIST         = $00252525;
+    C_NIGHT_FONT         = $00E8E8E8;
+
+function AccentColor(ABack: TColor): TColor;
+/// доминирующая компонента фона -> 255, остальные -> 0
+var
+    r, g, b              : Byte;
+begin
+    r := GetRValue(ABack);
+    g := GetGValue(ABack);
+    b := GetBValue(ABack);
+    if (r >= g) and (r >= b) then Result := RGB(255, g, b)
+    else if (g >= r) and (g >= b) then Result := RGB(r, 255, b)
+    else Result := RGB(r, g, 255);
+end;                                    //func
+
+function ContrastColor(ABack: TColor): TColor;
+/// YIQ-яркость: чёрный или белый, что лучше видно
+var
+    y                    : Integer;
+begin
+    y := (GetRValue(ABack) * 299 + GetGValue(ABack) * 587
+        + GetBValue(ABack) * 114) div 1000;
+    if y > 125 then Result := clBlack else Result := clWhite;
+end;                                    //func
+
+function DarkenColor(AColor: TColor; APercent: Integer): TColor;
+begin
+    Result := RGB(GetRValue(AColor) * APercent div 100,
+        GetGValue(AColor) * APercent div 100,
+        GetBValue(AColor) * APercent div 100);
+end;                                    //func
+
+function GroupBackColor(const AGroup: string; ADef: TColor): TColor;
+var
+    u                    : string;
+begin
+    u := UpperCase(AGroup);
+    if Pos('ARTISTRY', u) > 0 then Result := C_BACK_ARTISTRY
+    else if Pos('NUTRILITE', u) > 0 then Result := C_BACK_NUTRILITE
+    else if (Pos('HOME', u) > 0) or (Pos('ESPRING', u) > 0) then
+        Result := C_BACK_HOME
+    else Result := ADef;
+end;                                    //func
+
+function ColorToKV(AColor: TColor): string;
+begin
+    Result := IntToHex(AColor and $FFFFFF, 6);
+end;                                    //func
+
+function KVToColor(const S: string; ADef: TColor): TColor;
+begin
+    Result := ParseColor(S, ADef);
+end;                                    //func
+
+function StdPanelBack: TColor;
+begin
+    Result := GetSysColor(COLOR_BTNFACE);
+end;
+
+function StdListBack: TColor;
+begin
+    Result := GetSysColor(COLOR_WINDOW);
+end;
+
+function StdFontColor: TColor;
+begin
+    Result := GetSysColor(COLOR_WINDOWTEXT);
+end;
+
+function GammaMode: TGammaMode;
+begin
+    Result := FGamma;
+end;
+
+procedure SetGamma(AMode: TGammaMode);
+begin
+    FGamma := AMode;
+end;
+
+procedure ToggleGamma;
+begin
+    if FGamma = gmDay then FGamma := gmNight else FGamma := gmDay;
+end;                                    //proc
+
+function PanelBack: TColor;
+begin
+    if FGamma = gmNight then Result := C_NIGHT_PANEL
+    else Result := StdPanelBack;
+end;                                    //func
+
+function ListBack: TColor;
+begin
+    if FGamma = gmNight then Result := C_NIGHT_LIST
+    else Result := StdListBack;
+end;                                    //func
+
+function FontColor: TColor;
+begin
+    if FGamma = gmNight then Result := C_NIGHT_FONT
+    else Result := StdFontColor;
+end;                                    //func
+
+procedure ApplyGamma(AForm: TForm);
+
+    procedure Walk(C: TControl);
+    var
+        i                : Integer;
+    begin
+        if C is TPanel then
+            (C as TPanel).Color := PanelBack
+        else if C is TListBox then begin
+            (C as TListBox).Color := ListBack;
+            (C as TListBox).Font.Color := FontColor;
+            (C as TListBox).Invalidate;
+        end else if C is TTreeView then begin
+            (C as TTreeView).Color := ListBack;
+            (C as TTreeView).Font.Color := FontColor;
+            (C as TTreeView).Invalidate;
+        end else if C is TEdit then begin
+            (C as TEdit).Color := ListBack;
+            (C as TEdit).Font.Color := FontColor;
+        end else if C is TLabel then
+            (C as TLabel).Font.Color := FontColor
+        else if C is TCheckBox then
+            (C as TCheckBox).Font.Color := FontColor;
+        if C is TWinControl then
+            for i := 0 to (C as TWinControl).ControlCount - 1 do
+                Walk((C as TWinControl).Controls[i]);
+    end;
+begin
+    AForm.Color := PanelBack;
+    Walk(AForm);
+end;                                    //proc
+
+function TryParseColor(const S: string; out AColor: TColor): Boolean;
+var
+    t                    : string;
+    r, g, b              : Integer;
+begin
+    Result := False;
+    t := Trim(S);
+    if t = '' then Exit;
+    if t[1] = '$' then begin            /// $00BBGGRR как есть
+        AColor := TColor(StrToIntDef(t, -1));
+        Result := AColor <> TColor(-1);
+        Exit;
+    end;
+    if t[1] = '#' then Delete(t, 1, 1); /// далее RR GG BB (HTML)
+    if Length(t) >= 6 then begin
+        r := StrToIntDef('$' + Copy(t, 1, 2), -1);
+        g := StrToIntDef('$' + Copy(t, 3, 2), -1);
+        b := StrToIntDef('$' + Copy(t, 5, 2), -1);
+        if (r >= 0) and (g >= 0) and (b >= 0) then begin
+            AColor := RGB(r, g, b);
+            Result := True;
+        end;
+    end;
+end;                                    //func
+
+function ParseColor(const S: string; ADef: TColor): TColor;
+begin
+    if not TryParseColor(S, Result) then Result := ADef;
+end;                                    //func
+
+function ColorToHTML(AColor: TColor): string;
+begin
+    Result := '#' + IntToHex(GetRValue(AColor), 2)
+        + IntToHex(GetGValue(AColor), 2)
+        + IntToHex(GetBValue(AColor), 2);
+end;                                    //func
+
+function ColorToDelphi(AColor: TColor): string;
+begin
+    Result := '$' + IntToHex(AColor and $FFFFFF, 6);
+end;                                    //func
+
+function NormalizeColorHTML(const S: string): string;
+var
+    c                    : TColor;
+begin
+    if TryParseColor(S, c) then Result := ColorToHTML(c)
+    else Result := S;                   /// не распознали — не трогаем
+end;                                    //func
+end.
+// ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ==== ====
+
+
+// ------------------------------------------------------------------------------
+// File: uGroups.pas  [ANSI-1251]  uGroups.pas                                 |
+// Stats: lines=221 code=80 procs=12 consts=0 types=2 globals=0 uses=6         |
+/// MicroShop multi-level group tree with inherited HTML back color
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uGroups;
+interface
+uses
+    SysUtils,
+    Classes,
+    uConsts,
+    uTypes,
+    uTools,
+    uProdCache;
+
+type
+    TGroupTree = class;
+
+    TGroupNode = class
+        Parent: TGroupNode;
+        Tree: TGroupTree;
+            name, Path: string;
+        Level: Integer;
+        OwnColor: string; /// '#RRGGBB' из groupbackcolor или ''
+        Items: TIntegerDynArray; /// индексы в Tree.Cache (ровно этой группы)
+        Kids: array of TGroupNode;
+        destructor Destroy; override;
+        function SubCount: Integer;
+        function FindKid(const S: string): TGroupNode;
+        procedure Collect(out Arr: TIntegerDynArray);
+        function EffectiveColor: string;  /// первое упоминание сверху вниз
+    end;
+
+    TGroupTree = class
+        Root: TGroupNode;
+        Cache: TStringListDynArray;
+        OwnsCache: Boolean;
+        Flat: array of TGroupNode;
+        constructor Create;
+        destructor Destroy; override;
+        procedure Build(const ARootName: string; ACache:
+            TStringListDynArray;
+            AOwns: Boolean = False);
+        function NodeAt(AIndex: Integer): TGroupNode;
+        procedure FlattenRec(ANode: TGroupNode);
+    end;
+
+    /// 1 Разбиение 'A / B\C' -> ['A','B','C']
+function SplitGroupPath(const S: string; AParts: TStrings): Integer;
+
+implementation
+
+function SplitGroupPath(const S: string; AParts: TStrings): Integer;
+var
+    i, st                : Integer;
+    seg                  : string;
+begin
+    AParts.Clear;
+    st := 1;
+    for i := 1 to Length(S) + 1 do
+        if (i > Length(S)) or (S[i] in ['/', '\']) then begin
+            seg := Trim(Copy(S, st, i - st));
+            if seg <> '' then AParts.Add(seg);
+            st := i + 1;
+        end;
+    Result := AParts.Count;
+end;                                    //func
+
+{ TGroupNode }
+
+destructor TGroupNode.Destroy;
+var
+    i                    : Integer;
+begin
+    for i := 0 to High(Kids) do Kids[i].Free;
+    SetLength(Kids, 0);
+    SetLength(Items, 0);
+    inherited;
+end;                                    //destructor
+
+function TGroupNode.SubCount: Integer;
+var
+    i                    : Integer;
+begin
+    Result := Length(Items);
+    for i := 0 to High(Kids) do Inc(Result, Kids[i].SubCount);
+end;                                    //func
+
+function TGroupNode.FindKid(const S: string): TGroupNode;
+var
+    i                    : Integer;
+begin
+    Result := nil;
+    for i := 0 to High(Kids) do
+        if SameText(Kids[i].Name, S) then begin
+            Result := Kids[i];
+            Exit;
+        end;
+end;                                    //func
+
+procedure TGroupNode.Collect(out Arr: TIntegerDynArray);
+
+    procedure Rec(Node: TGroupNode);
+    var
+        i, n             : Integer;
+    begin
+        for i := 0 to High(Node.Items) do begin
+            n := Length(Arr);
+            SetLength(Arr, n + 1);
+            Arr[n] := Node.Items[i];
+        end;
+        for i := 0 to High(Node.Kids) do Rec(Node.Kids[i]);
+    end;
+begin
+    SetLength(Arr, 0);
+    Rec(Self);
+end;                                    //proc
+
+function TGroupNode.EffectiveColor: string;
+var
+    Node                 : TGroupNode;
+begin
+    /// первое упоминание цвета действует на группу и все вложенные
+    Node := Self;
+    Result := '';
+    while (Node <> nil) and (Result = '') do begin
+        Result := Node.OwnColor;
+        Node := Node.Parent;
+    end;
+end;                                    //func
+
+{ TGroupTree }
+
+constructor TGroupTree.Create;
+begin
+    inherited Create;
+    Root := TGroupNode.Create;
+    Root.Level := C_DEFAULT;
+    Root.Tree := Self;
+end;                                    //constructor
+
+destructor TGroupTree.Destroy;
+begin
+    if OwnsCache then FreeCache(Cache);
+    Root.Free;
+    SetLength(Flat, 0);
+    inherited;
+end;                                    //destructor
+
+procedure TGroupTree.Build(const ARootName: string;
+    ACache: TStringListDynArray; AOwns: Boolean);
+var
+    i, p                 : Integer;
+    parts                : TStringList;
+    node, kid            : TGroupNode;
+    path, c              : string;
+begin
+    if OwnsCache then FreeCache(Cache);
+    Cache := ACache;
+    OwnsCache := AOwns;
+    while Length(Root.Kids) > 0 do
+        Root.Kids[High(Root.Kids)].Free;
+    SetLength(Root.Kids, 0);
+    Root.Name := ARootName;
+    Root.Path := '';
+    Root.OwnColor := '';
+    parts := TStringList.Create;
+    try
+        for i := 0 to High(Cache) do begin
+            if Cache[i] = nil then Continue;
+            SplitGroupPath(Cache[i].Values[C_X_GROUP], parts);
+            node := Root;
+            path := '';
+            for p := 0 to parts.Count - 1 do begin
+                if path = '' then path := parts[p]
+                else path := path + C_DIR_SEP + parts[p];
+                kid := node.FindKid(parts[p]);
+                if kid = nil then begin
+                    kid := TGroupNode.Create;
+                    kid.Parent := node;
+                    kid.Tree := Self;
+                    kid.Name := parts[p];
+                    kid.Path := path;
+                    kid.Level := p;
+                    SetLength(node.Kids, Length(node.Kids) + 1);
+                    node.Kids[High(node.Kids)] := kid;
+                end;
+                node := kid;
+            end;
+            SetLength(node.Items, Length(node.Items) + 1);
+            node.Items[High(node.Items)] := i;
+            c := Cache[i].Values[C_X_GROUP_BACK_COLOR];
+            if (c <> '') and (node.OwnColor = '') then
+                node.OwnColor := c;
+        end;
+    finally
+        parts.Free;
+    end;
+    /// Flatten: pre-order
+    SetLength(Flat, 0);
+    FlattenRec(Root);
+end;                                    //proc
+
+procedure TGroupTree.FlattenRec(ANode: TGroupNode);
+var
+    i                    : Integer;
+begin
+    if ANode <> Root then begin
+        SetLength(Flat, Length(Flat) + 1);
+        Flat[High(Flat)] := ANode;
+    end;
+    for i := 0 to High(ANode.Kids) do FlattenRec(ANode.Kids[i]);
+end;                                    //proc
+
+function TGroupTree.NodeAt(AIndex: Integer): TGroupNode;
+begin
+    if (AIndex >= 0) and (AIndex < Length(Flat)) then
+        Result := Flat[AIndex]
+    else Result := nil;
+end;                                    //func
+
+end.
+// ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
+
+
+// ------------------------------------------------------------------------------
+// File: uClientPrices.pas  [ANSI-1251]  uClientPrices.pas                     |
+// Stats: lines=194 code=76 procs=9 consts=0 types=0 globals=3 uses=7          |
+/// MicroShop exclusive client prices: prices\client<code>.csv
+// ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
+unit uClientPrices;
+interface
+uses
+    SysUtils,
+    Classes,
+    uConsts,
+    uTypes,
+    uTools,
+    uProdRows,
+    uProdCache;
+
+var
+    ClientPricesDir      : string = '';
+
+    /// 2 Имя файла: client + LZ(code, 10 или 12 для '+7') + '.csv'
+function ClientPriceName(const ACode: string): string;
+function ClientPriceFile(const ACode: string): string;
+/// 3 Список кодов, имеющих файл цены
+procedure ListClientPriceCodes(ACodes: TStrings);
+procedure ClientPricedArticles(const ACode: string; AList: TStrings);
+/// 4 Чтение/запись клиентского прайса
+function LoadClientCache(const ACode: string): TStringListDynArray;
+procedure SaveClientCache(const ACode: string;
+    ACache: TStringListDynArray);
+procedure SetClientPrice(const ACode: string; AProduct: TStringList;
+    const AKey: string; AValue: TValue);
+procedure RemoveClientPrice(const ACode, AArt: string);
+function GetClientPrice(const ACode, AArt, AKey: string;
+    ADef: TValue): TValue;
+
+implementation
+
+function ClientPriceName(const ACode: string): string;
+var
+    d                    : Integer;
+begin
+    d := C_CLIENT_DIGITS;
+    if (ACode <> '') and (ACode[1] = '+') then Inc(d, 2);
+    Result := C_CLIENT_PREFIX + LZ(ACode, d) + C_CLIENT_EXT;
+end;                                    //func
+
+function ClientPriceFile(const ACode: string): string;
+begin
+    Result := ClientPricesDir + ClientPriceName(ACode);
+end;                                    //func
+
+procedure ListClientPriceCodes(ACodes: TStrings);
+var
+    sr                   : TSearchRec;
+    fn, code             : string;
+    n                    : Integer;
+begin
+    if FindFirst(ClientPricesDir + C_CLIENT_PREFIX + '*'
+        + C_CLIENT_EXT, faAnyFile, sr) = 0 then begin
+        try
+            repeat
+                if (sr.Attr and faDirectory) = 0 then begin
+                    fn := sr.Name;
+                    n := Length(C_CLIENT_PREFIX);
+                    code := Copy(fn, n + 1, Length(fn) - n -
+                        Length(C_CLIENT_EXT));
+                    if (code <> '') and (ACodes.IndexOf(code) < 0)
+                        then
+                        ACodes.Add(code);
+                end;
+            until FindNext(sr) <> 0;
+        finally
+            FindClose(sr);
+        end;
+    end;
+end;                                    //proc
+
+function LoadClientCache(const ACode: string): TStringListDynArray;
+begin
+    SetLength(Result, 0);
+    LoadGoodsInto(Result, ClientPriceFile(ACode));
+end;                                    //func
+
+procedure SaveClientCache(const ACode: string;
+    ACache: TStringListDynArray);
+var
+    sl                   : TStringList;
+    i                    : Integer;
+    fn                   : string;
+begin
+    fn := ClientPriceFile(ACode);
+    if Length(ACache) = 0 then begin
+        /// записей не осталось — файл стирается с диска
+        if FileExists(fn) then DeleteFile(fn);
+        Exit;
+    end;
+    sl := TStringList.Create;
+    try
+        sl.Add(CSV_HEADER);
+        for i := 0 to High(ACache) do
+            if ACache[i] <> nil then begin
+                sl.Add(GetProductWebRow(ACache[i]));
+            end;
+        sl.SaveToFile(fn);
+    finally
+        sl.Free;
+    end;
+end;                                    //proc
+
+procedure SetClientPrice(const ACode: string; AProduct: TStringList;
+    const AKey: string; AValue: TValue);
+var
+    cache                : TStringListDynArray;
+    row                  : TStringList;
+    i, idx               : Integer;
+    rate                 : TValue;
+begin
+    cache := LoadClientCache(ACode);
+    idx := C_DEFAULT;
+    for i := 0 to High(cache) do
+        if SameText(cache[i].Values[C_X_ARTICULE],
+            AProduct.Values[C_X_ARTICULE]) then begin
+            idx := i;
+            Break;
+        end;
+    if idx = C_DEFAULT then begin
+        row := TStringList.Create;
+        row.Assign(AProduct);
+        SetLength(cache, Length(cache) + 1);
+        cache[High(cache)] := row;
+        idx := High(cache);
+    end;
+    rate := SI0(cache[idx].Values[C_X_RATE10000], C_RATE_10000TENGE);
+    cache[idx].Values[AKey] := LZ(AValue, 1);
+    if AKey = C_X_BUY then
+        cache[idx].Values[C_X_RUB_BUY] := LZ(AValue * rate div 10000,
+            1)
+    else if AKey = C_X_RETAIL then
+        cache[idx].Values[C_X_RUB_RETAIL] := LZ(AValue * rate div
+            10000, 1);
+    SaveClientCache(ACode, cache);
+    FreeCache(cache);
+end;                                    //proc
+
+procedure RemoveClientPrice(const ACode, AArt: string);
+var
+    cache                : TStringListDynArray;
+    i, k                 : Integer;
+begin
+    cache := LoadClientCache(ACode);
+    k := C_DEFAULT;
+    for i := 0 to High(cache) do
+        if SameText(cache[i].Values[C_X_ARTICULE], AArt) then begin
+            k := i;
+            Break;
+        end;
+    if k <> C_DEFAULT then begin
+        cache[k].Free;
+        for i := k to High(cache) - 1 do cache[i] := cache[i + 1];
+        SetLength(cache, Length(cache) - 1);
+        SaveClientCache(ACode, cache);  /// пусто -> DeleteFile внутри
+    end;
+    FreeCache(cache);
+end;                                    //proc
+
+function GetClientPrice(const ACode, AArt, AKey: string;
+    ADef: TValue): TValue;
+var
+    cache                : TStringListDynArray;
+    i                    : Integer;
+begin
+    Result := ADef;
+    cache := LoadClientCache(ACode);
+    for i := 0 to High(cache) do
+        if SameText(cache[i].Values[C_X_ARTICULE], AArt) then begin
+            Result := SI0(cache[i].Values[AKey], ADef);
+            Break;
+        end;
+    FreeCache(cache);
+end;                                    //func
+
+procedure ClientPricedArticles(const ACode: string; AList: TStrings);
+var
+    cache                : TStringListDynArray;
+    i                    : Integer;
+begin
+    AList.Clear;
+    cache := LoadClientCache(ACode);
+    for i := 0 to High(cache) do
+        if cache[i] <> nil then
+            AList.Add(cache[i].Values[C_X_ARTICULE]);
+    FreeCache(cache);
+end;                                    //proc
+
+end.
+// ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
+
+
 // ------------------------------------------------------------------------------
 // File: uMainForm.dfm  [ASCII]  uMainForm.dfm                                 |
-// Stats: lines=391 code=0 procs=0 consts=0 types=0 globals=0 uses=0           |
+// Stats: lines=506 code=0 procs=0 consts=0 types=0 globals=0 uses=0           |
 object MainForm: TMainForm
-  Left = 364
-  Top = 123
+  Left = 784
+  Top = 218
   Width = 758
   Height = 557
   Caption = 'MainForm'
@@ -1402,6 +3870,9 @@ object MainForm: TMainForm
   KeyPreview = True
   OldCreateOrder = False
   OnCreate = FormCreate
+  OnKeyDown = FormKeyDown
+  OnKeyPress = FormKeyPress
+  OnResize = FormResize
   PixelsPerInch = 96
   TextHeight = 13
   object splLeft: TSplitter
@@ -1427,26 +3898,103 @@ object MainForm: TMainForm
     Width = 185
     Height = 356
     Align = alLeft
-    Caption = 'pnlLeft'
     TabOrder = 0
+    object splProductTool: TSplitter
+      Left = 1
+      Top = 181
+      Width = 183
+      Height = 5
+      Cursor = crVSplit
+      Align = alTop
+      Color = clScrollBar
+      ParentColor = False
+    end
     object pnlProductTools: TPanel
       Left = 1
       Top = 1
       Width = 183
       Height = 100
       Align = alTop
-      Caption = 'pnlProductTools'
       TabOrder = 0
+      object lblCurrentGroup: TLabel
+        Left = 1
+        Top = 74
+        Width = 181
+        Height = 25
+        Align = alBottom
+        Alignment = taCenter
+        AutoSize = False
+        Caption = 'GROUP:'
+        FocusControl = tvGroups
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -16
+        Font.Name = 'Tahoma'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object chkAllCheck: TCheckBox
+        Tag = 2
+        Left = 20
+        Top = 10
+        Width = 120
+        Height = 27
+        Caption = 'Fold all'
+        Checked = True
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -20
+        Font.Name = 'Tahoma'
+        Font.Style = []
+        ParentFont = False
+        State = cbChecked
+        TabOrder = 0
+        OnClick = chkAllCheckClick
+      end
+      object chkUncheckAll: TCheckBox
+        Tag = 1
+        Left = 20
+        Top = 40
+        Width = 120
+        Height = 31
+        Caption = 'Unfold all'
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -20
+        Font.Name = 'Tahoma'
+        Font.Style = []
+        ParentFont = False
+        TabOrder = 1
+        OnClick = chkUncheckAllClick
+      end
     end
     object lbProductList: TListBox
       Left = 1
-      Top = 101
+      Top = 186
       Width = 183
-      Height = 254
+      Height = 169
+      Style = lbOwnerDrawFixed
       Align = alClient
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Tahoma'
+      Font.Style = []
       ItemHeight = 13
+      ParentFont = False
       TabOrder = 1
       OnDblClick = lbProductListDblClick
+      OnDrawItem = lbProductListDrawItem
+    end
+    object tvGroups: TTreeView
+      Left = 1
+      Top = 101
+      Width = 183
+      Height = 80
+      Align = alTop
+      HotTrack = True
+      Indent = 19
+      TabOrder = 2
     end
   end
   object pnlRight: TPanel
@@ -1457,6 +4005,16 @@ object MainForm: TMainForm
     Align = alRight
     Caption = 'pnlRight'
     TabOrder = 1
+    object splClients: TSplitter
+      Left = 1
+      Top = 181
+      Width = 183
+      Height = 5
+      Cursor = crVSplit
+      Align = alTop
+      Color = clScrollBar
+      ParentColor = False
+    end
     object pnlCartTools: TPanel
       Left = 1
       Top = 1
@@ -1488,6 +4046,7 @@ object MainForm: TMainForm
         Layout = tlCenter
         WordWrap = True
         OnClick = lblLinkClick
+        OnMouseMove = lblLinkMouseMove
       end
       object lblCurrentCart: TLabel
         Left = 1
@@ -1498,7 +4057,7 @@ object MainForm: TMainForm
         Alignment = taCenter
         AutoSize = False
         Caption = 'CART:'
-        FocusControl = btnSave
+        FocusControl = tvClients
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clWindowText
         Font.Height = -16
@@ -1546,7 +4105,7 @@ object MainForm: TMainForm
         Top = 30
         Width = 75
         Height = 41
-        Anchors = [akLeft, akTop, akRight]
+        Anchors = [akTop, akRight]
         Cancel = True
         Caption = 'CLEAR'
         Font.Charset = DEFAULT_CHARSET
@@ -1580,12 +4139,33 @@ object MainForm: TMainForm
     end
     object lbCarts: TListBox
       Left = 1
+      Top = 186
+      Width = 183
+      Height = 169
+      Align = alClient
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Tahoma'
+      Font.Style = []
+      ItemHeight = 19
+      ParentFont = False
+      TabOrder = 1
+      OnClick = lbCartsClick
+      OnDblClick = lbCartsDblClick
+    end
+    object tvClients: TTreeView
+      Left = 1
       Top = 101
       Width = 183
-      Height = 254
-      Align = alClient
-      ItemHeight = 13
-      TabOrder = 1
+      Height = 80
+      Align = alTop
+      HotTrack = True
+      Indent = 19
+      TabOrder = 2
+      OnChange = tvClientsChange
+      OnCustomDrawItem = tvClientsCustomDrawItem
+      OnDblClick = tvClientsDblClick
     end
   end
   object pnlTop: TPanel
@@ -1612,7 +4192,7 @@ object MainForm: TMainForm
       ParentFont = False
       Layout = tlBottom
       WordWrap = True
-      OnDblClick = lbProductListDblClick
+      OnDblClick = lblInfoDblClick
     end
     object pnlEdits: TPanel
       Left = 1
@@ -1681,6 +4261,7 @@ object MainForm: TMainForm
         Font.Style = []
         ParentFont = False
         TabOrder = 0
+        OnChange = edtFindChange
       end
       object edtRate10000: TEdit
         Left = 140
@@ -1719,14 +4300,15 @@ object MainForm: TMainForm
         Align = alRight
         Anchors = [akLeft, akTop, akRight, akBottom]
         BorderStyle = bsNone
-        Enabled = False
-        ExtendedSelect = False
+        Ctl3D = False
         ItemHeight = 13
         Items.Strings = (
           '[0000] Starting Logging of app events...'
           '[0001] Welcome!'
           '[0002] Loading...')
+        MultiSelect = True
         ParentColor = True
+        ParentCtl3D = False
         TabOrder = 3
       end
     end
@@ -1770,6 +4352,7 @@ object MainForm: TMainForm
       Width = 350
       Height = 354
       Align = alClient
+      OnPaint = pbMainPaint
     end
   end
   object Timer1: TTimer
@@ -1779,4 +4362,4 @@ object MainForm: TMainForm
   end
 end
 
-// TOTAL MicroShop: files=10 lines=1344 code=410 procs=50 consts=67 types=14 globals=6 uses=65 comment=78 blank=137
+// TOTAL MicroShop: files=14 lines=3794 code=1302 procs=182 consts=92 types=28 globals=50 uses=121 comment=367 blank=314

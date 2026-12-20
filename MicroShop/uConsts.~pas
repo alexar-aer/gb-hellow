@@ -3,10 +3,18 @@ unit uConsts;
 
 interface
 
+{$IFDEF MSWINDOWS}
+const
+    /// в D7 Windows.pas этой константы нет Ч объ€вл€ем сами
+    EXCEPTION_EXECUTE_HANDLER = 1;
+{$ENDIF}
+
 const
     C_SPACE              = ' ';
     C_WhiteSpace         = [#0..' '];
     C_DecimalSeparators  = [',', '.'];
+    C_DECIMAL_SEP        = '.';
+    C_Numbers            = ['0'..'9'];
     C_StringMaxLen       = 20;
     C_ZERO               = 0;
     C_DEFAULT            = -1;
@@ -18,7 +26,7 @@ const
     CSV_SEPARATOR        = ';';
     C_X_SEP              = '|';
     C_WEB_SEP            = '&';
-    C_LINES_SEPARATORS   = [C_UNDERSCORE,
+    C_STRINGS_SEPARATORS = [C_UNDERSCORE,
         CSV_SEPARATOR, C_X_SEP, C_WEB_SEP];
     C_URL_PREFIX         = 'https://kz.amway.com/p/';
 
@@ -34,7 +42,7 @@ const
     CSV_FILE_NAME        = 'goods.csv';
     CART_FILE_NAME       = 'cart.txt';
     GOODS_ImageMask      = '*.jpg';
-    C_WEB_GOODS_NAME     = 'amway_goods.csv';
+    C_WEB_GOODS_NAME     = 'web_goods.csv';
     C_JOURNAL_FILE       = 'CartJournal.txt';
 
     C_YMD_FORMAT         = 'YYYYMMDD-HHNNSS';
@@ -42,9 +50,10 @@ const
     C_LOG_ERROR          = 1;
     C_LOG_DEBUG          = 2;
     C_LOG_INFO           = 3;
-    C_LOG_LEVEL          : Word = C_LOG_ERROR;
+    C_LOG_LEVEL          : Word = C_LOG_INFO;
     C_LOG_PREFIX         = 'log_';
     C_LOG_EXT            = '.log';
+    C_LOG_MAX_LINES      = 500;
     C_RATE_10000TENGE    = 2000;
     C_FEE_COMISSION      = 10;
     C_DELIVERY           = 0;
@@ -72,6 +81,9 @@ const
     C_X_URL              = 'url';
     C_X_RATE_WHOLESALE_PV = 'ratepv';
     C_X_TEXT             = 'text';
+    C_X_ORDER            = 'order';
+    C_X_VIP              = 'vip';
+    C_X_GROUP_BACK_COLOR = 'groupbackcolor';
     C_CORE_KEYS          = C_X_SEP + C_X_GROUP
         + C_X_SEP + C_X_ARTICULE
         + C_X_SEP + C_X_NAME
@@ -92,15 +104,20 @@ const
         + C_X_SEP + C_X_STOCK
         + C_X_SEP + C_X_RATE_WHOLESALE_PV
         + C_X_SEP + C_X_TEXT
+        + C_X_SEP + C_X_ORDER
+        + C_X_SEP + C_X_VIP
+        + C_X_SEP + C_X_GROUP_BACK_COLOR
         + C_X_SEP;
 
     C_CART_PREFIX        = 'cart_';
-    C_CLIENT_PREFIX      = 'client#';
-    C_CLIENT_EXT         = '.csv';
-    C_CLIENT_DIGITS      = 10;
+    C_CLIENT_PREFIX      = 'client';
+    C_CLIENT_EXT         = '.csv';      //exclusive client prices
+    C_CLIENT_DIGITS      = 10;          //если начало кода='+', то +2
     C_RENEW_ARTICULE     = '254013';
     C_RENEW_TENGE        = 2800;
 
+    CSV_HEADER           = 'GROUP;ARTICULE;NAME;WEIGHT'
+        + ';RETAIL;BUY;WHOLESALE;PACKVALUE;COMMENT';
     COL_GROUP            = 0;
     COL_ARTICULE         = 1;
     COL_NAME             = 2;

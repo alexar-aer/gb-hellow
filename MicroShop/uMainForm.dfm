@@ -1,6 +1,6 @@
 object MainForm: TMainForm
-  Left = 803
-  Top = 176
+  Left = 784
+  Top = 218
   Width = 758
   Height = 557
   Caption = 'MainForm'
@@ -13,6 +13,9 @@ object MainForm: TMainForm
   KeyPreview = True
   OldCreateOrder = False
   OnCreate = FormCreate
+  OnKeyDown = FormKeyDown
+  OnKeyPress = FormKeyPress
+  OnResize = FormResize
   PixelsPerInch = 96
   TextHeight = 13
   object splLeft: TSplitter
@@ -38,26 +41,103 @@ object MainForm: TMainForm
     Width = 185
     Height = 356
     Align = alLeft
-    Caption = 'pnlLeft'
     TabOrder = 0
+    object splProductTool: TSplitter
+      Left = 1
+      Top = 181
+      Width = 183
+      Height = 5
+      Cursor = crVSplit
+      Align = alTop
+      Color = clScrollBar
+      ParentColor = False
+    end
     object pnlProductTools: TPanel
       Left = 1
       Top = 1
       Width = 183
       Height = 100
       Align = alTop
-      Caption = 'pnlProductTools'
       TabOrder = 0
+      object lblCurrentGroup: TLabel
+        Left = 1
+        Top = 74
+        Width = 181
+        Height = 25
+        Align = alBottom
+        Alignment = taCenter
+        AutoSize = False
+        Caption = 'GROUP:'
+        FocusControl = tvGroups
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -16
+        Font.Name = 'Tahoma'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object chkAllCheck: TCheckBox
+        Tag = 2
+        Left = 20
+        Top = 10
+        Width = 120
+        Height = 27
+        Caption = 'Fold all'
+        Checked = True
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -20
+        Font.Name = 'Tahoma'
+        Font.Style = []
+        ParentFont = False
+        State = cbChecked
+        TabOrder = 0
+        OnClick = chkAllCheckClick
+      end
+      object chkUncheckAll: TCheckBox
+        Tag = 1
+        Left = 20
+        Top = 40
+        Width = 120
+        Height = 31
+        Caption = 'Unfold all'
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -20
+        Font.Name = 'Tahoma'
+        Font.Style = []
+        ParentFont = False
+        TabOrder = 1
+        OnClick = chkUncheckAllClick
+      end
     end
     object lbProductList: TListBox
       Left = 1
-      Top = 101
+      Top = 186
       Width = 183
-      Height = 254
+      Height = 169
+      Style = lbOwnerDrawFixed
       Align = alClient
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Tahoma'
+      Font.Style = []
       ItemHeight = 13
+      ParentFont = False
       TabOrder = 1
       OnDblClick = lbProductListDblClick
+      OnDrawItem = lbProductListDrawItem
+    end
+    object tvGroups: TTreeView
+      Left = 1
+      Top = 101
+      Width = 183
+      Height = 80
+      Align = alTop
+      HotTrack = True
+      Indent = 19
+      TabOrder = 2
     end
   end
   object pnlRight: TPanel
@@ -68,6 +148,16 @@ object MainForm: TMainForm
     Align = alRight
     Caption = 'pnlRight'
     TabOrder = 1
+    object splClients: TSplitter
+      Left = 1
+      Top = 181
+      Width = 183
+      Height = 5
+      Cursor = crVSplit
+      Align = alTop
+      Color = clScrollBar
+      ParentColor = False
+    end
     object pnlCartTools: TPanel
       Left = 1
       Top = 1
@@ -99,6 +189,7 @@ object MainForm: TMainForm
         Layout = tlCenter
         WordWrap = True
         OnClick = lblLinkClick
+        OnMouseMove = lblLinkMouseMove
       end
       object lblCurrentCart: TLabel
         Left = 1
@@ -109,7 +200,7 @@ object MainForm: TMainForm
         Alignment = taCenter
         AutoSize = False
         Caption = 'CART:'
-        FocusControl = btnSave
+        FocusControl = tvClients
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clWindowText
         Font.Height = -16
@@ -157,7 +248,7 @@ object MainForm: TMainForm
         Top = 30
         Width = 75
         Height = 41
-        Anchors = [akLeft, akTop, akRight]
+        Anchors = [akTop, akRight]
         Cancel = True
         Caption = 'CLEAR'
         Font.Charset = DEFAULT_CHARSET
@@ -191,12 +282,33 @@ object MainForm: TMainForm
     end
     object lbCarts: TListBox
       Left = 1
+      Top = 186
+      Width = 183
+      Height = 169
+      Align = alClient
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -16
+      Font.Name = 'Tahoma'
+      Font.Style = []
+      ItemHeight = 19
+      ParentFont = False
+      TabOrder = 1
+      OnClick = lbCartsClick
+      OnDblClick = lbCartsDblClick
+    end
+    object tvClients: TTreeView
+      Left = 1
       Top = 101
       Width = 183
-      Height = 254
-      Align = alClient
-      ItemHeight = 13
-      TabOrder = 1
+      Height = 80
+      Align = alTop
+      HotTrack = True
+      Indent = 19
+      TabOrder = 2
+      OnChange = tvClientsChange
+      OnCustomDrawItem = tvClientsCustomDrawItem
+      OnDblClick = tvClientsDblClick
     end
   end
   object pnlTop: TPanel
@@ -223,7 +335,7 @@ object MainForm: TMainForm
       ParentFont = False
       Layout = tlBottom
       WordWrap = True
-      OnDblClick = lbProductListDblClick
+      OnDblClick = lblInfoDblClick
     end
     object pnlEdits: TPanel
       Left = 1
@@ -292,6 +404,7 @@ object MainForm: TMainForm
         Font.Style = []
         ParentFont = False
         TabOrder = 0
+        OnChange = edtFindChange
       end
       object edtRate10000: TEdit
         Left = 140
@@ -330,14 +443,15 @@ object MainForm: TMainForm
         Align = alRight
         Anchors = [akLeft, akTop, akRight, akBottom]
         BorderStyle = bsNone
-        Enabled = False
-        ExtendedSelect = False
+        Ctl3D = False
         ItemHeight = 13
         Items.Strings = (
           '[0000] Starting Logging of app events...'
           '[0001] Welcome!'
           '[0002] Loading...')
+        MultiSelect = True
         ParentColor = True
+        ParentCtl3D = False
         TabOrder = 3
       end
     end
@@ -381,6 +495,7 @@ object MainForm: TMainForm
       Width = 350
       Height = 354
       Align = alClient
+      OnPaint = pbMainPaint
     end
   end
   object Timer1: TTimer
