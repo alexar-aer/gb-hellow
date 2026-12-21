@@ -155,9 +155,10 @@ begin
     if OwnsCache then FreeCache(Cache);
     Cache := ACache;
     OwnsCache := AOwns;
-    while Length(Root.Kids) > 0 do
-        Root.Kids[High(Root.Kids)].Free;
+    for i := High(Root.Kids) downto 0 do
+        Root.Kids[i].Free;
     SetLength(Root.Kids, 0);
+
     Root.Name := ARootName;
     Root.Path := '';
     Root.OwnColor := '';
@@ -182,6 +183,8 @@ begin
                     SetLength(node.Kids, Length(node.Kids) + 1);
                     node.Kids[High(node.Kids)] := kid;
                 end;
+                c := GroupMetaValue(path, C_X_GROUP_BACK_COLOR);
+                if c <> '' then kid.OwnColor := c;
                 node := kid;
             end;
             SetLength(node.Items, Length(node.Items) + 1);

@@ -68,7 +68,6 @@ object MainForm: TMainForm
         Alignment = taCenter
         AutoSize = False
         Caption = 'GROUP:'
-        FocusControl = tvGroups
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clWindowText
         Font.Height = -16
@@ -126,6 +125,7 @@ object MainForm: TMainForm
       ItemHeight = 13
       ParentFont = False
       TabOrder = 1
+      OnClick = lbProductListClick
       OnDblClick = lbProductListDblClick
       OnDrawItem = lbProductListDrawItem
     end
@@ -138,6 +138,7 @@ object MainForm: TMainForm
       HotTrack = True
       Indent = 19
       TabOrder = 2
+      OnChange = tvGroupsChange
     end
   end
   object pnlRight: TPanel
@@ -200,7 +201,6 @@ object MainForm: TMainForm
         Alignment = taCenter
         AutoSize = False
         Caption = 'CART:'
-        FocusControl = tvClients
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clWindowText
         Font.Height = -16
@@ -480,6 +480,7 @@ object MainForm: TMainForm
       ParentFont = False
       Layout = tlCenter
       WordWrap = True
+      OnDblClick = lblStatusDblClick
     end
   end
   object pnlCenter: TPanel
@@ -495,6 +496,7 @@ object MainForm: TMainForm
       Width = 350
       Height = 354
       Align = alClient
+      OnClick = pbMainClick
       OnPaint = pbMainPaint
     end
   end

@@ -189,18 +189,16 @@ function GoodsItemsToSL(GoodItems: TGoodsItemDynArray;
     var SL: TStringList): Integer;
 var
     i                    : Integer;
-    src                  : string;
-    row                  : TStringList;
+    src, row             : TStringList;
 begin
     if SL = nil then SL := TStringList.Create;
     Result := 0;
     for i := 0 to High(GoodItems) do begin
-        src := GetProductCSV(GoodItems[i].Articule);  /// uProdCache, by Articule
-        if src = '' then Continue;
+        src := ProductSL(GoodItems[i].Articule);
+        if src = nil then Continue;
         row := TStringList.Create;
         try
-            row.Delimiter := CSV_SEPARATOR;
-            row.DelimitedText := src;
+            row.Assign(src);
             row.Values[C_X_STOCK] := LZ(GoodItems[i].Qty, 1);
             SL.Add(GetProductWebRow(row));
             Inc(Result);
@@ -224,16 +222,12 @@ begin
             + ';' + C_X_RETAIL + C_KEY_VALUE_SEP + LZ(PriceRetail, 1)
             + ';' + C_X_BUY + C_KEY_VALUE_SEP + LZ(PriceBuy, 1)
             + ';' + C_X_WHOLESALE + C_KEY_VALUE_SEP +
-            LZ100(Wholesale100)
+                LZ100(Wholesale100)
             + ';' + C_X_PACKVALUE + C_KEY_VALUE_SEP +
-            LZ100(PackValue100)
+                LZ100(PackValue100)
             + ';' + C_X_RATE10000 + C_KEY_VALUE_SEP + LZ(Rate10000, 1)
             + ';' + C_X_NETTO + C_KEY_VALUE_SEP + LZ100(Weight100)
-            + ';' + C_X_DELIVERY + C_KEY_VALUE_SEP + LZ(Delivery, 1)
-            + ';' + C_X_RUB_RETAIL + C_KEY_VALUE_SEP
-            + LZ(PriceRetail * Rate10000 div 10000, 1)
-            + ';' + C_X_RUB_BUY + C_KEY_VALUE_SEP
-            + LZ(PriceBuy * Rate10000 div 10000, 1));
+            + ';' + C_X_DELIVERY + C_KEY_VALUE_SEP + LZ(Delivery, 1));
     Result := 1;
 end;                                    //func
 
@@ -243,10 +237,9 @@ var
 begin
     Result := GetEmptyCartTotal;
     if (SL = nil) or (SL.Count = 0) then Exit;
-    kv := TStringList.Create;
+    kv := nil;
     try
         CSVToSL(SL[0], kv);
-        kv.CaseSensitive := False;
         Result.IsRegistered := kv.Values[C_X_VIP] <> '0';
         Result.ClientCode := kv.Values[C_CLIENT_PREFIX];
         Result.ClientOrder := SI0(kv.Values[C_X_ORDER], 1);

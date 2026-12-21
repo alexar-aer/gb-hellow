@@ -15,17 +15,21 @@ var
     GoodsCache           : TStringListDynArray;
     LastModify           : TDateTime;
     LastDropped          : Integer;     //Пропущено строк при загрузке
+    GroupMeta            : TStringList; /// Name=GROUP(\), Value=extras KV через '|'
 
     /// 7 Cache API
 procedure Reindex;
 function FindProduct(const Art: string): Integer;
 function ProductSL(const Art: string): TStringList;
 procedure LoadGoods(const FileName: string);
-procedure SaveWebGoods(const FileName: string; Rate: Integer);
+procedure SaveWebGoods(const FileName: string);
 procedure ClearCache;
 function LoadGoodsInto(var Cache: TStringListDynArray;
     const FileName: string): Integer;
 procedure FreeCache(var Cache: TStringListDynArray);
+procedure ListClientCarts(const ACode: string; AOut: TStrings;
+    const ADir: string);
+procedure LoadCartArticles(const AFileName: string; AOut: TStrings);
 
 /// Serializing values
 function GetProductName(const Art: string): TGoodName; overload;
@@ -34,7 +38,7 @@ function GetProductValue(const Art: string;
     const XKey: string = C_X_PACKVALUE): TValue;
 function GetProductString(const Art: string;
     const XKey: string = C_X_NAME): string;
-
+function GroupMetaValue(const AGroup, AKey: string): string;
 implementation
 var
     FByArt               : TStringList;
@@ -52,26 +56,25 @@ begin
     sl := TStringList.Create;
     try
         sl.LoadFromFile(FileName);
-        dropped := sl.Count;
+        dropped := C_ZERO;
         for i := 1 to sl.Count - 1 do begin
-            lineSL := nil;
-            row := Trim(sl[i]);
-            if Pos(row, C_COMMENT) > 0 then begin
-                //Clear comments
-                row := Copy(row, 1, Pos(row, C_COMMENT) -
-                    Length(C_COMMENT));
-            end;
+            lineSL := nil;              //make new entity
+            row := TrimComment(sl[i]);
             if row <> '' then begin
-                Dec(dropped);
                 n := CSVToGoodSL(row, lineSL);
-                if (n = 0) or (lineSL = nil) or
-                    (lineSL.Values[C_X_ARTICULE] = '') then lineSL.Free
-                else begin
-                    Dec(dropped, n);
+                if (n = 0) or (lineSL = nil) then begin
+                    lineSl.Free;
+                    Inc(Dropped);
+                end else
+                    if (lineSL.Values[C_X_ARTICULE] = '') then begin
+                    if lineSL.Values[C_X_GROUP] <> '' then
+                        StoreGroupMeta(lineSL);
+                    lineSL.Free;
+                end else begin
                     SetLength(Cache, Length(Cache) + 1);
                     Cache[High(Cache)] := lineSL;
                 end;
-            end;
+            end else Inc(Dropped);
         end;
         LastDropped := dropped;
         Result := Length(Cache);
@@ -84,15 +87,19 @@ procedure FreeCache(var Cache: TStringListDynArray);
 var
     i                    : Integer;
 begin
-    if Length(Cache) > 0 then begin
-        for i := 0 to High(Cache) do Cache[i].Free;
-        SetLength(Cache, 0);
-    end;
+    for i := 0 to High(Cache) do Cache[i].Free;
+    SetLength(Cache, 0);
+end;                                    //proc
+
+procedure ClearCache;
+begin
+    FreeCache(GoodsCache);
     if FByArt <> nil then FByArt.Clear;
 end;                                    //proc
 
 procedure LoadGoods(const FileName: string);
 begin
+    LastDropped := C_DEFAULT;
     ClearCache;
     LoadGoodsInto(GoodsCache, FileName);
     Reindex;
@@ -102,9 +109,48 @@ begin
         '.');
 end;                                    //proc
 
-procedure ClearCache;
+procedure ListClientCarts(const ACode: string; AOut: TStrings;
+    const ADir: string);
+var
+    sr                   : TSearchRec;
+    cname, d             : string;
 begin
-    FreeCache(GoodsCache);
+    d := IncludeTrailingPathDelimiter(ADir);
+    cname := C_CLIENT_PREFIX + LZ(ACode, C_CLIENT_DIGITS
+        + IfThen((ACode <> '') and (ACode[1] = '+'), 2, 0));
+    if FindFirst(d + C_CART_PREFIX + cname + '*' + C_CLIENT_EXT,
+        faAnyFile, sr) = 0 then
+        try
+            repeat
+                if (sr.Attr and faDirectory) = 0 then
+                    AOut.Add(d + sr.Name);
+            until FindNext(sr) <> 0;
+        finally
+            FindClose(sr);
+        end;
+end;                                    //proc
+
+procedure LoadCartArticles(const AFileName: string; AOut: TStrings);
+var
+    sl, row              : TStringList;
+    i                    : Integer;
+    line                 : string;
+begin
+    AOut.Clear;
+    if not FileExists(AFileName) then Exit;
+    sl := TStringList.Create;
+    row := nil;
+    try
+        sl.LoadFromFile(AFileName);
+        for i := 0 to sl.Count - 1 do begin
+            line := TrimComment(sl[i]);
+            if CSVToGoodSL(line, row) > 0 then
+                AOut.Add(row.Values[C_X_ARTICULE]);
+        end;                            //for i
+    finally
+        if row <> nil then row.Free;
+        sl.Free;
+    end;                                // finally..try TStringList
 end;                                    //proc
 
 function GetProductName(const Art: string): TGoodName;
@@ -147,7 +193,7 @@ begin
         Result := '!Articule #' + Art + ' not found!';
 end;                                    //func
 
-procedure SaveWebGoods(const FileName: string; Rate: Integer);
+procedure SaveWebGoods(const FileName: string);
 var
     sl                   : TStringList;
     i                    : Integer;
@@ -179,7 +225,7 @@ function ProductSL(const Art: string): TStringList;
 var
     i                    : Integer;
 begin
-    i := FastIndex(Art);
+    i := FindProduct(Art);
     if i <> C_DEFAULT then Result := GoodsCache[i]
     else Result := nil;
 end;                                    //func
@@ -200,9 +246,59 @@ begin
             FByArt.AddObject(UpperCase(GoodsCache[i].Values[C_X_ARTICULE]),
                 TObject(i));
 end;                                    //proc
+
+procedure StoreGroupMeta(SL: TStringList);
+var
+    i                    : Integer;
+    k, s, g              : string;
+begin
+    g := UpperCase(StringReplace(SL.Values[C_X_GROUP],
+        '/', C_DIR_SEP, [rfReplaceAll]));
+    s := '';
+    for i := 0 to SL.Count - 1 do begin
+        k := SL.Names[i];
+        if (k <> '') and (Pos(C_X_SEP + k + C_X_SEP, C_CORE_KEYS) = 0)
+            then
+            s := s + SL[i] + C_X_SEP;
+    end;
+    if GroupMeta = nil then begin
+        GroupMeta := TStringList.Create;
+        GroupMeta.Sorted := True;
+        GroupMeta.Duplicates := dupIgnore;
+        GroupMeta.CaseSensitive := False;
+    end;
+    i := GroupMeta.IndexOfName(g);
+    if i >= 0 then GroupMeta[i] := g + C_KEY_VALUE_SEP + s
+    else GroupMeta.Add(g + C_KEY_VALUE_SEP + s);
+end;                                    //proc
+
+function GroupMetaValue(const AGroup, AKey: string): string;
+var
+    i                    : Integer;
+    kv                   : TStringList;
+    g                    : string;
+begin
+    Result := '';
+    if GroupMeta = nil then Exit;
+    g := UpperCase(StringReplace(AGroup, '/', C_DIR_SEP,
+        [rfReplaceAll]));
+    i := GroupMeta.IndexOfName(g);
+    if i < 0 then Exit;
+    kv := nil;
+    try
+        SplitCSV(GroupMeta.ValueFromIndex[i], kv, [C_X_SEP]);
+        Result := kv.Values[AKey];
+    finally
+        kv.Free;
+    end;
+end;                                    //func
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 initialization
 finalization
-    if FByArt <> nil then FByArt.Free;
+    try
+        if FByArt <> nil then FByArt.Free;
+        GroupMeta.Free;
+    except
+    end;
 end.
 

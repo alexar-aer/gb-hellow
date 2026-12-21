@@ -308,12 +308,12 @@ begin
     path := IncludeTrailingPathDelimiter(Dir) + fn;
     sl := TStringList.Create;
     try
-        CartTotalToSL(FCurrent, sl);    /// строка 1: итоги (KV)
-        GoodsItemsToSL(FItems, sl); /// строки товаров = web-формат + qty
+        CartTotalToSL(FCurrent, sl);    // 1 строка итоги (KV)
+        GoodsItemsToSL(FItems, sl);     // строки товаров = web-формат
         sl.SaveToFile(path);
     finally
         sl.Free;
-    end;
+    end;                                //finally..try TStringList
     FCurrent.CartFileName := fn;
     FCurrent.CartDate := Now;
     ct := FCurrent;
@@ -334,10 +334,14 @@ begin
     try
         sl.LoadFromFile(AFileName);
         SetLength(FItems, 0);
+
         for i := 0 to sl.Count - 1 do begin
             line := TrimComment(sl[i]);
+            if (line = '')
+                or (Pos(C_CLIENT_PREFIX, line) > 0) then
+                Continue;
             if CSVToGoodSL(line, row) > 0 then begin
-                q := SI0(row.Values[C_X_STOCK], 1);
+                q := SI0(row.Values[C_X_STOCK], 0);
                 AddItem(row.Values[C_X_ARTICULE], q);
             end;
         end;                            //for i
@@ -463,7 +467,7 @@ procedure TCartMgr.RemoveItem(const AIndex: integer);
 var
     i                    : Integer;
 begin
-    if (AIndex >= 0) and (AIndex < High(FItems)) then begin
+    if InIndex(AIndex, FItems) then begin
         for i := AIndex to High(FItems) - 1 do
             FItems[i] := FItems[i + 1];
         SetLength(FItems, Length(FItems) - 1);

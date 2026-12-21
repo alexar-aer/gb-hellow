@@ -7,7 +7,8 @@ uses
     Classes,
     uConsts,
     uTypes,
-    uTools;
+    uTools,
+    uProdCache;
 
 type
     TGroupTree = class;
@@ -38,7 +39,7 @@ type
             TStringListDynArray;
             AOwns: Boolean = False);
         function NodeAt(AIndex: Integer): TGroupNode;
-        procedure FlattenRec(ANode: TGroupNode);        
+        procedure FlattenRec(ANode: TGroupNode);
     end;
 
     /// 1 Разбиение 'A / B\C' -> ['A','B','C']
@@ -96,7 +97,7 @@ end;                                    //func
 
 procedure TGroupNode.Collect(out Arr: TIntegerDynArray);
 
-procedure Rec(Node: TGroupNode);
+    procedure Rec(Node: TGroupNode);
     var
         i, n             : Integer;
     begin
@@ -114,7 +115,7 @@ end;                                    //proc
 
 function TGroupNode.EffectiveColor: string;
 var
-    Node                    : TGroupNode;
+    Node                 : TGroupNode;
 begin
     /// первое упоминание цвета действует на группу и все вложенные
     Node := Self;
@@ -154,9 +155,10 @@ begin
     if OwnsCache then FreeCache(Cache);
     Cache := ACache;
     OwnsCache := AOwns;
-    while Length(Root.Kids) > 0 do
-        Root.Kids[High(Root.Kids)].Free;
+    for i := High(Root.Kids) downto 0 do
+        Root.Kids[i].Free;
     SetLength(Root.Kids, 0);
+
     Root.Name := ARootName;
     Root.Path := '';
     Root.OwnColor := '';

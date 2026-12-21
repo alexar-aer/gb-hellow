@@ -23,7 +23,7 @@ function TrimComment(const line: string): string;
 function IfThen(const What: Boolean; const IfTrue,
     IfFalse: Integer): Integer; overload;
 function IfThen(const What: Boolean; const IfTrue: string;
-    const IfFalse: string): string; overload;
+    const IfFalse: string = ''): string; overload;
 function DoBounds(const V, A, B: TValue): TValue;
 
 function UrlEncode(const S: string): string;
@@ -68,6 +68,8 @@ function InIndex(const AIndex: Integer; Arr: TProductGroupDynArray):
     Boolean; overload;
 function InIndex(const AIndex: Integer; Arr: TStringListDynArray):
     Boolean; overload;
+function InIndex(const AIndex: Integer; Arr: TStringList):
+    Boolean; overload;
 
 function LogException(E: Exception; const AWhere: string;
     const ALevel: Integer = C_LOG_CRITICAL): string;
@@ -76,6 +78,13 @@ implementation
 uses
     Windows,
     DateUtils;
+type
+    /// CHG: D7 не объ€вл€ет PExceptionPointers Ч свой аналог
+    PExcPtrs = ^TExcPtrs;
+    TExcPtrs = record
+        ExceptionRecord: PExceptionRecord;
+        ContextRecord: Pointer;
+    end;
 var
     FLogInitialized      : Boolean;
     FLogPath             : string = '';
@@ -169,9 +178,14 @@ begin
 end;                                    //func
 
 function TrimComment(const line: string): string;
+var
+    p                    : integer;
 begin
-    Result := Copy(line, 1, Pos(C_COMMENT, line)
-        - Length(C_COMMENT));
+    p := Pos(C_COMMENT, line);
+    if p > 0 then
+        Result := Copy(line, 1, p - 1)
+    else
+        Result := Trim(line);
 end;
 
 function IfThen(const What: Boolean; const IfTrue,
@@ -181,7 +195,7 @@ begin
 end;
 
 function IfThen(const What: Boolean; const IfTrue: string;
-    const IfFalse: string): string;
+    const IfFalse: string = ''): string;
 begin
     if What then Result := IfTrue else Result := IfFalse;
 end;
@@ -329,17 +343,18 @@ function WriteLog(const S: string; const LogLevel: Integer =
     C_LOG_INFO): string;
 var
     f                    : TextFile;
-    line                 : string;
 begin
     if ((LogLevel <= C_LOG_LEVEL) or (LogLevel <= C_LOG_ERROR))
         and FLogInitialized then begin
-        line := LogDate + ' ' + S;
-        AssignFile(f, LogFilePath);
-        if FileExists(LogFilePath) then Append(f) else Rewrite(f);
         try
-            Writeln(f, LogDate + ' ' + S);
-        finally
-            CloseFile(f);
+            AssignFile(f, LogFilePath);
+            if FileExists(LogFilePath) then Append(f) else Rewrite(f);
+            try
+                Writeln(f, LogDate + C_SPACE + S);
+            finally
+                CloseFile(f);
+            end;
+        except
         end;
     end;                                //if
 end;                                    //proc
@@ -347,13 +362,13 @@ end;                                    //proc
 function Error(const S: string): string;
 begin
     if C_LOG_LEVEL >= C_LOG_ERROR then
-        Result := WriteLog('ERROR: ' + S);
+        Result := WriteLog('ERROR: ' + S, C_LOG_ERROR);
 end;
 
 function Debug(const S: string): string;
 begin
     if C_LOG_LEVEL >= C_LOG_DEBUG then
-        Result := WriteLog('DEBUG: ' + S);
+        Result := WriteLog('DEBUG: ' + S, C_LOG_DEBUG);
 end;
 
 function Debug(const S: string; const AValue: TValue): string;
@@ -364,7 +379,7 @@ end;
 function Info(const S: string): string;
 begin
     if C_LOG_LEVEL >= C_LOG_INFO then
-        Result := WriteLog(' INFO: ' + S);
+        Result := WriteLog(' INFO: ' + S, C_LOG_INFO);
 end;
 
 /// Find codes in DynArrays and return first index else = C_DEFAULT
@@ -459,6 +474,12 @@ begin
     Result := (AIndex >= 0) and (AIndex < Length(Arr));
 end;
 
+function InIndex(const AIndex: Integer; Arr: TStringList):
+    Boolean; overload;
+begin
+    Result := (Arr <> nil) and (AIndex >= 0) and (AIndex < Arr.Count);
+end;
+
 function LogException(E: Exception; const AWhere: string;
     const ALevel: Integer = C_LOG_CRITICAL): string;
 begin
@@ -469,28 +490,19 @@ end;
 /// Last-chance SEH-фильтр: то, что не поймал ни один try/except
 /// (финализаци€, чужие потоки). ѕишет Critical и тихо завершает процесс.
 
-function CriticalFilter(P: PExceptionRecord): Longint; stdcall;
+function CriticalFilter(P: PExcPtrs): Longint; stdcall;
 begin
-    WriteLog('CRITICAL SEH code=' +
-        IntToHex(Cardinal(P^.ExceptionCode), 8)
-        + ' addr=' + IntToHex(Cardinal(P^.ExceptionAddress), 8)
-        + ' at ' + IntToHex(Cardinal(@P), 8), C_LOG_CRITICAL);
-    Result := EXCEPTION_EXECUTE_HANDLER; /// =1, без диалога Windows
+    try
+        WriteLog('CRITICAL SEH code=' +
+            IntToHex(Cardinal(P^.ExceptionRecord^.ExceptionCode), 8) +
+            ' addr=' +
+            IntToHex(Cardinal(P^.ExceptionRecord^.ExceptionAddress),
+            8),
+            C_LOG_CRITICAL);
+    except
+    end;
+    Result := EXCEPTION_EXECUTE_HANDLER;
 end;                                    //func
-
-//function CriticalFilter(P: PExceptionPointers): Longint; stdcall;
-//begin
-//    try
-//        WriteLog('CRITICAL SEH code='
-//            + IntToHex(Cardinal(P^.ExceptionRecord^.ExceptionCode), 8)
-//            + ' addr='
-//            + IntToHex(Cardinal(P^.ExceptionRecord^.ExceptionAddress),
-//            8),
-//            C_LOG_CRITICAL);
-//    except
-//    end;
-//    Result := EXCEPTION_EXECUTE_HANDLER;  /// тихое завершение без диалога
-//end;                                    //func
 
 procedure InstallCriticalFilter;
 begin

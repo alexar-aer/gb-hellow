@@ -1,6 +1,6 @@
 /// Desktop background: JPG preferred, BMP fallback (shared)
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
-//      ProjectShop v. 2026.12.15  Shared                             //
+//      Project MicroShop v. 2026.12.15  Shared                             //
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 unit uDesktop;
 {$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
@@ -9,10 +9,15 @@ uses
     /// 4 Common uses:
     SysUtils,
     Graphics,
-{$IFDEF FPC}FPReadJPEG,
-{$ELSE}Jpeg,
+{$IFDEF FPC}
+    FPReadJPEG,
+{$ELSE}
+    Jpeg,
 {$ENDIF}
-    Types;
+    Types,
+
+    // 1 Project uses:
+    uConsts;
 
 /// 4 Desktop picture
 function DesktopFile: string;
@@ -38,13 +43,13 @@ var
 begin
     // 1. JPG рядом с exe-каталогом images (предпочтительно)
     Result := PathImages + 'Desktop.jpg';
-    if (not FileExists(Result)) and
-        (SysUtils.FindFirst(PathImages + 'Desktop*.jpg',
+    if (FileExists(Result)) then Exit;
+    if (SysUtils.FindFirst(PathImages + 'Desktop*.jpg',
         faAnyFile, sr) = 0) then begin
         Result := PathImages + sr.Name;
         SysUtils.FindClose(sr);
     end else                            // 2. BMP-версия в подпапке BMP
-        Result := PathImages + 'BMP\Desktop.bmp';
+        Result := PathImages + 'BMP' + C_DIR_SEP + 'Desktop.bmp';
     if not FileExists(Result) then Result := '';
 end;                                    //func
 
@@ -151,10 +156,10 @@ begin
 end;                                    //proc
 initialization
 finalization //== ==== ==== ==== ====  FINALIZATION  ==== ==== ==== ====
-  try
-    if FBmp <> nil then FreeAndNil(FBmp);
-  except
-  end;
+    try
+        if FBmp <> nil then FreeAndNil(FBmp);
+    except
+    end;
 end. // ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
 // Stats: code=96 procs=6
 

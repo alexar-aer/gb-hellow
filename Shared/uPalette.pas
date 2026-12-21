@@ -59,6 +59,22 @@ const
     C_NIGHT_PANEL        = $003A3A3A;
     C_NIGHT_LIST         = $00252525;
     C_NIGHT_FONT         = $00E8E8E8;
+    //#FFAE88 // бледно-жёлтый
+    //#A6FFFF //небесный
+    //#A8D5D5 //168 168 213 // Мокрый песок цвет SATINICUE
+
+    //#B56B44	Artistry
+    //#FFF1E8   фон Artistry
+    //#447659	Nutrilite
+    //#F5FCF1 фон Nutrilite
+    //#9AAACD	Home
+    //#2B5299 фон Home
+    //#8B3E3D	Aux
+    //#FFEBEB фон Aux
+
+
+
+
 
 function AccentColor(ABack: TColor): TColor;
 /// доминирующая компонента фона -> 255, остальные -> 0
@@ -171,11 +187,9 @@ procedure ApplyGamma(AForm: TForm);
         else if C is TListBox then begin
             (C as TListBox).Color := ListBack;
             (C as TListBox).Font.Color := FontColor;
-            (C as TListBox).Invalidate;
         end else if C is TTreeView then begin
             (C as TTreeView).Color := ListBack;
             (C as TTreeView).Font.Color := FontColor;
-            (C as TTreeView).Invalidate;
         end else if C is TEdit then begin
             (C as TEdit).Color := ListBack;
             (C as TEdit).Font.Color := FontColor;

@@ -5,6 +5,9 @@ interface
 
 uses
     Classes,
+    Contnrs,
+    Graphics,
+    SysUtils,
     uConsts;
 
 type

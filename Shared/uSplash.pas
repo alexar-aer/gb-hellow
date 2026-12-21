@@ -1,6 +1,7 @@
 /// Splash: desktop picture before main form, 2s alpha fade 255->0
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
-//      ProjectShop v. 2026.12.15  AmwayShop                          //
+//      Project MicroShop v. 2026.12.15 Shared                          //
+// Stats: code=158 procs=6
 // ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ==== ====
 unit uSplash;
 {$IFDEF FPC}{$MODE objfpc}{$H+}{$ENDIF}
@@ -8,6 +9,7 @@ interface
 uses
     /// 7 Common uses:
     Windows,
+    Messages,
     Classes,
     SysUtils,
     Graphics,
@@ -19,14 +21,19 @@ uses
 
 type
     TSplashForm = class(TForm)
+        procedure FormClick(Sender: TObject);
     private
-        /// 3 Fields
+        /// 4 Fields
         FImage: TImage;
         FTimer: TTimer;
         FStart: Cardinal;
+        FPictureMode: Boolean;
         /// 1 UX
         procedure FadeTick(Sender: TObject);
-        procedure FormClick(Sender: TObject);
+        procedure WMLButtonUp(var Msg: TWMLButtonUp); message
+            WM_LBUTTONUP;
+        procedure FormClose(Sender: TObject; var Action:
+            TCloseAction);
     public
         constructor Create(AOwner: TComponent); override;
         procedure FadeOut;
@@ -35,7 +42,9 @@ type
     /// 2 Entry points (вызывать из .dpr)
 procedure ShowSplash;
 procedure FadeSplash;
-
+//Common tools for show images
+procedure ShowPictureFullScreen(ABmp: TBitmap; const ACaption: string =
+    '');
 implementation // ==== ==== ==== ==== IMPLEMENTATION ==== ==== ==== ====
 
 const
@@ -45,7 +54,20 @@ const
 var
     FSplash              : TSplashForm = nil;
 
-    { TSplashForm }
+procedure ShowSplash;
+begin
+    if FSplash = nil then begin
+        FSplash := TSplashForm.Create(nil);
+        FSplash.Show;
+        FSplash.Update;                 /// видим ДО загрузки прайсов
+    end;
+end;                                    //proc
+
+procedure FadeSplash;
+begin
+    if FSplash <> nil then FSplash.FadeOut;
+end;                                    //proc
+{ TSplashForm }
 
 constructor TSplashForm.Create(AOwner: TComponent);
 var
@@ -53,7 +75,7 @@ var
     bmp                  : TBitmap;
 begin
     inherited CreateNew(AOwner);        /// без dfm
-    BorderStyle := bsNone;
+    BorderStyle := bsDialog;
     FormStyle := fsStayOnTop;
     Position := poScreenCenter;
     Color := DesktopColor;
@@ -94,7 +116,8 @@ begin
     FTimer.Interval := C_TICK_MS;
     FTimer.Enabled := False;
     FTimer.OnTimer := FadeTick;
-    if FSplash <> nil then FSplash.OnClick := FormClick;
+    OnClick := FormClick;
+    OnClose := FormClose;
 end;                                    //constructor
 
 procedure TSplashForm.FadeOut;
@@ -117,25 +140,41 @@ begin
         AlphaBlendValue := 255 - (t * 255 div C_FADE_MS);
 end;                                    //proc
 
-procedure ShowSplash;
+procedure TSplashForm.WMLButtonUp(var Msg: TWMLButtonUp);
 begin
-    if FSplash = nil then begin
-        FSplash := TSplashForm.Create(nil);
-        FSplash.Show;
-        FSplash.Update;                 /// видим ДО загрузки прайсов
-    end;
+    Msg.Result := 0;
+    FormClick(Self);
 end;                                    //proc
 
-procedure FadeSplash;
+procedure ShowPictureFullScreen(ABmp: TBitmap; const ACaption: string =
+    '');
+var
+    f                    : TSplashForm;
 begin
-    if FSplash <> nil then FSplash.FadeOut;
+    if (ABmp = nil) or (ABmp.Width = 0) then Exit;
+    f := TSplashForm.Create(nil);
+    f.Caption := ACaption;
+    f.FPictureMode := True;
+    f.FTimer.Enabled := False;
+    f.WindowState := wsMaximized;
+    f.FImage.Picture.Bitmap.Assign(ABmp);
+    f.Show; /// закрытие — по щелчку (FormClick)
+end;
+
+procedure TSplashForm.FormClose(Sender: TObject; var Action:
+    TCloseAction);
+begin
+    if FSplash = Self then FSplash := nil;
+    FTimer.Enabled := False;
+    Action := caFree;
 end;                                    //proc
 
 procedure TSplashForm.FormClick(Sender: TObject);
 begin
-    FadeSplash;
+    FTimer.Enabled := False;
+    AlphaBlendValue := 0;
+    Close;
 end;
 
 end. // ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
-// Stats: code=104 procs=5
 
