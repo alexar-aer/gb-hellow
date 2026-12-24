@@ -1,9 +1,9 @@
 object MainForm: TMainForm
-  Left = 784
-  Top = 218
-  Width = 758
+  Left = 808
+  Top = 226
+  Width = 759
   Height = 557
-  Caption = 'MainForm'
+  Caption = ' '
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
@@ -27,7 +27,7 @@ object MainForm: TMainForm
     ParentColor = False
   end
   object splRight: TSplitter
-    Left = 547
+    Left = 548
     Top = 101
     Width = 10
     Height = 356
@@ -42,22 +42,13 @@ object MainForm: TMainForm
     Height = 356
     Align = alLeft
     TabOrder = 0
-    object splProductTool: TSplitter
-      Left = 1
-      Top = 181
-      Width = 183
-      Height = 5
-      Cursor = crVSplit
-      Align = alTop
-      Color = clScrollBar
-      ParentColor = False
-    end
     object pnlProductTools: TPanel
       Left = 1
       Top = 1
       Width = 183
       Height = 100
       Align = alTop
+      ParentColor = True
       TabOrder = 0
       object lblCurrentGroup: TLabel
         Left = 1
@@ -110,61 +101,39 @@ object MainForm: TMainForm
         OnClick = chkUncheckAllClick
       end
     end
-    object lbProductList: TListBox
-      Left = 1
-      Top = 186
-      Width = 183
-      Height = 169
-      Style = lbOwnerDrawFixed
-      Align = alClient
-      Font.Charset = DEFAULT_CHARSET
-      Font.Color = clWindowText
-      Font.Height = -16
-      Font.Name = 'Tahoma'
-      Font.Style = []
-      ItemHeight = 13
-      ParentFont = False
-      TabOrder = 1
-      OnClick = lbProductListClick
-      OnDblClick = lbProductListDblClick
-      OnDrawItem = lbProductListDrawItem
-    end
     object tvGroups: TTreeView
       Left = 1
       Top = 101
       Width = 183
-      Height = 80
-      Align = alTop
+      Height = 254
+      Align = alClient
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -18
+      Font.Name = 'Tahoma'
+      Font.Style = []
       HotTrack = True
       Indent = 19
-      TabOrder = 2
-      OnChange = tvGroupsChange
+      ParentFont = False
+      TabOrder = 1
     end
   end
   object pnlRight: TPanel
-    Left = 557
+    Left = 558
     Top = 101
     Width = 185
     Height = 356
     Align = alRight
     Caption = 'pnlRight'
+    ParentColor = True
     TabOrder = 1
-    object splClients: TSplitter
-      Left = 1
-      Top = 181
-      Width = 183
-      Height = 5
-      Cursor = crVSplit
-      Align = alTop
-      Color = clScrollBar
-      ParentColor = False
-    end
     object pnlCartTools: TPanel
       Left = 1
       Top = 1
       Width = 183
       Height = 100
       Align = alTop
+      ParentColor = True
       TabOrder = 0
       DesignSize = (
         183
@@ -179,18 +148,14 @@ object MainForm: TMainForm
         Alignment = taRightJustify
         AutoSize = False
         Caption = 'https://kz.amway.com/p/0001'
-        Color = clBtnFace
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clHotLight
         Font.Height = -18
         Font.Name = 'Tahoma'
         Font.Style = []
-        ParentColor = False
         ParentFont = False
         Layout = tlCenter
         WordWrap = True
-        OnClick = lblLinkClick
-        OnMouseMove = lblLinkMouseMove
       end
       object lblCurrentCart: TLabel
         Left = 1
@@ -280,48 +245,34 @@ object MainForm: TMainForm
         NumGlyphs = 2
       end
     end
-    object lbCarts: TListBox
+    object tvClients: TTreeView
       Left = 1
-      Top = 186
+      Top = 101
       Width = 183
-      Height = 169
+      Height = 254
       Align = alClient
       Font.Charset = DEFAULT_CHARSET
       Font.Color = clWindowText
       Font.Height = -16
       Font.Name = 'Tahoma'
       Font.Style = []
-      ItemHeight = 19
-      ParentFont = False
-      TabOrder = 1
-      OnClick = lbCartsClick
-      OnDblClick = lbCartsDblClick
-    end
-    object tvClients: TTreeView
-      Left = 1
-      Top = 101
-      Width = 183
-      Height = 80
-      Align = alTop
       HotTrack = True
       Indent = 19
-      TabOrder = 2
-      OnChange = tvClientsChange
-      OnCustomDrawItem = tvClientsCustomDrawItem
-      OnDblClick = tvClientsDblClick
+      ParentFont = False
+      TabOrder = 1
     end
   end
   object pnlTop: TPanel
     Left = 0
     Top = 0
-    Width = 742
+    Width = 743
     Height = 101
     Align = alTop
     TabOrder = 2
     object lblInfo: TLabel
       Left = 1
       Top = 51
-      Width = 740
+      Width = 741
       Height = 49
       Align = alClient
       Alignment = taCenter
@@ -335,12 +286,11 @@ object MainForm: TMainForm
       ParentFont = False
       Layout = tlBottom
       WordWrap = True
-      OnDblClick = lblInfoDblClick
     end
     object pnlEdits: TPanel
       Left = 1
       Top = 1
-      Width = 740
+      Width = 741
       Height = 50
       Align = alTop
       TabOrder = 0
@@ -404,7 +354,6 @@ object MainForm: TMainForm
         Font.Style = []
         ParentFont = False
         TabOrder = 0
-        OnChange = edtFindChange
       end
       object edtRate10000: TEdit
         Left = 140
@@ -438,7 +387,7 @@ object MainForm: TMainForm
       object lbLog: TListBox
         Left = 410
         Top = 1
-        Width = 329
+        Width = 330
         Height = 48
         Align = alRight
         Anchors = [akLeft, akTop, akRight, akBottom]
@@ -459,14 +408,14 @@ object MainForm: TMainForm
   object pnlBottom: TPanel
     Left = 0
     Top = 457
-    Width = 742
+    Width = 743
     Height = 61
     Align = alBottom
     TabOrder = 3
     object lblStatus: TLabel
       Left = 1
       Top = 1
-      Width = 740
+      Width = 741
       Height = 59
       Align = alClient
       Alignment = taCenter
@@ -480,23 +429,22 @@ object MainForm: TMainForm
       ParentFont = False
       Layout = tlCenter
       WordWrap = True
-      OnDblClick = lblStatusDblClick
+      OnClick = lblStatusClick
     end
   end
   object pnlCenter: TPanel
     Left = 195
     Top = 101
-    Width = 352
+    Width = 353
     Height = 356
     Align = alClient
     TabOrder = 4
     object pbMain: TPaintBox
       Left = 1
       Top = 1
-      Width = 350
+      Width = 351
       Height = 354
       Align = alClient
-      OnClick = pbMainClick
       OnPaint = pbMainPaint
     end
   end

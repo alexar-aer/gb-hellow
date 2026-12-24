@@ -4,17 +4,16 @@ uses
     Forms,
     SysUtils,
     uMainForm in 'uMainForm.pas' {MainForm},
+    uConfig in 'uConfig.pas',
     uConsts in 'uConsts.pas',
     uTypes in 'uTypes.pas',
     uTools in 'uTools.pas',
-    uProdCache in 'uProdCache.pas',
-    uCartMgr in 'uCartMgr.pas',
-    uSplash in '..\Shared\uSplash.pas',
-    uDesktop in '..\Shared\uDesktop.pas',
-    uProdRows in 'uProdRows.pas',
     uPalette in '..\Shared\uPalette.pas',
-    uGroups in 'uGroups.pas',
-    uClientPrices in 'uClientPrices.pas';
+    uSerialize in 'uSerialize.pas',
+    uDeserialize in 'uDeserialize.pas',
+    uController in 'uController.pas',
+    uSplash in '..\Shared\uSplash.pas',
+    uDesktop in '..\Shared\uDesktop.pas';
 
 {$R *.res}
 
@@ -27,9 +26,15 @@ begin
         Application.Run;
     except
         on E: Exception do
-            WriteLog('CRITICAL[run]: ' + E.ClassName + ': ' +
-                E.Message,
-                C_LOG_CRITICAL);
+            WriteLog('CRITICAL[run]: ' + E.ClassName
+                + ': ' + E.Message, C_LOG_CRITICAL);
     end;
+    try
+      FreeAndNil(MainForm);
+    except
+      on E: Exception do
+        WriteLog('CRITICAL[free form]: ' + E.ClassName + ': '
+          + E.Message, C_LOG_CRITICAL);
+    end;    
 end.
 

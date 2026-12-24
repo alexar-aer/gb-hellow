@@ -10,7 +10,7 @@ const
 {$ENDIF}
 
 const
-    C_COMMENT            = '\\';
+    C_COMMENT            = '//';
     C_SPACE              = ' ';
     C_WhiteSpace         = [#0..' '];
     C_DecimalSeparators  = [',', '.'];
@@ -45,7 +45,7 @@ const
     GOODS_ImageMask      = '*.jpg';
     C_WEB_GOODS_NAME     = 'web_goods.csv';
     C_JOURNAL_FILE       = 'CartJournal.txt';
-    C_SESIION_FILE       = 'Session.txt';
+    C_SESSION_FILE       = 'Session.txt';
     C_YMD_FORMAT         = 'YYYYMMDD-HHNNSS';
     C_LOG_CRITICAL       = 0;
     C_LOG_ERROR          = 1;
@@ -84,6 +84,7 @@ const
     C_X_TEXT             = 'text';
     C_X_ORDER            = 'order';
     C_X_VIP              = 'vip';
+    C_X_GROUP_IMAGE='groupimage';
     C_X_GROUP_BACK_COLOR = 'groupbackcolor';
     C_CORE_KEYS          = C_X_SEP + C_X_GROUP
         + C_X_SEP + C_X_ARTICULE
@@ -108,6 +109,7 @@ const
         + C_X_SEP + C_X_ORDER
         + C_X_SEP + C_X_VIP
         + C_X_SEP + C_X_GROUP_BACK_COLOR
+        + C_X_SEP + C_X_GROUP_IMAGE
         + C_X_SEP;
 
     C_NO_DATA            = '- - -';

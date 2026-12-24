@@ -46,6 +46,7 @@ function NormalizeColorHTML(const S: string): string;
 
 implementation
 // ==== ==== ==== ==== ==== IMPLEMENTATION ==== ==== ==== ==== ==== ====
+uses Dialogs;                           //for ShowMessage
 var
     FGamma               : TGammaMode = gmDay;
 
@@ -72,15 +73,12 @@ const
     //#8B3E3D	Aux
     //#FFEBEB фон Aux
 
-
-
-
-
 function AccentColor(ABack: TColor): TColor;
 /// доминирующая компонента фона -> 255, остальные -> 0
 var
     r, g, b              : Byte;
 begin
+    ABack := ColorToRGB(ABack);
     r := GetRValue(ABack);
     g := GetGValue(ABack);
     b := GetBValue(ABack);
@@ -94,13 +92,15 @@ function ContrastColor(ABack: TColor): TColor;
 var
     y                    : Integer;
 begin
-    y := (GetRValue(ABack) * 299 + GetGValue(ABack) * 587
-        + GetBValue(ABack) * 114) div 1000;
+    ABack := ColorToRGB(ABack);
+    y := ((ABack and $0000FF) * 299 + (ABack and $00FF00 shr 8) * 587
+        + (ABack and $FF0000 shr 16) * 114) div 1000;
     if y > 125 then Result := clBlack else Result := clWhite;
 end;                                    //func
 
 function DarkenColor(AColor: TColor; APercent: Integer): TColor;
 begin
+    AColor := ColorToRGB(AColor);
     Result := RGB(GetRValue(AColor) * APercent div 100,
         GetGValue(AColor) * APercent div 100,
         GetBValue(AColor) * APercent div 100);
@@ -215,8 +215,10 @@ begin
     t := Trim(S);
     if t = '' then Exit;
     if t[1] = '$' then begin            /// $00BBGGRR как есть
-        AColor := TColor(StrToIntDef(t, -1));
-        Result := AColor <> TColor(-1);
+        if (Length(t) = 9) and (Copy(t, 2, 2) = '00') then begin
+            AColor := TColor(StrToIntDef(t, -1));
+            Result := AColor <> TColor(-1);
+        end;
         Exit;
     end;
     if t[1] = '#' then Delete(t, 1, 1); /// далее RR GG BB (HTML)

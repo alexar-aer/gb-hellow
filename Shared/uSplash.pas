@@ -17,11 +17,15 @@ uses
     Forms,
     ExtCtrls,
     /// 1 Project uses:
-    uDesktop;
+    uDesktop,
+    uPalette;
 
 type
     TSplashForm = class(TForm)
         procedure FormClick(Sender: TObject);
+        procedure FormClose(Sender: TObject; var Action:
+            TCloseAction);
+        procedure KeyPress(Sender: TObject; var Key: Char);reintroduce;
     private
         /// 4 Fields
         FImage: TImage;
@@ -29,37 +33,61 @@ type
         FStart: Cardinal;
         FPictureMode: Boolean;
         /// 1 UX
-        procedure FadeTick(Sender: TObject);
-        procedure WMLButtonUp(var Msg: TWMLButtonUp); message
-            WM_LBUTTONUP;
-        procedure FormClose(Sender: TObject; var Action:
-            TCloseAction);
     public
         constructor Create(AOwner: TComponent); override;
         procedure FadeOut;
+        procedure FadeTick(Sender: TObject);
     end;                                //TSplashForm = class(TForm)
 
     /// 2 Entry points (вызывать из .dpr)
 procedure ShowSplash;
 procedure FadeSplash;
 //Common tools for show images
-procedure ShowPictureFullScreen(ABmp: TBitmap; const ACaption: string =
-    '');
+procedure ShowPictureFullScreen(ABmp: TBitmap;
+    const ACaption: string = '');
+procedure ClosePictureViewers;
 implementation // ==== ==== ==== ==== IMPLEMENTATION ==== ==== ==== ====
-
 const
     C_FADE_MS            = 2000;        /// ровно 2 секунды
     C_TICK_MS            = 25;          /// ~80 шагов, плавно
 
 var
     FSplash              : TSplashForm = nil;
+    FViewers             : TList = nil;
+
+procedure RegisterViewer(AF: TSplashForm);
+begin
+    if FViewers = nil then
+        FViewers := TList.Create;
+    FViewers.Add(AF);
+end;
+
+procedure UnregisterViewer(AF: TSplashForm);
+begin
+    if FViewers <> nil then
+        FViewers.Remove(AF);
+end;
+
+procedure ClosePictureViewers;
+var
+    i                    : Integer;
+begin
+    if FViewers <> nil then begin
+        for i := FViewers.Count - 1 downto 0 do begin
+            TSplashForm(FViewers[i]).FTimer.Enabled := False;
+            TSplashForm(FViewers[i]).OnClose := nil;
+            TSplashForm(FViewers[i]).Free;
+        end;
+        FViewers.Clear;
+    end;                                //if <> nil
+end;
 
 procedure ShowSplash;
 begin
     if FSplash = nil then begin
         FSplash := TSplashForm.Create(nil);
         FSplash.Show;
-        FSplash.Update;                 /// видим ƒќ загрузки прайсов
+        FSplash.Update;
     end;
 end;                                    //proc
 
@@ -75,7 +103,9 @@ var
     bmp                  : TBitmap;
 begin
     inherited CreateNew(AOwner);        /// без dfm
-    BorderStyle := bsDialog;
+
+    OnClose := FormClose;
+    BorderStyle := bsNone;//Dialog;
     FormStyle := fsStayOnTop;
     Position := poScreenCenter;
     Color := DesktopColor;
@@ -83,14 +113,14 @@ begin
     AlphaBlendValue := 255;
     /// размер = картинка, но не более 3/4 экрана (с сохранением пропорций)
     bmp := DesktopBitmap;
-    OW := 640;
-    OH := 480;
+    OW := 1280;
+    OH := 1280;
     if bmp <> nil then begin
         OW := bmp.Width;
         OH := bmp.Height;
     end;
-    MW := Screen.Width * 3 div 4;
-    MH := Screen.Height * 3 div 4;
+    MW := Screen.Width * 4 div 5;
+    MH := Screen.Height * 4 div 5;
     W := OW;
     H := OH;
     if (W > MW) or (H > MH) then begin
@@ -110,14 +140,15 @@ begin
     FImage.Stretch := True;
     FImage.Proportional := True;
     FImage.Center := True;
+    FImage.OnClick := FormClick;
     if DesktopFile <> '' then
         FImage.Picture.LoadFromFile(DesktopFile);
     FTimer := TTimer.Create(Self);
     FTimer.Interval := C_TICK_MS;
     FTimer.Enabled := False;
     FTimer.OnTimer := FadeTick;
-    OnClick := FormClick;
-    OnClose := FormClose;
+    KeyPreview := True;
+    OnKeyPress := KeyPress;
 end;                                    //constructor
 
 procedure TSplashForm.FadeOut;
@@ -140,41 +171,56 @@ begin
         AlphaBlendValue := 255 - (t * 255 div C_FADE_MS);
 end;                                    //proc
 
-procedure TSplashForm.WMLButtonUp(var Msg: TWMLButtonUp);
-begin
-    Msg.Result := 0;
-    FormClick(Self);
-end;                                    //proc
-
-procedure ShowPictureFullScreen(ABmp: TBitmap; const ACaption: string =
-    '');
+procedure ShowPictureFullScreen(ABmp: TBitmap;
+    const ACaption: string = '');
 var
     f                    : TSplashForm;
 begin
     if (ABmp = nil) or (ABmp.Width = 0) then Exit;
     f := TSplashForm.Create(nil);
-    f.Caption := ACaption;
+    RegisterViewer(f);
     f.FPictureMode := True;
     f.FTimer.Enabled := False;
+    f.AlphaBlend := False; /// layered-окно на весь экран не нужно
+    f.BorderStyle := bsNone;
     f.WindowState := wsMaximized;
+    f.Color := ABmp.Canvas.Pixels[0, 0];
+    f.Caption := ACaption;
     f.FImage.Picture.Bitmap.Assign(ABmp);
-    f.Show; /// закрытие Ч по щелчку (FormClick)
+    f.FImage.Canvas.Font.Size := 12;
+    f.FImage.Canvas.Brush.Color := f.Color;
+    f.FImage.Canvas.Font.Color := ContrastColor(f.Color);
+    f.FImage.Canvas.TextOut(0, 0, ACaption);
+    f.Show;
+end;
+
+procedure TSplashForm.FormClick(Sender: TObject);
+begin
+    if FTimer <> nil then FTimer.Enabled := False;
+    AlphaBlendValue := 0;
+    if FSplash = Self then FSplash := nil;
+    Release;
+end;
+
+procedure TSplashForm.KeyPress(Sender: TObject; var Key: Char);
+begin
+    if Key = #27 then Close;
 end;
 
 procedure TSplashForm.FormClose(Sender: TObject; var Action:
     TCloseAction);
 begin
-    if FSplash = Self then FSplash := nil;
-    FTimer.Enabled := False;
-    Action := caFree;
-end;                                    //proc
-
-procedure TSplashForm.FormClick(Sender: TObject);
-begin
-    FTimer.Enabled := False;
-    AlphaBlendValue := 0;
-    Close;
+    UnregisterViewer(Self);
 end;
-
+initialization
+finalization
+    try
+        ClosePictureViewers;
+    except
+    end;
+    try
+        if FViewers <> nil then FreeAndNil(FViewers);
+    except
+    end;
 end. // ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
 

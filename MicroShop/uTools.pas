@@ -20,6 +20,9 @@ function LZ100(const V: TValue; const DecSep: string =
 function MaxSymbols(const S: string; const Count: Integer = 80):
     string;
 function TrimComment(const line: string): string;
+/// 1 Разбиение 'A / B\C' -> ['A','B','C']
+function SplitGroupPath(const S: string; AParts: TStrings): Integer;
+
 function IfThen(const What: Boolean; const IfTrue,
     IfFalse: Integer): Integer; overload;
 function IfThen(const What: Boolean; const IfTrue: string;
@@ -31,49 +34,29 @@ function UrlDecode(const S: string): string;
 procedure SplitCSV(const S: string; OutList: TStrings;
     const Sep: TCharSet = [CSV_SEPARATOR]);
 
-function GetEmptyCartTotal: TCartTotal;
-function GetEmptyCartGroup: TCartGroup;
 function GetFinYearStart(D: TDateTime): TDateTime;
-
-function LogDate: string; overload;
-function LogDate(const DT: TDateTime): string; overload;
 function YMDToDateDef(const YMD: string; const Def: TDateTime):
     TDateTime;
+
+procedure CloseLog;
 function LogFilePath: string;
+function LogDate: string; overload;
+function LogDate(const DT: TDateTime): string; overload;
 function WriteLog(const S: string; const LogLevel: Integer =
     C_LOG_INFO): string;
+function LogException(E: Exception; const AWhere: string;
+    const ALevel: Integer = C_LOG_CRITICAL): string;
 function Error(const S: string): string;
 function Debug(const S: string): string; overload;
 function Debug(const S: string; const AValue: TValue): string;
 overload;
 function Info(const S: string): string;
 
-/// Find codes in DynArrays and return first index else = C_DEFAULT
-function IndexOf(Arr: TCartsTotalDynArray; Entity:
-    TClientCode): Integer; overload;
-function IndexOf(Arr: TGoodsItemDynArray; Entity: TArticule):
-    Integer; overload;
-function IndexOf(Arr: TProductGroupDynArray; Entity: string):
-    Integer; overload;
-function IndexOf(Arr: TCartGroupDynArray; Entity:
-    TClientCode): Integer; overload;
-
-function InIndex(const AIndex: Integer; Arr: TIntegerDynArray):
-    Boolean; overload;
-function InIndex(const AIndex: Integer; Arr: TGoodsItemDynArray):
-    Boolean; overload;
-function InIndex(const AIndex: Integer; Arr: TCartGroupDynArray):
-    Boolean; overload;
-function InIndex(const AIndex: Integer; Arr: TProductGroupDynArray):
-    Boolean; overload;
-function InIndex(const AIndex: Integer; Arr: TStringListDynArray):
-    Boolean; overload;
 function InIndex(const AIndex: Integer; Arr: TStringList):
     Boolean; overload;
 
-function LogException(E: Exception; const AWhere: string;
-    const ALevel: Integer = C_LOG_CRITICAL): string;
 procedure InstallCriticalFilter;
+
 implementation
 uses
     Windows,
@@ -87,6 +70,7 @@ type
     end;
 var
     FLogInitialized      : Boolean;
+    FLogClosed           : Boolean;
     FLogPath             : string = '';
     FStartDate           : TDateTime;
 
@@ -172,7 +156,7 @@ end;
 function MaxSymbols(const S: string; const Count: Integer = 80):
     string;
 begin
-    if Count < 0 then
+    if Count < 0 then //Right-side copying
         Result := Copy(S, Max(Length(S) + Count, 1), -Count)
     else Result := Copy(S, 1, Count);
 end;                                    //func
@@ -187,6 +171,22 @@ begin
     else
         Result := Trim(line);
 end;
+
+function SplitGroupPath(const S: string; AParts: TStrings): Integer;
+var
+    i, st                : Integer;
+    seg                  : string;
+begin
+    AParts.Clear;
+    st := 1;
+    for i := 1 to Length(S) + 1 do
+        if (i > Length(S)) or (S[i] in ['/', '\']) then begin
+            seg := Trim(Copy(S, st, i - st));
+            if seg <> '' then AParts.Add(seg);
+            st := i + 1;
+        end;
+    Result := AParts.Count;
+end;                                    //func
 
 function IfThen(const What: Boolean; const IfTrue,
     IfFalse: Integer): Integer;
@@ -260,35 +260,6 @@ begin
     OutList.Add(Copy(S, start, MaxInt));
 end;                                    //proc
 
-function GetEmptyCartTotal: TCartTotal;
-begin
-    with Result do begin
-        IsRegistered := True;
-        ClientCode := '';
-        CartFileName := '';
-        CartDate := Now;
-        ClientOrder := C_ZERO;
-        Names := C_ZERO;
-        Quantity := C_ZERO;
-        PriceRetail := C_ZERO;
-        PriceBuy := C_ZERO;
-        Wholesale100 := C_ZERO;
-        PackValue100 := C_ZERO;
-        Rate10000 := C_ZERO;
-        Weight100 := C_ZERO;
-        Delivery := C_ZERO;
-    end;                                //with
-end;
-
-function GetEmptyCartGroup: TCartGroup;
-begin
-    with Result do begin
-        ClientCode := '';
-        Expanded := False;
-        CartIdx := C_DEFAULT;
-    end;
-end;
-
 function GetFinYearStart(D: TDateTime): TDateTime;
 var
     Y, M, Day            : Word;
@@ -325,6 +296,20 @@ begin
     end;
 end;
 
+
+
+procedure CloseLog;
+begin
+    if not FLogClosed then begin
+        FLogClosed := True;
+        try
+            Info('LOG closed');
+        except
+        end;
+        FLogInitialized := False;
+    end;
+end;
+
 function LogFilePath: string;
 var
     root                 : string;
@@ -333,8 +318,8 @@ begin
         root := ExtractFilePath(ParamStr(0)) + C_FOLDER_ROOT
             + C_DIR_SEP + C_FOLDER_LOGS + C_DIR_SEP;
         ForceDirectories(root);
-        FLogPath := root + C_LOG_PREFIX + LogDate(FStartDate) +
-            C_LOG_EXT;
+        FLogPath := root + C_LOG_PREFIX
+            + MaxSymbols(LogDate(FStartDate), 8) + C_LOG_EXT;
     end;
     Result := FLogPath;
 end;                                    //func
@@ -344,8 +329,7 @@ function WriteLog(const S: string; const LogLevel: Integer =
 var
     f                    : TextFile;
 begin
-    if ((LogLevel <= C_LOG_LEVEL) or (LogLevel <= C_LOG_ERROR))
-        and FLogInitialized then begin
+    if FLogInitialized and (LogLevel <= C_LOG_LEVEL) then begin
         try
             AssignFile(f, LogFilePath);
             if FileExists(LogFilePath) then Append(f) else Rewrite(f);
@@ -380,98 +364,6 @@ function Info(const S: string): string;
 begin
     if C_LOG_LEVEL >= C_LOG_INFO then
         Result := WriteLog(' INFO: ' + S, C_LOG_INFO);
-end;
-
-/// Find codes in DynArrays and return first index else = C_DEFAULT
-
-function IndexOf(Arr: TCartsTotalDynArray; Entity:
-    TClientCode): Integer; overload;
-var
-    i                    : Integer;
-begin
-    Result := C_DEFAULT;
-    i := 0;
-    while (Result = C_DEFAULT) and (i < Length(Arr)) do begin
-        if SameText(Arr[i].ClientCode, Entity) then
-            Result := i
-        else
-            Inc(i);
-    end;                                //while
-end;                                    //func
-
-function IndexOf(Arr: TGoodsItemDynArray; Entity: TArticule):
-    Integer; overload;
-var
-    i                    : Integer;
-begin
-    Result := C_DEFAULT;
-    i := 0;
-    while (Result = C_DEFAULT) and (i < Length(Arr)) do begin
-        if SameText(Arr[i].Articule, Entity) then
-            Result := i
-        else
-            Inc(i);
-    end;                                //while
-end;                                    //func
-
-function IndexOf(Arr: TProductGroupDynArray; Entity: string):
-    Integer; overload;
-var
-    i                    : Integer;
-begin
-    Result := C_DEFAULT;
-    i := 0;
-    while (Result = C_DEFAULT) and (i < Length(Arr)) do begin
-        if SameText(Arr[i].Group, Entity) then
-            Result := i
-        else
-            Inc(i);
-    end;                                //while
-end;                                    //func
-
-function IndexOf(Arr: TCartGroupDynArray; Entity:
-    TClientCode): Integer; overload;
-var
-    i                    : Integer;
-begin
-    Result := C_DEFAULT;
-    i := 0;
-    while (Result = C_DEFAULT) and (i < Length(Arr)) do begin
-        if SameText(Arr[i].ClientCode, Entity) then
-            Result := i
-        else
-            Inc(i);
-    end;                                //while
-end;                                    //func
-
-function InIndex(const AIndex: Integer; Arr: TIntegerDynArray):
-    Boolean; overload;
-begin
-    Result := (AIndex >= 0) and (AIndex < Length(Arr));
-end;
-
-function InIndex(const AIndex: Integer; Arr: TGoodsItemDynArray):
-    Boolean; overload;
-begin
-    Result := (AIndex >= 0) and (AIndex < Length(Arr));
-end;
-
-function InIndex(const AIndex: Integer; Arr: TCartGroupDynArray):
-    Boolean;
-begin
-    Result := (AIndex >= 0) and (AIndex < Length(Arr));
-end;
-
-function InIndex(const AIndex: Integer; Arr: TProductGroupDynArray):
-    Boolean; overload;
-begin
-    Result := (AIndex >= 0) and (AIndex < Length(Arr));
-end;
-
-function InIndex(const AIndex: Integer; Arr: TStringListDynArray):
-    Boolean;
-begin
-    Result := (AIndex >= 0) and (AIndex < Length(Arr));
 end;
 
 function InIndex(const AIndex: Integer; Arr: TStringList):
@@ -513,18 +405,18 @@ end;                                    //proc
 initialization
     if not FLogInitialized then begin
         FStartDate := Now;
-        Info('LOGLEVEL @' + LZ(C_LOG_LEVEL, 0) + ' started in: ' +
-            LogFilePath);
         FLogInitialized := True;
+        FLogClosed := False;
         InstallCriticalFilter;
+        WriteLog('LOGLEVEL @' + LZ(C_LOG_LEVEL, 0) + ' started in: ' +
+            LogFilePath, C_LOG_LEVEL);
     end else
         Error('Log recreating attempting!');
 
 finalization
-    try
-        Info('LOG closed.');
-    except
+    if not FLogClosed then begin
+        Debug('FIN: uTools finalization');
+        CloseLog;
     end;
-    FLogInitialized := False;
 end.
 

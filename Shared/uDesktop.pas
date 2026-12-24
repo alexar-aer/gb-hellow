@@ -30,7 +30,7 @@ var
     PathImages           : string;
 
 implementation // ==== ==== ==== ==== IMPLEMENTATION ==== ==== ==== ====
-
+ uses uTools;
 var
     FBmp                 : TBitmap = nil;
     FName                : string = '';
@@ -156,10 +156,12 @@ begin
 end;                                    //proc
 initialization
 finalization //== ==== ==== ==== ====  FINALIZATION  ==== ==== ==== ====
+    Debug('FIN: uDesktop begin');
     try
         if FBmp <> nil then FreeAndNil(FBmp);
     except
     end;
+    Debug('FIN: uDesktop end');
 end. // ==== ==== ==== ==== ==== ==== ==== END. ==== ==== ==== ==== ====
 // Stats: code=96 procs=6
 
